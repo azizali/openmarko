@@ -1,5 +1,5 @@
 // Search (/seo, the SEO module): the overview, then Rankings (one page per check, and competitors) and Actions (the
-// Action plan, and the Site audit with its Key pages that feed it), for one Location at a time. Rankings and Actions are one sidebar entry
+// Action plan, and the Site audit with its Key pages and Backlinks that feed it), for one Location at a time. Rankings and Actions are one sidebar entry
 // each; their pages are tabs across the top of each other (SectionTabs), and a deep page has breadcrumbs instead. A page may have deeper pages under it
 // (/seo/maps/<keyword>, /seo/site-audit/<issue>), read from the rest of the path by the page itself. The Location comes from `?location=`,
 // else the one last opened in this Organization, else the first; a switcher shows only when there's more than one.
@@ -22,6 +22,7 @@ const pages = {
   competitors: lazy(() => import("./Competitors")),
   plan: lazy(() => import("./Plan")),
   "site-audit": lazy(() => import("./SiteAudit")),
+  backlinks: lazy(() => import("./Backlinks")),
   settings: lazy(() => import("./Settings")),
 };
 export type SeoTab = keyof typeof pages;
@@ -35,6 +36,7 @@ export const tabNames: Record<SeoTab, string> = {
   competitors: "Competitors",
   plan: "Action plan",
   "site-audit": "Site audit",
+  backlinks: "Backlinks",
   settings: "Search settings",
 };
 
@@ -54,6 +56,7 @@ const sections: { label: string; tabs: { tab: SeoTab; label: string }[] }[] = [
     tabs: [
       { tab: "plan", label: "Action plan" },
       { tab: "site-audit", label: "Site audit" },
+      { tab: "backlinks", label: "Backlinks" },
     ],
   },
 ];

@@ -15,19 +15,26 @@ import { gridArea } from "./distance";
 import { everyLabel, type Every } from "./fields";
 import { useSeo, type SeoTab } from "./Seo";
 
-export type CheckKind = "maps" | "organic" | "ai" | "audit";
+export type CheckKind = "maps" | "organic" | "ai" | "audit" | "backlinks";
 /** The rankings: what the overview and Competitors show, and what "Check now" means there. */
 const rankingKinds: CheckKind[] = ["maps", "organic", "ai"];
 /** Every kind, for a page that changes after any of them (the Action plan). */
-export const everyKind: CheckKind[] = [...rankingKinds, "audit"];
+export const everyKind: CheckKind[] = [...rankingKinds, "audit", "backlinks"];
 export const kindNames: Record<CheckKind, string> = {
   maps: "Google Maps",
   organic: "Google search",
   ai: "AI answers",
   audit: "Site audit",
+  backlinks: "Backlinks",
 };
 /** For the header's chip, where the whole line must fit on one row. */
-const shortNames: Record<CheckKind, string> = { maps: "Maps", organic: "Search", ai: "AI answers", audit: "Site audit" };
+const shortNames: Record<CheckKind, string> = {
+  maps: "Maps",
+  organic: "Search",
+  ai: "AI answers",
+  audit: "Site audit",
+  backlinks: "Backlinks",
+};
 
 /** What each page shows, so what its Check now checks. The Action plan and Settings show no results of their own. */
 export const kindsOf: Record<SeoTab, CheckKind[]> = {
@@ -37,6 +44,7 @@ export const kindsOf: Record<SeoTab, CheckKind[]> = {
   keywords: ["organic"],
   ai: ["ai"],
   "site-audit": ["audit"],
+  backlinks: ["backlinks"],
   plan: [],
   settings: [],
 };
@@ -93,6 +101,18 @@ export function ChecksProvider({ children }: { children: ReactNode }) {
       {children}
     </ChecksContext>
   );
+}
+
+/** Where checks stand, for a page that starts one of its own (reading a competitor's backlinks). */
+export function useChecks() {
+  const { status, starting, started, reload } = use(ChecksContext);
+  return {
+    status,
+    starting,
+    started,
+    reload,
+    running: (k: CheckKind) => starting.includes(k) || !!status?.kinds.find((s) => s.kind === k)?.running,
+  };
 }
 
 /**
@@ -259,16 +279,22 @@ function ChecksDrawer({ open, onClose, preselect }: { open: boolean; onClose: ()
     organic: `${status.organicKeywords} keyword${status.organicKeywords === 1 ? "" : "s"} from your address`,
     ai: `${status.questions} question${status.questions === 1 ? "" : "s"} asked of ${list(location.engines.map((e) => engineNames[e] ?? e))}`,
     audit: `Up to ${status.auditPages} pages of ${status.website ?? "your website"}`,
+    backlinks: `Who links to ${status.website ?? "your website"}, with the totals of the competitors you picked`,
   };
   const empty = (k: CheckKind) =>
-    k === "audit"
+    k === "audit" || k === "backlinks"
       ? !status.website
       : k === "ai"
         ? status.questions === 0
         : k === "maps"
           ? status.mapsKeywords === 0
           : status.organicKeywords === 0;
-  const nothing = (k: CheckKind) => (k === "audit" ? "No website to audit. Add it in Search settings." : "Nothing to check yet");
+  const nothing = (k: CheckKind) =>
+    k === "audit"
+      ? "No website to audit. Add it in Search settings."
+      : k === "backlinks"
+        ? "No website. Add it in Search settings."
+        : "Nothing to check yet";
   const canPick = (k: CheckKind) => manage && !empty(k) && !queued.includes(k) && !status.kinds.find((s) => s.kind === k)?.running;
   const chosen = [...picked].filter(canPick);
 
@@ -340,7 +366,9 @@ function ChecksDrawer({ open, onClose, preselect }: { open: boolean; onClose: ()
                       <span className="text-info">
                         {s.kind === "audit"
                           ? `Crawling your site since ${fmtTime(s.running.startedAt)}`
-                          : `Checking since ${fmtTime(s.running.startedAt)} · ${s.running.received} of ${s.running.calls} results in`}
+                          : s.kind === "backlinks"
+                            ? `Reading since ${fmtTime(s.running.startedAt)}`
+                            : `Checking since ${fmtTime(s.running.startedAt)} · ${s.running.received} of ${s.running.calls} results in`}
                       </span>
                     ) : s.lastError ? (
                       <span className="text-bad">Last check failed: {s.lastError}</span>

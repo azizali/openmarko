@@ -31,10 +31,10 @@ export type SuggestionView = {
   decidedAt: Date | null;
 };
 
-/** Every check a suggestion should move: a site fix carries its own list. */
+/** Every check a suggestion should move: a site fix and a link to get carry their own list. */
 function helpsOf(s: typeof suggestions.$inferSelect): Helps[] {
   const own = (s.payload as { helps?: unknown }).helps;
-  return s.kind === "site_fix" && Array.isArray(own) && own.length ? (own as Helps[]) : [s.helps as Helps];
+  return (s.kind === "site_fix" || s.kind === "get_link") && Array.isArray(own) && own.length ? (own as Helps[]) : [s.helps as Helps];
 }
 
 const view = (s: typeof suggestions.$inferSelect): SuggestionView => ({

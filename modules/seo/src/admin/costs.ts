@@ -5,9 +5,9 @@
 
 import { and, eq, gte, ne, sql } from "drizzle-orm";
 import { authOrganization, type AppContext } from "@app/kernel";
-import { aiEngines, auditPriceUsd, searchPriceUsd, searchUnitPriceUsd, type AiEngine } from "@app/integrations";
+import { aiEngines, auditPriceUsd, backlinksPriceUsd, searchPriceUsd, searchUnitPriceUsd, type AiEngine } from "@app/integrations";
 import { checksPerMonth, type CheckEvery } from "../access";
-import { AUDIT_EVERY_DAYS, AUDIT_PAGES, MAPS_DEPTH, ORGANIC_DEPTH } from "../checks/cycle";
+import { AUDIT_EVERY_DAYS, AUDIT_PAGES, BACKLINKS_EVERY_DAYS, MAPS_DEPTH, ORGANIC_DEPTH } from "../checks/cycle";
 import { checks, keywords, locations, questions } from "../schema";
 
 const micros = (usd: number) => Math.round(usd * 1_000_000);
@@ -23,11 +23,16 @@ export const pricesUsd = {
   labsTask: searchUnitPriceUsd.labsTask,
   /** One site audit at the full page budget (it costs what it crawls, so usually less). */
   audit: auditPriceUsd(AUDIT_PAGES),
+  /** A monthly backlinks read of yours, every list full, beside three competitors' totals. */
+  backlinks: backlinksPriceUsd({ site: "you", full: ["you"], counts: ["a", "b", "c"] }),
+  /** Reading one competitor's links, when a member asks (every list full). */
+  backlinksRival: backlinksPriceUsd({ site: null, full: ["rival"], counts: ["rival"] }),
 };
 
 /**
  * A Location's monthly cost at its settings, by check. Each keyword counts where it's tracked: Maps, Google search or
- * both. A site with a website is audited with its checks, once every AUDIT_EVERY_DAYS at most, at the full page budget.
+ * both. A site with a website is audited with its checks, once every AUDIT_EVERY_DAYS at most, at the full page budget,
+ * and its backlinks read once every BACKLINKS_EVERY_DAYS.
  */
 export function estimateMonthly(input: {
   keywords: number;
@@ -48,7 +53,8 @@ export function estimateMonthly(input: {
   // Volumes are refreshed monthly; one request covers up to 1,000 keywords.
   const volumes = input.keywords ? micros(p.volume) : 0;
   const audit = micros(audits * p.audit);
-  return { maps, organic, ai, audit, volumes, total: maps + organic + ai + audit + volumes };
+  const backlinks = input.hasWebsite ? micros(Math.min(per, Math.ceil(30 / BACKLINKS_EVERY_DAYS)) * p.backlinks) : 0;
+  return { maps, organic, ai, audit, backlinks, volumes, total: maps + organic + ai + audit + backlinks + volumes };
 }
 
 export async function costs(ctx: AppContext) {

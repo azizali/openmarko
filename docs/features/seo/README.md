@@ -4,10 +4,10 @@ kind: feature
 module: seo
 status: built (stub data until live keys are connected)
 depends_on: [automation, integrations, features]
-capabilities: [search.maps, search.organic, search.ai, search.keywords, site.audit, places.find, places.details, profile.manage]
+capabilities: [search.maps, search.organic, search.ai, search.keywords, site.audit, site.backlinks, places.find, places.details, profile.manage]
 permissions: seo
 code: [modules/seo, apps/web/src/pages/seo, apps/web/src/pages/admin/SeoCosts.tsx]
-related: [data-model.md, ../../decisions/0033-seo-module.md, ../../decisions/0037-rankings-and-actions.md]
+related: [data-model.md, ../../decisions/0033-seo-module.md, ../../decisions/0037-rankings-and-actions.md, ../../decisions/0039-backlinks-a-monthly-check-beside-competitors.md]
 ---
 
 # SEO
@@ -17,8 +17,8 @@ Perplexity), who beats it keyword by keyword, and what to do next.
 
 In the sidebar it's **Search**, four rows (ADR 0037): Overview; **Rankings**, where you stand and who beats you
 (Google Maps, Google search, AI answers, Competitors as tabs); **Actions**, what to change to move them (the **Action
-plan**, one queue of every suggestion from every source, and the **Site audit** that feeds it, with
-its **Key pages**, as tabs); and Search settings. Built from the mock at `apps/mock/src/pages/seo`.
+plan**, one queue of every suggestion from every source, then the **Site audit** (with its **Key pages**) and
+**Backlinks** that feed it, as tabs); and Search settings. Built from the mock at `apps/mock/src/pages/seo`.
 
 ## Who uses it
 
@@ -89,9 +89,9 @@ changes what checks cost and links the Google profile.
 - **Settings** (`/seo/settings`): one card of sections (business details; checks within the Plan, with the grid's shape and each assistant's mark; the Google profile link; pause; remove), each with its one action, and the grid size and reach edited with the same map preview as setup. With two or more Locations, a list beside the settings picks which one you're viewing, and
   Select pauses, resumes or removes several together.
 - **Action plan** (`/seo/plan`): every open suggestion, most useful first, from every source: the site audit, key
-  pages, the Google profile (categories, description, posts), what to track, and where to get listed. Two filters: the check it should
+  pages, backlinks, the Google profile (categories, description, posts), what to track, and where to get listed. Two filters: the check it should
   move (`?helps=maps|keywords|ai`, where each Rankings page's "· 3 actions" link lands; a site fix moving two checks
-  shows under both) and where it came from (`?from=audit|key_pages|profile|tracking|listings`). Done in the last 30 days is
+  shows under both) and where it came from (`?from=audit|key_pages|backlinks|profile|tracking|listings`). Done in the last 30 days is
   listed under it, with Undo. The overview shows the first three, with "All 12 actions" and the site's health in its line.
 - **Site audit** (`/seo/site-audit`): one table of each kind of issue the latest audit of the Location's website found,
   worst first: severity, how many pages (or services, or AI crawlers) it's on, the change since the audit before, the
@@ -107,11 +107,22 @@ changes what checks cost and links the Google profile.
   suggested key pages (the page Google shows for a keyword no key page is for), each with Make it a key page or No.
   Add a key page opens a panel: the page (from the crawled ones, or typed) and the tracked keywords it's for. Until the
   audit has read the site's links it says so, with Audit now.
+- **Backlinks** (`/seo/backlinks`): who links to the Location's website, beside the competitors a member picks (ADR
+  0039). One table, **You and your competitors**: each business's count of linking websites (a bar), its authority,
+  and its links (read on a date with how many websites link to it and not to you, or **Read links**). Under it, the
+  competitors the rankings found to add with a click, or a website typed (ten at most); a row's × removes it. Pick a
+  row whose links were read and **Websites linking to** it lists under the table (`?of=domain`): every website,
+  strongest first, 25 at a time with Find a website; a competitor's opens on the ones not linking to you (or All),
+  with which other competitors each links to and where asking it stands; spam is hidden behind a box. Each website
+  opens to its exact pages that link: the page (opening it), whose pages it links to with what words, and whether
+  it's nofollow. Then To do: the backlinks actions as Action plan cards, with Done under them. The header's line is
+  your count and authority; Check now reads yours. Until then it says so. No website, nothing to read.
 - **Suggestions**, each saying what it was based on: add categories competitors ahead of you list; get listed on a site
   AI answers cite; track a keyword your profile is found for or a competitor ranks for; say your services in your
   description; track a "People also ask" question; post on your profile; fix the website (one per kind of error or
-  warning the site audit found); link to a key page from the pages about its keywords. Applying one is an automation Task, so it shows in Activity and can be undone;
-  Autopilot can apply a kind on its own, except the ones done by hand (getting listed, fixing the website, adding links), which are
+  warning the site audit found); link to a key page from the pages about its keywords; get a link from a website that
+  links to competitors; redirect a gone page other websites link to. Applying one is an automation Task, so it shows in Activity and can be undone;
+  Autopilot can apply a kind on its own, except the ones done by hand (getting listed, fixing the website, adding or getting links, redirects), which are
   only ever marked done by a person.
 - **SEO costs** (Settings → App admin): this month's search-data spend per Organization, and each Location's monthly cost.
 
@@ -133,6 +144,7 @@ numbers as the pages, for members whose Role has SEO's View (ADR 0036, `modules/
 | `seo.site_audit` | the website's health and each kind of issue, with how many pages, what it holds back, and its plan state |
 | `seo.site_audit_issue` | one issue: why it matters, the steps, what to paste, and its pages |
 | `seo.key_pages` | each key page: its keywords, pages linking to it, and its links to add; and the pages suggested as key pages |
+| `seo.backlinks` | how many websites link to the business and to each picked competitor; for each competitor whose links were read, the strongest websites linking to it and not to you (with their pages, and where asking each stands); the strongest linking to you, with their links; competitors to pick; and the backlinks actions with their ids |
 
 A tool works on the business it's asked about (by name), else the one on the member's page (`?location=`), else the
 only one; with several and none named, it asks which.
@@ -217,6 +229,7 @@ pointless never returns):
 | post | no post on the profile in a month | post |
 | site | the latest site audit's errors and warnings | fix the website, one per kind of issue |
 | link | the key pages, and the latest crawl's pages and links | add links to a key page |
+| backlinks | your latest backlinks read, each picked competitor's latest, the latest crawl's pages and the key pages | get a link from a website (five at most); redirect a gone page |
 
 A **site fix** is about the customer's own website, so the app can't make it: it carries the steps and what to paste,
 and applying it marks it done. Its fingerprint names the audit where the issue's current run of audits began: while
@@ -233,6 +246,41 @@ finds the links (or the page stops being a key page, or its keywords change) it 
 page refreshes the links to add at once (`refreshLinksToAdd`). Orphan and deep pages stay site audit issues, so they
 aren't suggested twice. **Suggested key pages** use the same reader: for each keyword no key page is for, the page
 Google shows for it (not the home page), else the shallowest page about it; pages turned down aren't suggested again.
+
+A **link to get** (`backlinks/logic.ts`, pure) is a website on a picked competitor's latest list and not on yours,
+spam left out: with two competitors read or more it must link to two of them, and the five linking to the most (then the
+strongest) are suggested at once. Directories ("Get listed on yelp.com") are told apart from sites to ask ("Ask
+austinchamber.com for a link"); sites that link to everyone are left out, and a website already suggested as a
+listing isn't asked again. It's done by hand, so applying it marks it done; once a read finds the website linking to
+you (or no longer to competitors) an open one expires. A **redirect** is one per page of the site other websites link
+to that answers with an error: to a key page sharing a word of its address, else the shallowest such page, else the
+home page, with the line to paste. It expires once a read no longer finds the page broken.
+
+## How backlinks are read
+
+A backlinks read is a fifth kind of check (`backlinks`), with one provider task answered as it's posted (DataForSEO's
+Backlinks API is live only, one request per business), so it's filed straight after the cycle posts it. Credits go
+only on what someone chose:
+1. **Yours** (Check now, then monthly): the site's summary (authority 0 to 100, links, linking websites, broken links),
+   its linking websites (up to 1,000, the strongest) and its links (up to 1,000, three a website), up to 100 links to
+   its pages that answer with an error, and the totals of every picked competitor (authority and linking websites: two
+   requests for them all). Six requests, about $0.12 plus up to $0.06 of rows.
+2. **A competitor's** (Read links, when asked): its linking websites and links, the same way, and its totals. Four
+   requests, about $0.08 plus up to $0.06 of rows. A competitor is picked first (`backlink_rivals`), from the
+   competitors the rankings found or typed; picking it reads nothing.
+3. **Filing** (`checks/file-backlinks.ts`): one `backlink_reads` row per business read (`full` when its lists were
+   read), `backlink_sites` (each website linking to it, with the provider's spam score) and `backlink_links` (each
+   link, page to page) for each business read in full, and `backlink_broken` (each of your gone pages, with a few of
+   the links to it), written once.
+
+The page takes each business's latest totals and latest full read. A website **not linking to you** is on a picked
+competitor's list and not on yours (your list is the strongest 1,000: past that, a website may link to you unseen);
+one with a spam score of 50 or more is flagged and never asked. The stub makes reads up from the stub market's
+directories (a listing page each), local press and suppliers (one page naming several) and a tail of small sites, a
+third of them spam.
+
+When: a scheduled cycle reads yours once the last read is a month old (`BACKLINKS_EVERY_DAYS`), and only once someone
+has read them by hand; a competitor's links are never read on a schedule.
 
 ## How the site audit works
 
@@ -276,7 +324,7 @@ the Site audit (and its Key pages) asks for it outright. Check now elsewhere che
 ## What's live and what's stubbed
 
 Everything runs end to end on the stub market (dental practices around South Congress, Austin). The live DataForSEO,
-Google Places, business details, site audit and Google Business Profile calls follow the providers' documented APIs and are covered by tests with
+Google Places, business details, site audit, backlinks and Google Business Profile calls follow the providers' documented APIs and are covered by tests with
 recorded responses, but haven't been run against real accounts. Before going live: connect DataForSEO and Google
 Places in Admin → Connections and switch them to live, get Business Profile API access for the Google Cloud project,
 and check one real response of each kind against the parsers in `modules/integrations/src/adapters`.
@@ -284,5 +332,5 @@ and check one real response of each kind against the parsers in `modules/integra
 ## Later
 
 Search Console and Analytics (clicks and calls behind each keyword), replying to reviews, articles, drafts written by
-a model rather than templates, and a real map under the grid. The other Actions tools from ADR 0037: Backlinks (the link gap against competitors), and Content (pages to write or refresh, drafted
-through `llm.complete`). Applying a site fix to a connected site (WordPress, Webflow) instead of marking it done.
+a model rather than templates, and a real map under the grid. The last Actions tool from ADR 0037: Content (pages to write or refresh, drafted through `llm.complete`). For
+backlinks: new and lost links between reads, unlinked mentions, and outreach (contacts, drafted emails). Applying a site fix to a connected site (WordPress, Webflow) instead of marking it done.

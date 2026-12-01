@@ -110,9 +110,10 @@ export function registerExecutors(): void {
     },
   });
 
-  // Getting listed on a directory, fixing the website and adding links to it are done by hand: applying marks it
-  // done, Undo marks it not done. The next audit says whether a site fix or a link took.
-  for (const kind of ["seo.listing", "seo.site_fix", "seo.add_link"])
+  // Getting listed on a directory, fixing the website, adding links to it, getting links from other websites and
+  // redirecting a gone page are done by hand: applying marks it done, Undo marks it not done. The next audit (or
+  // backlinks read) says whether it took.
+  for (const kind of ["seo.listing", "seo.site_fix", "seo.add_link", "seo.get_link", "seo.redirect"])
     registerExecutor(kind, {
       apply: async () => ({}),
       revert: async () => undefined,

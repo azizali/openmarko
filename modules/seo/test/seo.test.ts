@@ -306,7 +306,10 @@ describe("launching and the first check", () => {
     const url = `${base(owner)}/locations/${locationId}`;
     const before = await call("GET", `${url}/checks`, { headers: owner.headers });
     expect(before.status).toBe(200);
-    expect(before.body.kinds.every((k: { lastCheckedAt: string | null; running: unknown }) => k.lastCheckedAt && !k.running)).toBe(true);
+    type Kind = { kind: string; lastCheckedAt: string | null; running: unknown };
+    // Every kind was checked at launch but the backlinks: they wait for someone to read them by hand.
+    expect(before.body.kinds.filter((k: Kind) => k.kind !== "backlinks").every((k: Kind) => k.lastCheckedAt && !k.running)).toBe(true);
+    expect(before.body.kinds.find((k: Kind) => k.kind === "backlinks").lastCheckedAt).toBeNull();
     expect(before.body).toMatchObject({ keywords: 3, questions: 2, finishing: false });
 
     const res = await call("POST", `${url}/check`, { headers: owner.headers, body: { kinds: ["organic"] } });
@@ -696,6 +699,134 @@ describe("key pages", () => {
       const [row] = await t.ctx.db.select().from(suggestions).where(eq(suggestions.id, open.id));
       expect(row!.status).toBe("expired");
     }
+  });
+});
+
+describe("backlinks", () => {
+  const url = () => `${base(owner)}/locations/${locationId}`;
+  const view = async () => (await call("GET", `${url()}/results/backlinks`, { headers: owner.headers })).body;
+  const sitesOf = async (of: string) =>
+    (await call("GET", `${url()}/results/backlinks/sites?of=${encodeURIComponent(of)}`, { headers: owner.headers })).body;
+  type Row = {
+    domain: string;
+    name: string;
+    you: boolean;
+    listedAt: string | null;
+    referringDomains: number | null;
+    notYours: number | null;
+  };
+
+  test("Check now reads yours alone: no competitor is read until picked and asked for", async () => {
+    const res = await call("POST", `${url()}/check`, { headers: owner.headers, body: { kinds: ["backlinks"] } });
+    expect(res.status).toBe(200);
+    await drain();
+    const v = await view();
+    expect(v.read).toMatchObject({ domain: "mapleandmaindental.com", brokenBacklinks: 3 });
+    expect(v.compare).toHaveLength(1);
+    expect(v.candidates.length).toBeGreaterThan(0);
+    // Your list: each website opens to its exact pages, linking to your pages.
+    const mine = await sitesOf("mapleandmaindental.com");
+    expect(mine.you).toBe(true);
+    const site = mine.sites.find((s: { pages: unknown[] }) => s.pages.length);
+    expect(site.pages[0].url).toStartWith(`https://${site.domain}/`);
+    expect(site.pages[0].to[0]).toMatchObject({ url: "https://mapleandmaindental.com/", you: true });
+    // No competitor read, so nothing to ask yet; the gone pages are still to redirect.
+    expect(v.toDo.open.filter((s: { kind: string }) => s.kind === "get_link")).toHaveLength(0);
+  });
+
+  test("competitors are picked from the rankings or typed; their totals come with your next read", async () => {
+    const v = await view();
+    const [a, b] = v.candidates;
+    for (const c of [a, b]) expect((await call("POST", `${url()}/backlinks/rivals`, { headers: owner.headers, body: c })).status).toBe(200);
+    expect(
+      (await call("POST", `${url()}/backlinks/rivals`, { headers: owner.headers, body: { domain: "mapleandmaindental.com" } })).status,
+    ).toBe(400);
+    expect((await call("POST", `${url()}/backlinks/rivals`, { headers: owner.headers, body: { domain: "not a site" } })).status).toBe(400);
+    let after = await view();
+    expect(after.compare.filter((c: Row) => !c.you).map((c: Row) => c.name)).toEqual([a.name, b.name]);
+    expect(after.compare.find((c: Row) => c.domain === a.domain).referringDomains).toBeNull();
+    await call("POST", `${url()}/check`, { headers: owner.headers, body: { kinds: ["backlinks"] } });
+    await drain();
+    after = await view();
+    const rival = after.compare.find((c: Row) => c.domain === a.domain);
+    expect(rival.referringDomains).toBeGreaterThan(0);
+    // Counted, not read: its list waits for Read links.
+    expect(rival.listedAt).toBeNull();
+    expect((await sitesOf(a.domain)).sites).toEqual([]);
+  });
+
+  test("Read links reads one competitor: every website linking to it, with its pages and whether it links to you", async () => {
+    const v = await view();
+    const [a, b] = v.compare.filter((c: Row) => !c.you);
+    for (const c of [a, b]) {
+      const res = await call("POST", `${url()}/backlinks/rivals/${c.domain}/read`, { headers: owner.headers, body: {} });
+      expect(res.status).toBe(200);
+      await drain();
+    }
+    const after = await view();
+    const rival = after.compare.find((c: Row) => c.domain === a.domain);
+    expect(rival.listedAt).not.toBeNull();
+    expect(rival.notYours).toBeGreaterThan(0);
+    const list = await sitesOf(a.domain);
+    expect(list.sites.length).toBeGreaterThan(0);
+    const gap = list.sites.filter((s: { linksToYou: boolean; spam: boolean }) => !s.linksToYou && !s.spam);
+    expect(gap.length).toBe(rival.notYours);
+    // Its pages link to the competitor, named.
+    const withPages = gap.find((s: { pages: unknown[] }) => s.pages.length);
+    expect(withPages.pages[0].to.some((t: { name: string }) => t.name === a.name)).toBe(true);
+    // Spam is kept, flagged, and never counted as worth asking.
+    expect(list.sites.some((s: { spam: boolean }) => s.spam)).toBe(true);
+    // Not picked: not listed.
+    expect((await call("GET", `${url()}/results/backlinks/sites?of=elsewhere.com`, { headers: owner.headers })).status).toBe(404);
+  });
+
+  test("the best links to get (five at most) and each gone page to redirect join the Action plan", async () => {
+    const v = await view();
+    const asks = v.toDo.open.filter((s: { kind: string }) => s.kind === "get_link");
+    const redirects = v.toDo.open.filter((s: { kind: string }) => s.kind === "redirect");
+    expect(asks.length).toBeGreaterThan(0);
+    expect(asks.length).toBeLessThanOrEqual(5);
+    expect(asks[0]).toMatchObject({ source: "backlinks", byHand: true, helpsAll: ["keywords", "maps"] });
+    // With two competitors read, each links to both; each says where (its pages that link to them).
+    for (const a of asks) {
+      expect(a.payload.linksTo).toHaveLength(2);
+      expect(a.payload.pages[0].url).toStartWith(`https://${a.payload.domain}/`);
+    }
+    const [rival] = v.compare.filter((c: Row) => !c.you);
+    const list = await sitesOf(rival.domain);
+    for (const a of asks) expect(list.sites.find((s: { domain: string }) => s.domain === a.payload.domain).state).toBe("open");
+    expect(redirects.map((s: { payload: { path: string } }) => s.payload.path).toSorted()).toEqual([
+      "/specials-2024",
+      "/teeth-whitening-offer",
+    ]);
+    const gone = redirects.find((s: { payload: { path: string } }) => s.payload.path === "/specials-2024");
+    expect(gone.title).toBe("Redirect /specials-2024: 2 websites link to a page that's gone");
+    expect(gone.payload.to).toBe("/");
+    // The whitening offer goes to the whitening page (a key page from the tests above, and the closest by name).
+    expect(redirects.find((s: { payload: { path: string } }) => s.payload.path === "/teeth-whitening-offer").payload.to).toBe(
+      "/services/whitening",
+    );
+  });
+
+  test("a link marked done shows as done; removing a competitor takes its asks out of the plan", async () => {
+    const v = await view();
+    const [done] = v.toDo.open.filter((s: { kind: string }) => s.kind === "get_link");
+    expect((await call("POST", `${base(owner)}/suggestions/${done.id}/apply`, { headers: owner.headers, body: {} })).status).toBe(200);
+    const [a, b] = v.compare.filter((c: Row) => !c.you);
+    expect((await sitesOf(a.domain)).sites.find((s: { domain: string }) => s.domain === done.payload.domain).state).toBe("done");
+    // One competitor left: an ask needs only it, and the ones that leaned on the other expire.
+    expect((await call("DELETE", `${url()}/backlinks/rivals/${b.domain}`, { headers: owner.headers })).status).toBe(200);
+    await generateSuggestions(t.ctx, owner.orgId, locationId);
+    const after = await view();
+    expect(after.compare.map((c: Row) => c.domain)).not.toContain(b.domain);
+    const open = await t.ctx.db
+      .select()
+      .from(suggestions)
+      .where(and(eq(suggestions.locationId, locationId), eq(suggestions.kind, "get_link")));
+    const kept = new Set(
+      (await sitesOf(a.domain)).sites.filter((s: { linksToYou: boolean }) => !s.linksToYou).map((s: { domain: string }) => s.domain),
+    );
+    for (const s of open.filter((x) => x.status === "open")) expect(kept.has((s.payload as { domain: string }).domain)).toBe(true);
   });
 });
 

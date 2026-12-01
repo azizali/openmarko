@@ -102,6 +102,7 @@ export const nav: NavItem[] = [
             [
               ["/seo/plan", "Action plan"],
               ["/seo/site-audit", "Site audit"],
+              ["/seo/backlinks", "Backlinks"],
             ],
           ],
           ["/seo/settings", "Search settings", Settings],

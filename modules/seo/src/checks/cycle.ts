@@ -5,6 +5,9 @@
 //   ai       every question, asked of every chosen assistant
 //   audit    the Location's website, crawled (one task). Weekly at most: a scheduled cycle includes it once the last
 //            audit is AUDIT_EVERY_DAYS old; Check now on the Site audit page asks for it outright
+//   backlinks who links to the website, with the totals of the competitors picked (one task, answered at once).
+//            Monthly at most once someone has read them by hand (BACKLINKS_EVERY_DAYS); Check now on the Backlinks page
+//            asks for it outright, and reading a picked competitor's links is a backlinks check of that one alone
 // Queries are posted to the provider here; collect.ts gathers the results as they're ready and files them.
 // A scope narrows a cycle to some keywords or questions: what was just added is checked at once. `kinds` narrows it to
 // some kinds of check: Check now on the Google search page checks Google search only, unless asked for more.
@@ -17,6 +20,7 @@ import {
   type AiEngine,
   type AiQuery,
   type AuditQuery,
+  type BacklinksQuery,
   type MapsQuery,
   type OrganicQuery,
   type PostOutput,
@@ -26,17 +30,20 @@ import type { CapabilityId } from "@app/shared";
 import { spotsOf, zoomFor } from "../lib/grid";
 import { planLimits } from "../access";
 import { getLocation, type LocationRow } from "../locations/service";
-import { checks, keywords, providerTasks, questions, websites } from "../schema";
+import { backlinkRivals, checks, keywords, providerTasks, questions, websites } from "../schema";
 
-export type CheckKind = "maps" | "organic" | "ai" | "audit";
+export type CheckKind = "maps" | "organic" | "ai" | "audit" | "backlinks";
 export const capabilityOf: Record<CheckKind, CapabilityId> = {
   maps: "search.maps",
   organic: "search.organic",
   ai: "search.ai",
   audit: "site.audit",
+  backlinks: "site.backlinks",
 };
 /** Every kind, in the order a cycle posts them. */
-export const checkKinds: readonly CheckKind[] = ["maps", "organic", "ai", "audit"];
+export const checkKinds: readonly CheckKind[] = ["maps", "organic", "ai", "audit", "backlinks"];
+/** The kinds about the website, not the rankings: a scoped cycle (just-added keywords) leaves them out. */
+const siteKinds: readonly CheckKind[] = ["audit", "backlinks"];
 
 export const COLLECT_JOB = "seo.collect";
 
@@ -45,7 +52,8 @@ export type TaskTarget =
   | { kind: "maps"; keywordId: string; idx: number; size: number; radiusM: number; center: { lat: number; lng: number }; query: MapsQuery }
   | { kind: "organic"; keywordId: string; query: OrganicQuery }
   | { kind: "ai"; questionId: string; engine: AiEngine; query: AiQuery }
-  | { kind: "audit"; query: AuditQuery };
+  | { kind: "audit"; query: AuditQuery }
+  | { kind: "backlinks"; query: BacklinksQuery };
 
 export type CycleScope = { keywordIds?: string[]; questionIds?: string[] };
 
@@ -58,6 +66,8 @@ export type CycleOptions = {
   kinds?: readonly CheckKind[];
   trigger?: "scheduled" | "manual" | "event";
   by?: string | null;
+  /** A backlinks check reads this picked competitor's links (on demand) instead of yours. */
+  backlinksOf?: string;
 };
 
 /** Google Maps results read per spot: the first screen of the list. */
@@ -68,6 +78,10 @@ export const ORGANIC_DEPTH = 100;
 export const AUDIT_PAGES = 500;
 /** How often a scheduled cycle audits the website: a site changes more slowly than rankings. */
 export const AUDIT_EVERY_DAYS = 7;
+/** How often a scheduled cycle reads the backlinks: links come and go over months. */
+export const BACKLINKS_EVERY_DAYS = 30;
+/** Competitors a Location can pick to compare backlinks with. */
+export const BACKLINK_RIVALS_MAX = 10;
 
 /** Where the provider says a task is ready. Only an address the provider can reach: none in development. */
 export function pingbackUrl(ctx: AppContext, checkId: string): string | null {
@@ -83,9 +97,11 @@ function targetsFor(
   kws: { id: string; term: string; maps: boolean; organic: boolean }[],
   qs: { id: string; text: string }[],
   audit: AuditQuery | null,
+  backlinks: BacklinksQuery | null,
 ): TaskTarget[] {
   const door = { lat: l.lat, lng: l.lng };
   if (kind === "audit") return audit ? [{ kind: "audit", query: audit }] : [];
+  if (kind === "backlinks") return backlinks ? [{ kind: "backlinks", query: backlinks }] : [];
   if (kind === "maps") {
     const spots = spotsOf(door, l.gridSize, l.gridRadiusM);
     const zoom = zoomFor(l.gridSize, l.gridRadiusM);
@@ -175,22 +191,60 @@ async function auditQuery(ctx: AppContext, l: LocationRow): Promise<AuditQuery |
   return { domain: w.domain, maxPages: Math.max(1, Math.min(AUDIT_PAGES, limit ?? AUDIT_PAGES)) };
 }
 
+/** A domain as backlinks are read and kept: no scheme, no www, no path. */
+export const bareDomain = (domain: string) =>
+  domain
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/[/?#].*$/, "");
+
+/**
+ * What a backlinks read asks, spending credits only on what someone chose: yours in full (who links to you, your
+ * gone pages) with the totals of the competitors picked on the Backlinks page; or, asked for one picked competitor
+ * (`of`), its links in full. Null when the Location has no website, or, on a schedule, before anyone has read
+ * backlinks by hand (a scheduled cycle then keeps them fresh monthly).
+ */
+async function backlinksQuery(ctx: AppContext, l: LocationRow, asked: boolean, of?: string): Promise<BacklinksQuery | null> {
+  if (!l.websiteId) return null;
+  const [w] = await ctx.db.select({ domain: websites.domain }).from(websites).where(eq(websites.id, l.websiteId));
+  if (!w) return null;
+  if (of) return { site: null, full: [bareDomain(of)], counts: [bareDomain(of)] };
+  if (!asked) {
+    const [before] = await ctx.db
+      .select({ id: checks.id })
+      .from(checks)
+      .where(and(eq(checks.locationId, l.id), eq(checks.kind, "backlinks"), eq(checks.status, "done")))
+      .limit(1);
+    if (!before) return null;
+  }
+  const site = bareDomain(w.domain);
+  const picked = await ctx.db.select({ domain: backlinkRivals.domain }).from(backlinkRivals).where(eq(backlinkRivals.locationId, l.id));
+  return { site, full: [site], counts: picked.map((p) => p.domain).filter((d) => d !== site) };
+}
+
 /** Whether a scheduled cycle should audit the site: no audit has run (or is running) in the last week. */
 async function auditDue(ctx: AppContext, locationId: string): Promise<boolean> {
+  return !(await ranWithin(ctx, locationId, "audit", AUDIT_EVERY_DAYS));
+}
+
+/** Whether a check of this kind ran (or is running) for the Location in the last `days`: failed ones don't count. */
+async function ranWithin(ctx: AppContext, locationId: string, kind: CheckKind, days: number): Promise<boolean> {
   const [recent] = await ctx.db
     .select({ id: checks.id })
     .from(checks)
     .where(
       and(
         eq(checks.locationId, locationId),
-        eq(checks.kind, "audit"),
+        eq(checks.kind, kind),
         ne(checks.status, "failed"),
-        gte(checks.queuedAt, sql`now() - make_interval(days => ${AUDIT_EVERY_DAYS}::int)`),
+        gte(checks.queuedAt, sql`now() - make_interval(days => ${days}::int)`),
       ),
     )
     .orderBy(desc(checks.queuedAt))
     .limit(1);
-  return !recent;
+  return !!recent;
 }
 
 /**
@@ -235,16 +289,20 @@ export async function startCycle(
         scope?.questionIds ? inArray(questions.id, scope.questionIds) : undefined,
       ),
     );
-  // A scope names what to check; the other kind isn't checked at all, and the site isn't audited.
+  // A scope names what to check; the other kind isn't checked at all, and the site isn't audited or its links read.
   const onlyQuestions = !!scope && !scope.keywordIds?.length;
   const onlyKeywords = !!scope && !scope.questionIds?.length;
   const audit = !scope && (opts.kinds ? opts.kinds.includes("audit") : await auditDue(ctx, l.id)) ? await auditQuery(ctx, l) : null;
+  const backlinks =
+    !scope && (opts.kinds ? opts.kinds.includes("backlinks") : !(await ranWithin(ctx, l.id, "backlinks", BACKLINKS_EVERY_DAYS)))
+      ? await backlinksQuery(ctx, l, !!opts.kinds, opts.backlinksOf)
+      : null;
 
   const checkIds: string[] = [];
   for (const kind of checkKinds) {
-    if (kind === "audit" ? !!scope : (kind === "ai" && onlyKeywords) || (kind !== "ai" && onlyQuestions)) continue;
+    if (siteKinds.includes(kind) ? !!scope : (kind === "ai" && onlyKeywords) || (kind !== "ai" && onlyQuestions)) continue;
     if (opts.kinds && !opts.kinds.includes(kind)) continue;
-    const id = await postCheck(ctx, l, kind, targetsFor(kind, l, kws, qs, audit), runId, opts.queue);
+    const id = await postCheck(ctx, l, kind, targetsFor(kind, l, kws, qs, audit, backlinks), runId, opts.queue);
     if (id) checkIds.push(id);
   }
   if (!checkIds.length) {

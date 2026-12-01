@@ -11,7 +11,7 @@ import { checks, keywords, questions, websites } from "../schema";
 import { AUDIT_PAGES, checkKinds, type CheckKind } from "./cycle";
 
 export { checkKinds };
-/** What Check now checks when it isn't told: the rankings. A site audit is asked for by name (the Site audit page). */
+/** What Check now checks when it isn't told: the rankings. A site audit and a backlinks read are asked for by name (their pages). */
 export const rankingKinds: readonly CheckKind[] = ["maps", "organic", "ai"];
 
 export type KindStatus = {

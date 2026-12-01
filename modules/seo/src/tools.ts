@@ -20,6 +20,7 @@ import { channels, competitorsPage } from "./results/competitors";
 import { actionFor, listSuggestions, proposeSuggestion } from "./suggestions/service";
 import { auditIssue, auditPage } from "./audit/results";
 import { keyPagesView } from "./key-pages/service";
+import { backlinkSitesView, backlinksView } from "./backlinks/service";
 import { pathOf } from "./key-pages/logic";
 
 const requires = { resource: "seo", action: "view" };
@@ -388,6 +389,74 @@ export const keyPages = defineTool({
   },
 });
 
+export const backlinks = defineTool({
+  name: "seo.backlinks",
+  description:
+    "Who links to the business's website, beside the competitors picked on the Backlinks page (a member picks them, and reads a competitor's links on demand): how many websites link to it and to each, and for each competitor whose links were read, the strongest websites linking to it and not to you (with their exact pages and where asking stands in the Action plan); the strongest websites linking to you, with their links; competitors from the rankings to pick; and the backlink actions (links to get, pages to redirect) with their ids. Getting a link is done by hand and marked done.",
+  input: z.object({ location }),
+  requires,
+  effect: "read",
+  run: async (ctx, caller, input, call) => {
+    const l = await locationFor(ctx, caller, input.location, call);
+    const p = await backlinksView(ctx, caller.orgId, l.id);
+    if (!p.read)
+      return {
+        business: l.name,
+        website: p.website,
+        read: null,
+        note: p.website ? "Not read yet: Check now on the Backlinks page reads them." : "No website set.",
+      };
+    // Each competitor whose links were read: the strongest websites linking to it and not to you, with their pages.
+    const rivals = await Promise.all(
+      p.compare
+        .filter((c) => !c.you)
+        .map(async (c) => {
+          const list = c.listedAt ? await backlinkSitesView(ctx, caller.orgId, l.id, c.domain) : null;
+          return {
+            name: c.name,
+            website: c.domain,
+            authority: c.rank,
+            websitesLinking: c.referringDomains,
+            linksRead: c.listedAt,
+            notLinkingToYou: list
+              ? list.sites
+                  .filter((s) => !s.linksToYou && !s.spam)
+                  .slice(0, 15)
+                  .map((s) => ({
+                    website: s.domain,
+                    authority: s.rank,
+                    directory: s.directory,
+                    alsoLinksTo: s.alsoLinksTo,
+                    inActionPlan: s.state,
+                    pages: s.pages.slice(0, 2).map((pg) => ({ url: pg.url, title: pg.title })),
+                  }))
+              : null,
+          };
+        }),
+    );
+    const mine = await backlinkSitesView(ctx, caller.orgId, l.id, p.read.domain);
+    return {
+      business: l.name,
+      website: p.read.domain,
+      readAt: p.read.checkedAt,
+      authority: p.read.rank,
+      websitesLinking: p.read.referringDomains,
+      brokenLinks: p.read.brokenBacklinks,
+      competitors: rivals,
+      competitorsToPick: p.candidates.map((c) => c.name),
+      toDo: p.toDo.open.map((s) => ({ suggestionId: s.id, title: s.title })),
+      linkToYou: mine.sites
+        .filter((s) => !s.spam)
+        .slice(0, 15)
+        .map((x) => ({
+          website: x.domain,
+          authority: x.rank,
+          links: x.pages.slice(0, 3).map((pg) => ({ from: pg.url, to: pg.to.map((t) => t.url), nofollow: !pg.dofollow })),
+        })),
+    };
+  },
+});
+
 // ---------- Changes, proposed as Tasks ----------
 
 const tracks = { resource: "seo", action: "track" };
@@ -504,6 +573,7 @@ export const seoTools = [
   siteAudit,
   siteAuditIssue,
   keyPages,
+  backlinks,
   trackKeyword,
   trackQuestion,
   applySuggestion,

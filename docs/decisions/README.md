@@ -38,6 +38,7 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 | [0036](0036-modules-offer-tools-to-the-assistant.md) | Modules offer tools to the assistant; changes it makes are Tasks | Proposed |
 | [0037](0037-rankings-and-actions.md) | SEO is Rankings and Actions; the site audit is a check whose fixes are suggestions | Accepted |
 | [0038](0038-key-pages-from-the-audit-crawl.md) | Key pages, chosen by a member, get the links to add; both come from the site audit's crawl | Accepted |
+| [0039](0039-backlinks-a-monthly-check-beside-competitors.md) | Backlinks: yours monthly, competitors picked and read on demand; what to do joins the Action plan | Accepted |
 
 ## Template
 
