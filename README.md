@@ -1,16 +1,13 @@
 # Author Todo
 - [x] Project setup locally
-  - cXutjoKxbE0iJHpIuvW3l_Ws
-  - aziz@openmarko.com
-    z9n6P1IXQYRpn-Zky9l1QGYn
 - [x] logo import 
 - [x] design import from other repo
-- [ ] Deploy to cloud
+- [x] Deploy to cloud
 
-- [ ] Features
-- [ ] REA openseo
-- [ ] Local Rank Checking with competitors
-- [ ] Website Audit
+- [x] Features
+- [x] REA openseo
+- [x] Local Rank Checking with competitors
+- [x] Website Audit
 - [ ] Connect with My Profile
 - [ ] Actions on profiles (What should be the actions)
 - [ ] 
