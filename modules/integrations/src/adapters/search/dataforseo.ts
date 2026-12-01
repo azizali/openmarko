@@ -1,4 +1,5 @@
-// DataForSEO: Google Maps, Google search, AI answers and site audits (two steps: post, collect) and keyword data (at once).
+// DataForSEO: Google Maps, Google search, AI answers and site audits (two steps: post, collect), keyword data and
+// backlinks (at once).
 // Live calls follow DataForSEO's v3 API; they have not been run against a real account in this repository yet, so
 // parsing is defensive and a shape we don't recognise is a failed task, not a crash. The stub answers from
 // stub-world.ts and costs what the live call would (unit prices below), so cost pages read true in development.
@@ -16,10 +17,19 @@ import {
   type AiQuery,
   type AiResult,
   AUDIT_LINKS,
+  BROKEN_ROWS,
+  LINKS_PER_SITE,
+  LINKS_PER_TARGET,
+  SITES_PER_TARGET,
   type AuditLink,
   type AuditPage,
   type AuditQuery,
   type AuditResult,
+  type BacklinksQuery,
+  type Backlink,
+  type BacklinksResult,
+  type BrokenBacklink,
+  type ReferringSite,
   type BusinessDetails,
   type Collected,
   type CategoriesOutput,
@@ -39,7 +49,18 @@ import {
   type PostInput,
   type SearchInput,
 } from "./contract";
-import { stubAi, stubAudit, stubCategories, stubDetails, stubLocations, stubIdeas, stubMaps, stubOrganic, stubVolume } from "./stub-world";
+import {
+  stubAi,
+  stubAudit,
+  stubBacklinks,
+  stubCategories,
+  stubDetails,
+  stubLocations,
+  stubIdeas,
+  stubMaps,
+  stubOrganic,
+  stubVolume,
+} from "./stub-world";
 
 const BASE = "https://api.dataforseo.com/v3";
 const micros = (usd: number) => Math.round(usd * 1_000_000);
@@ -64,10 +85,20 @@ export const unitPriceUsd = {
   details: 0.0054,
   /** On-Page API, per page crawled without JavaScript (an estimate: check it). */
   auditPage: 0.000125,
+  /** Backlinks API, live: per request, and per row it returns. Pay as you go, no monthly minimum (since 2026). */
+  backlinksRequest: 0.02,
+  backlinksRow: 0.00003,
 } as const;
 
 /** What one site audit costs at most: its page budget. DataForSEO bills the pages it crawls. */
 export const auditPriceUsd = (maxPages: number) => unitPriceUsd.auditPage * maxPages;
+
+/** Requests a read makes: the site's summary and broken links; one for every count; two for each domain read in full. */
+const backlinksRequests = (q: BacklinksQuery) => (q.site ? 2 : 0) + (q.counts.length ? 2 : 0) + 2 * q.full.length;
+/** The most a read costs: every list full (a smaller business's lists cost less). */
+export const backlinksPriceUsd = (q: BacklinksQuery) =>
+  unitPriceUsd.backlinksRequest * backlinksRequests(q) +
+  unitPriceUsd.backlinksRow * (q.full.length * (SITES_PER_TARGET + LINKS_PER_TARGET) + (q.site ? BROKEN_ROWS : 0) + q.counts.length * 2);
 
 type Kind = "maps" | "organic" | "ai";
 const kindOf: Partial<Record<CapabilityId, Kind>> = { "search.maps": "maps", "search.organic": "organic", "search.ai": "ai" };
@@ -682,9 +713,157 @@ async function details(input: DetailsInput, c: CallContext): Promise<CallResult<
   };
 }
 
+// ---------- Backlinks (Backlinks API, live) ----------
+
+/** The domain DataForSEO wants: no scheme, no www. */
+const bare = (domain: string) =>
+  domain
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/\/.*$/, "");
+
+/** One backlink item to `target`, or null without both ends. */
+function backlinkOf(i: any, target: string): Backlink | null {
+  const from = str(i?.url_from);
+  const to = str(i?.url_to);
+  if (!from || !to) return null;
+  return {
+    target,
+    from,
+    to,
+    domainFrom: bare(str(i.domain_from) ?? from),
+    title: str(i.page_from_title),
+    anchor: str(i.anchor),
+    dofollow: i.dofollow !== false,
+    rank: num(i.page_from_rank),
+    firstSeen: str(i.first_seen),
+  };
+}
+
+/**
+ * Reads what a backlinks query names, at once (the Backlinks API is live only, one task per request): the site's
+ * summary and links to its pages that answer with an error; every counted domain's authority and count of linking
+ * websites; and for each domain read in full, its linking websites (the strongest, up to SITES_PER_TARGET) and its
+ * links (a few a website). Which websites link to competitors and not to the site is worked out by the module. Each result is the one task's; an id of our own stands for the read. Ranks are
+ * asked on the 0 to 100 scale.
+ */
+async function postBacklinks(input: PostInput<BacklinksQuery>, c: CallContext): Promise<CallResult<{ posted: Posted<unknown>[] }>> {
+  if (c.mode === "stub") {
+    const posted = input.queries.map(({ tag, query }) => {
+      const result = stubBacklinks(query);
+      const rows = result.sites.length + result.links.length + result.broken.length;
+      return {
+        tag,
+        externalId: `stub_${crypto.randomUUID()}`,
+        costMicros: micros(unitPriceUsd.backlinksRequest * backlinksRequests(query) + unitPriceUsd.backlinksRow * rows),
+        result,
+      };
+    });
+    const quantity = input.queries.reduce((n, q) => n + backlinksRequests(q.query), 0);
+    return { output: { posted }, quantity, costMicros: posted.reduce((n, p) => n + p.costMicros, 0) };
+  }
+  const posted: Posted<unknown>[] = [];
+  let quantity = 0;
+  for (const { tag, query } of input.queries) {
+    let cost = 0;
+    const one = async (path: string, body: Record<string, unknown>) => {
+      quantity++;
+      const json = await request(c, "POST", `backlinks/${path}/live`, [{ ...body, rank_scale: "one_hundred" }]);
+      const task = json.tasks?.[0];
+      if (!task || task.status_code !== 20000)
+        throw new AppError(502, "provider_failed", `DataForSEO: ${task?.status_message ?? "no task"}`);
+      cost += task.cost ?? 0;
+      return task;
+    };
+    // The links themselves are extras: a request the API refuses leaves them out rather than lose the whole read.
+    const extra = async (bodies: [string, Record<string, unknown>][]) => {
+      for (const [path, body] of bodies) {
+        try {
+          return items(await one(path, body));
+        } catch (e) {
+          console.warn(`DataForSEO backlinks/${path}: ${e instanceof Error ? e.message : e}`);
+        }
+      }
+      return [];
+    };
+    const site = query.site ? bare(query.site) : null;
+    const full = [...new Set(query.full.map(bare))].filter(Boolean);
+    const counted = [...new Set(query.counts.map(bare))].filter(Boolean).slice(0, 1000);
+    const [summaryTask, countsTask, ranksTask, brokenTask] = await Promise.all([
+      site ? one("summary", { target: site }) : null,
+      counted.length ? one("bulk_referring_domains", { targets: counted }) : null,
+      counted.length ? one("bulk_ranks", { targets: counted }) : null,
+      site
+        ? one("backlinks", { target: site, filters: ["is_broken", "=", true], order_by: ["domain_from_rank,desc"], limit: BROKEN_ROWS })
+        : null,
+    ]);
+    const perTarget = await Promise.all(
+      full.map(async (t) => {
+        const order = { order_by: ["domain_from_rank,desc", "page_from_rank,desc"], limit: LINKS_PER_TARGET };
+        const [sites, links] = await Promise.all([
+          one("referring_domains", { target: t, limit: SITES_PER_TARGET, order_by: ["rank,desc"] }).then(items),
+          // A few links a website (grouped by the linking domain); if the API refuses that grouping, one a website.
+          extra([
+            ["backlinks", { target: t, custom_mode: { field: "domain_from", value: LINKS_PER_SITE }, ...order }],
+            ["backlinks", { target: t, mode: "one_per_domain", ...order }],
+          ]),
+        ]);
+        return {
+          sites: sites.flatMap((i): ReferringSite[] => {
+            const domain = str(i?.domain);
+            return domain
+              ? [
+                  {
+                    target: t,
+                    domain: bare(domain),
+                    rank: num(i.rank),
+                    backlinks: num(i.backlinks),
+                    firstSeen: str(i.first_seen),
+                    spamScore: num(i.backlinks_spam_score),
+                  },
+                ]
+              : [];
+          }),
+          links: links.flatMap((i) => backlinkOf(i, t) ?? []),
+        };
+      }),
+    );
+    const summary = summaryTask?.result?.[0];
+    const counts = countsTask ? items(countsTask) : [];
+    const ranks = ranksTask ? items(ranksTask) : [];
+    const of = (list: any[], d: string) => list.find((x) => bare(str(x?.target) ?? "") === d);
+    const result: BacklinksResult = {
+      summary: summary
+        ? {
+            rank: num(summary.rank),
+            backlinks: num(summary.backlinks) ?? 0,
+            referringDomains: num(summary.referring_domains) ?? 0,
+            brokenBacklinks: num(summary.broken_backlinks) ?? 0,
+          }
+        : null,
+      counts: counted.map((domain) => ({
+        domain,
+        rank: num(of(ranks, domain)?.rank),
+        referringDomains: num(of(counts, domain)?.referring_domains) ?? 0,
+      })),
+      sites: perTarget.flatMap((p) => p.sites),
+      links: perTarget.flatMap((p) => p.links),
+      broken: (brokenTask ? items(brokenTask) : []).flatMap((i): BrokenBacklink[] => {
+        const url = str(i?.url_to);
+        const from = str(i?.url_from);
+        return url && from
+          ? [{ url, statusCode: num(i.url_to_status_code), from, domainFrom: str(i.domain_from) ?? bare(from), anchor: str(i.anchor) }]
+          : [];
+      }),
+    };
+    posted.push({ tag, externalId: `live_${crypto.randomUUID()}`, costMicros: micros(cost), result });
+  }
+  return { output: { posted }, quantity, costMicros: posted.reduce((n, p) => n + p.costMicros, 0) };
+}
+
 export const dataforseo: Adapter = {
   provider: "dataforseo",
-  capabilities: ["search.maps", "search.organic", "search.ai", "search.keywords", "site.audit", "places.details"],
+  capabilities: ["search.maps", "search.organic", "search.ai", "search.keywords", "site.audit", "site.backlinks", "places.details"],
   estimate: (capability, input) =>
     capability === "search.keywords" || capability === "places.details" ? 1 : input?.op === "post" ? (input.queries?.length ?? 1) : 0,
   call: async (capability, input, c) => {
@@ -694,6 +873,11 @@ export const dataforseo: Adapter = {
       if (op === "categories") return categories(c);
       if (op === "locations") return locations(input as LocationsInput, c);
       return details(input as DetailsInput, c);
+    }
+    if (capability === "site.backlinks") {
+      const i = input as SearchInput<BacklinksQuery>;
+      // Answered as it's posted: nothing is ever left to collect.
+      return i.op === "post" ? postBacklinks(i, c) : { output: { collected: [] }, quantity: 0, costMicros: 0 };
     }
     if (capability === "site.audit") {
       const i = input as SearchInput<AuditQuery>;

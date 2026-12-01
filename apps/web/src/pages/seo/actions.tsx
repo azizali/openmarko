@@ -1,6 +1,6 @@
 // Actions: the suggestions every Improve tool writes, as cards to act on. The Action plan (/seo/plan) lists them all
 // with filters; the overview shows the first few. Each card says what to do, why, which checks it should move and
-// where it came from, and is applied with its button right on the card. One done by hand (a listing, a site fix, links) is
+// where it came from, and is applied with its button right on the card. One done by hand (a listing, a site fix, links, a redirect) is
 // marked done instead. An applied one stays in place saying so, with Undo, and is listed under Done from the next visit.
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -24,6 +24,7 @@ export const sourceNames: Record<Source, string> = {
   tracking: "Tracking",
   listings: "Listings",
   key_pages: "Key pages",
+  backlinks: "Backlinks",
 };
 
 /** What each kind of action is called, its button, and what it says once done. */
@@ -68,6 +69,18 @@ const kinds: Record<string, { label: string; action: string; done: string; needs
     label: "Add links on your website",
     action: "Mark as done",
     done: "Marked as done. The next site audit finds the links.",
+    needs: "track",
+  },
+  get_link: {
+    label: "Get a link to your website",
+    action: "Mark as done",
+    done: "Marked as done. The next backlinks read finds the link.",
+    needs: "track",
+  },
+  redirect: {
+    label: "Redirect a page that's gone",
+    action: "Mark as done",
+    done: "Marked as done. The next backlinks read checks it.",
     needs: "track",
   },
 };
@@ -190,6 +203,8 @@ function SuggestionCard({
           {s.kind === "profile_change" && <BeforeAfter payload={s.payload as ProfileChange} />}
           {s.kind === "site_fix" && <SiteFixSteps fix={s.payload as SiteFix} />}
           {s.kind === "add_link" && <LinkSteps link={s.payload as LinkToAdd} />}
+          {s.kind === "get_link" && <GetLinkSteps link={s.payload as LinkToGet} />}
+          {s.kind === "redirect" && <RedirectSteps redirect={s.payload as Redirect} />}
           {draft !== null && (
             <label className="mt-4 block">
               <span className="text-[12.5px] font-medium">The post (edit it if you like)</span>
@@ -248,7 +263,17 @@ function SuggestionCard({
               aria-expanded={details}
               className="ml-auto inline-flex min-h-9 items-center gap-1 text-[13px] text-muted hover:text-fg"
             >
-              {details ? "Hide details" : s.kind === "site_fix" ? "How to fix it" : s.kind === "add_link" ? "How to add them" : "Details"}
+              {details
+                ? "Hide details"
+                : s.kind === "site_fix"
+                  ? "How to fix it"
+                  : s.kind === "add_link"
+                    ? "How to add them"
+                    : s.kind === "get_link"
+                      ? "How to get it"
+                      : s.kind === "redirect"
+                        ? "How to redirect it"
+                        : "Details"}
               <ChevronRight size={14} aria-hidden className={cn("transition-transform", details && "rotate-90")} />
             </button>
             <Feedback {...fb.props} />
@@ -346,6 +371,142 @@ export function LinkSteps({ link }: { link: LinkToAdd }) {
         ))}
       </ul>
       <Snippet label="The link, as HTML" text={`<a href="${escapeHtml(to)}">${escapeHtml(link.keyword)}</a>`} />
+    </div>
+  );
+}
+
+export type LinkToGet = {
+  domain: string;
+  directory: boolean;
+  linksTo: { domain: string; name: string }[];
+  /** Its pages that link to competitors (rows made before pages were read have none). */
+  pages?: { url: string; title: string | null; linksTo: string[] }[];
+};
+
+/** A link's page as people say it: its title, else its address without the scheme. */
+export const pageName = (p: { url: string; title: string | null }) => p.title ?? p.url.replace(/^https?:\/\/(www\.)?/, "");
+const names = (n: string[]) => (n.length < 2 ? (n[0] ?? "") : `${n.slice(0, -1).join(", ")} and ${n.at(-1)}`);
+
+/** The pages of a website that link to competitors, each opening in a new tab, with whom it links to. */
+function LinkingPages({ pages }: { pages: { url: string; title: string | null; linksTo: string[] }[] }) {
+  return (
+    <ul className="mt-1 space-y-1">
+      {pages.map((p) => (
+        <li key={p.url} className="min-w-0">
+          <a href={p.url} target="_blank" rel="noreferrer" className="text-fg underline underline-offset-2">
+            {pageName(p)}
+          </a>{" "}
+          <span className="text-[12.5px]">links to {names(p.linksTo)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** How to get a link from another website: list yourself on a directory, or find how it links to a competitor and ask. */
+export function GetLinkSteps({ link }: { link: LinkToGet }) {
+  const { location } = useSeo();
+  const search = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+  return (
+    <div className="mt-4 border-t border-line pt-3">
+      <p className="text-[12.5px] font-medium">How to get it</p>
+      {link.directory ? (
+        <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-[13.5px] text-muted">
+          <li>
+            Search{" "}
+            <a
+              href={search(`site:${link.domain} "${location.name}"`)}
+              target="_blank"
+              rel="noreferrer"
+              className="text-fg underline underline-offset-2"
+            >
+              {link.domain} for {location.name}
+            </a>
+            . If you're listed, claim the listing; if not, add your business.
+            {!!link.pages?.length && (
+              <>
+                {" "}
+                See how they're listed:
+                <LinkingPages pages={link.pages} />
+              </>
+            )}
+          </li>
+          <li>Use the same name, address and phone as your Google profile, and add your website's address.</li>
+          <li>Mark this done. The next backlinks read finds the link.</li>
+        </ol>
+      ) : (
+        <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-[13.5px] text-muted">
+          {link.pages?.length ? (
+            <li>
+              Open the page that links to them:
+              <LinkingPages pages={link.pages} />
+            </li>
+          ) : (
+            <li>
+              See how it links to them:{" "}
+              {link.linksTo.map((r, i) => (
+                <span key={r.domain}>
+                  {i > 0 && ", "}
+                  <a
+                    href={search(`site:${link.domain} "${r.name}"`)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-fg underline underline-offset-2"
+                  >
+                    {r.name}
+                  </a>
+                </span>
+              ))}
+              .
+            </li>
+          )}
+          <li>
+            It's usually a member list, a sponsor page, a supplier's “find a provider”, or an article. Do the same: join, sponsor, or write
+            to whoever runs the page and ask to be added.
+          </li>
+          <li>Mark this done once you've asked. The next backlinks read finds the link.</li>
+        </ol>
+      )}
+    </div>
+  );
+}
+
+export type Redirect = { url: string; path: string; to: string; from: { url: string; domain: string; anchor: string | null }[] };
+
+/** How to redirect a gone page other websites link to, with the lines to paste. */
+export function RedirectSteps({ redirect: r }: { redirect: Redirect }) {
+  return (
+    <div className="mt-4 border-t border-line pt-3">
+      <p className="text-[12.5px] font-medium">How to redirect it</p>
+      <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-[13.5px] text-muted">
+        <li>
+          In your website's settings (or ask whoever runs it), add a permanent redirect (301) from {r.path} to {r.to}.
+        </li>
+        <li>
+          Open{" "}
+          <a href={r.url} target="_blank" rel="noreferrer" className="text-fg underline underline-offset-2">
+            {r.path}
+          </a>
+          : you should land on {r.to}.
+        </li>
+        <li>Mark this done. The next backlinks read checks it.</li>
+      </ol>
+      {r.from.length > 0 && (
+        <>
+          <p className="mt-3 text-[12.5px] text-muted">Linked from</p>
+          <ul className="mt-1 space-y-1 text-[13.5px]">
+            {r.from.map((f) => (
+              <li key={f.url} className="flex min-w-0 items-baseline gap-2">
+                <a href={f.url} target="_blank" rel="noreferrer" className="truncate underline-offset-2 hover:underline">
+                  {f.domain}
+                </a>
+                {f.anchor && <span className="truncate text-[12.5px] text-muted">“{f.anchor}”</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <Snippet label="On an Apache host, in .htaccess" text={`Redirect 301 ${r.path} ${r.to}`} />
     </div>
   );
 }

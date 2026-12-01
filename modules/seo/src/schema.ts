@@ -12,6 +12,7 @@ import {
   boolean,
   date,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -317,7 +318,7 @@ export const checks = seo.table(
     locationId: uuid("location_id")
       .notNull()
       .references(() => locations.id, { onDelete: "cascade" }),
-    kind: text("kind").notNull(), // 'maps' | 'organic' | 'ai' | 'audit'
+    kind: text("kind").notNull(), // 'maps' | 'organic' | 'ai' | 'audit' | 'backlinks'
     status: text("status").notNull(), // 'running' | 'filing' | 'done' | 'failed'
     runId: uuid("run_id"), // automation.runs: the cycle this check belongs to, and its cost
     queue: text("queue").notNull(), // 'standard' | 'priority'
@@ -636,6 +637,113 @@ export const auditLinks = seo.table(
   (t) => [primaryKey({ columns: [t.checkId, t.fromUrl, t.toUrl] })],
 );
 
+/**
+ * A competitor picked to compare backlinks with (by a member, from the competitors rankings found or typed): the
+ * Backlinks page counts its links with each read of yours, and reads its linking websites when asked.
+ */
+export const backlinkRivals = seo.table(
+  "backlink_rivals",
+  {
+    organizationId: org(),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => locations.id, { onDelete: "cascade" }),
+    domain: text("domain").notNull(),
+    name: text("name").notNull(),
+    addedAt: at("added_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.locationId, t.domain] })],
+);
+
+/**
+ * What one backlinks check read of one business (`target`, the Location's site when `you`): its authority and how
+ * many websites link to it, and, when `full`, its linking websites and links (backlink_sites, backlink_links). A check
+ * of yours reads you in full and counts your competitors; reading a competitor's links reads it in full.
+ */
+export const backlinkReads = seo.table(
+  "backlink_reads",
+  {
+    checkId: uuid("check_id")
+      .notNull()
+      .references(() => checks.id, { onDelete: "cascade" }),
+    target: text("target").notNull(),
+    organizationId: org(),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => locations.id, { onDelete: "cascade" }),
+    you: boolean("you").notNull(),
+    full: boolean("full").notNull(),
+    checkedAt: at("checked_at").notNull(),
+    /** The provider's authority score, 0 to 100. */
+    rank: smallint("rank"),
+    referringDomains: integer("referring_domains").notNull(),
+    /** Yours only: every link, and links to gone pages. */
+    backlinks: integer("backlinks"),
+    brokenBacklinks: integer("broken_backlinks"),
+  },
+  (t) => [primaryKey({ columns: [t.checkId, t.target] }), index("backlink_reads_location").on(t.locationId, t.target, t.checkedAt)],
+);
+
+/** A website linking to one business read in full, in one check. */
+export const backlinkSites = seo.table(
+  "backlink_sites",
+  {
+    checkId: uuid("check_id").notNull(),
+    target: text("target").notNull(),
+    domain: text("domain").notNull(),
+    rank: smallint("rank"),
+    backlinks: integer("backlinks"),
+    firstSeen: at("first_seen"),
+    /** How spammy its links look, 0 to 100. */
+    spamScore: smallint("spam_score"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.checkId, t.target, t.domain] }),
+    foreignKey({ columns: [t.checkId, t.target], foreignColumns: [backlinkReads.checkId, backlinkReads.target] }).onDelete("cascade"),
+  ],
+);
+
+/** One link, page to page, to one business read in full, in one check: a few a website, the strongest first. */
+export const backlinkLinks = seo.table(
+  "backlink_links",
+  {
+    checkId: uuid("check_id").notNull(),
+    target: text("target").notNull(),
+    fromUrl: text("from_url").notNull(),
+    toUrl: text("to_url").notNull(),
+    /** The linking website. */
+    domain: text("domain").notNull(),
+    title: text("title"),
+    anchor: text("anchor"),
+    /** False when the link asks search engines not to count it (nofollow, sponsored, ugc). */
+    dofollow: boolean("dofollow").notNull(),
+    /** The linking page's authority, 0 to 100. */
+    rank: smallint("rank"),
+    firstSeen: at("first_seen"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.checkId, t.target, t.fromUrl, t.toUrl] }),
+    foreignKey({ columns: [t.checkId, t.target], foreignColumns: [backlinkReads.checkId, backlinkReads.target] }).onDelete("cascade"),
+  ],
+);
+
+/** A page of the Location's site that other websites link to but that answers with an error, in one check of yours. */
+export const backlinkBroken = seo.table(
+  "backlink_broken",
+  {
+    checkId: uuid("check_id")
+      .notNull()
+      .references(() => checks.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    statusCode: smallint("status_code"),
+    /** The pages linking to it (at most a few), with the words they link with. */
+    from: jsonb("from").$type<{ url: string; domain: string; anchor: string | null }[]>().notNull(),
+    /** How many websites link to it. */
+    sites: integer("sites").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.checkId, t.url] })],
+);
+
 // ---------- Suggestions ----------
 
 /** What to do next. Applying one goes through an automation Task, which keeps what Undo needs. */
@@ -647,7 +755,7 @@ export const suggestions = seo.table(
     locationId: uuid("location_id")
       .notNull()
       .references(() => locations.id, { onDelete: "cascade" }),
-    kind: text("kind").notNull(), // 'track_keyword' | 'track_question' | 'profile_change' | 'post' | 'listing' | 'site_fix' | 'add_link'
+    kind: text("kind").notNull(), // 'track_keyword' | 'track_question' | 'profile_change' | 'post' | 'listing' | 'site_fix' | 'add_link' | 'get_link' | 'redirect'
     /** The check it should move most. A site fix may move others too (its payload's `helps`). */
     helps: text("helps").notNull(), // 'maps' | 'keywords' | 'ai'
     title: text("title").notNull(),

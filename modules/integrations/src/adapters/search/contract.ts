@@ -127,6 +127,72 @@ export const AUDIT_LINKS = 5000;
 
 export type AuditResult = { pagesCrawled: number; site: AuditSite; pages: AuditPage[]; links: AuditLink[] };
 
+// ---------- Backlinks ----------
+
+/** Who links to a website, and to its competitors' (`rivals`, their domains), from the provider's own index of the web. */
+/**
+ * What one backlinks read asks, each part only when named, so credits go on what someone asked for: `site`, the
+ * Location's own domain (its summary and links to its gone pages); `full`, the domains whose linking websites and links
+ * are read (the site's, or one competitor's on demand); `counts`, the domains whose totals alone are read (a
+ * competitor's authority and how many websites link to it: one request for them all).
+ */
+export type BacklinksQuery = { site: string | null; full: string[]; counts: string[] };
+
+/** A link from another website to a page of the site that answers with an error. */
+export type BrokenBacklink = { url: string; statusCode: number | null; from: string; domainFrom: string; anchor: string | null };
+
+/**
+ * Another website that links to one of the businesses read (`target`: the site's domain or a competitor's). `rank` is
+ * the provider's authority score, 0 to 100; `spamScore` how spammy its links look, 0 to 100 (null: not given).
+ */
+export type ReferringSite = {
+  target: string;
+  domain: string;
+  rank: number | null;
+  backlinks: number | null;
+  firstSeen: string | null;
+  spamScore: number | null;
+};
+
+/**
+ * One link from a page of another website to one of the businesses read (`target`). `to` is the page it links to;
+ * `rank` is the linking page's authority, 0 to 100; `dofollow` false when it asks search engines not to count it
+ * (nofollow, sponsored, ugc).
+ */
+export type Backlink = {
+  target: string;
+  from: string;
+  to: string;
+  domainFrom: string;
+  title: string | null;
+  anchor: string | null;
+  dofollow: boolean;
+  rank: number | null;
+  firstSeen: string | null;
+};
+
+export type BacklinksResult = {
+  /** The site as a whole (null unless `site` was asked): its authority, and how many links and linking websites it has. */
+  summary: { rank: number | null; backlinks: number; referringDomains: number; brokenBacklinks: number } | null;
+  /** Each domain of `counts`: its authority and how many websites link to it. */
+  counts: { domain: string; rank: number | null; referringDomains: number }[];
+  /** The websites linking to each domain of `full`, strongest first: at most SITES_PER_TARGET each. */
+  sites: ReferringSite[];
+  /** The links themselves to each domain of `full`: at most LINKS_PER_SITE a website, LINKS_PER_TARGET each. */
+  links: Backlink[];
+  /** Links to the site's pages that are gone (at most BROKEN_ROWS; none unless `site` was asked). */
+  broken: BrokenBacklink[];
+};
+
+/** Linking websites read for each business: the provider's most in one request, all of them for most local businesses. */
+export const SITES_PER_TARGET = 1000;
+/** Links read for each business. */
+export const LINKS_PER_TARGET = 1000;
+/** Links read from one website to one business: enough to see where it links. */
+export const LINKS_PER_SITE = 3;
+/** Links to gone pages read. */
+export const BROKEN_ROWS = 100;
+
 // ---------- The two-step protocol ----------
 
 export type PostInput<Q> = {

@@ -13,6 +13,7 @@ const kinds: [string, string][] = [
   ["organic", "Google search"],
   ["ai", "AI answers"],
   ["audit", "Site audit"],
+  ["backlinks", "Backlinks"],
 ];
 const usd = (n: number) => `$${n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`;
 
@@ -61,7 +62,7 @@ export default function SeoCosts() {
           volumes are refreshed once a month and counted in the total.
         </p>
         <Table
-          head={["Location", "Tracks", "Checks", "Google Maps", "Google search", "AI answers", "Site audit", "A month"]}
+          head={["Location", "Tracks", "Checks", "Google Maps", "Google search", "AI answers", "Site audit", "Backlinks", "A month"]}
           rows={d.locations.map((l) => [
             <span key="n">
               <span className="block font-medium">{l.name}</span>
@@ -85,6 +86,9 @@ export default function SeoCosts() {
             <span key="s" className="num text-muted">
               {money(l.estimate.audit)}
             </span>,
+            <span key="b" className="num text-muted">
+              {money(l.estimate.backlinks)}
+            </span>,
             <span key="x" className="num font-medium">
               {money(l.estimate.total)}
             </span>,
@@ -106,6 +110,8 @@ export default function SeoCosts() {
             ["Keyword volumes, up to 1,000 keywords", d.unitPricesUsd.volume],
             ["Keyword ideas, per request", d.unitPricesUsd.labsTask],
             ["Site audit, up to 500 pages", d.unitPricesUsd.audit],
+            ["Backlinks, your monthly read (with three competitors' totals)", d.unitPricesUsd.backlinks],
+            ["Backlinks, one competitor's links, when asked", d.unitPricesUsd.backlinksRival],
           ].map(([label, price]) => (
             <div key={label} className="flex justify-between gap-4 border-b border-line py-1.5">
               <dt className="text-muted">{label}</dt>

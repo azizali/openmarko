@@ -9,6 +9,7 @@
 //   post         you haven't posted on the profile in a month (profile linked)                 → post
 //   site         the latest site audit's errors and warnings, one per kind of issue            → site_fix
 //   link         pages about a key page's keywords that don't link to it                     → add_link
+//   backlinks    websites linking to several competitors and not to you; pages linked to that are gone → get_link, redirect
 // When the Organization's Autopilot is On for a suggestion's action, it's applied straight away, unless it's done by
 // hand (a listing, a site fix): marking those done would claim work nobody did.
 //
@@ -39,6 +40,8 @@ import { issueOf, issues, sortFindings, type IssueCode } from "../audit/issues";
 import { fixFactsFor, latestAudits } from "../audit/results";
 import { pathOf } from "../key-pages/logic";
 import { expireAdded, keyPageFacts, linkFingerprint } from "../key-pages/service";
+import { ASKS_AT_ONCE } from "../backlinks/logic";
+import { askFingerprint, backlinkFacts, expireBacklinkActions, redirectFingerprint } from "../backlinks/service";
 import { kindInfo, payloadSchemas, type Helps, type Payload, type SuggestionKind } from "./kinds";
 import { applySuggestion } from "./service";
 
@@ -425,6 +428,69 @@ async function linkRule(ctx: AppContext, l: LocationRow): Promise<Draft<"add_lin
   return drafts;
 }
 
+/**
+ * From the latest backlinks reads: the websites best worth asking for a link, among those linking to the competitors
+ * whose links were read and not to you (linking to the most of them, then the strongest; five at once), and a redirect for each page other websites link to that's gone. A website already
+ * suggested as a listing (AI answers cite it) isn't suggested again here. Once a read finds the website linking to you
+ * (or the page answering), an open one expires.
+ */
+async function backlinkRule(ctx: AppContext, l: LocationRow): Promise<Draft<"get_link" | "redirect">[]> {
+  const listed = await ctx.db
+    .select({ fingerprint: suggestions.fingerprint })
+    .from(suggestions)
+    .where(and(eq(suggestions.locationId, l.id), eq(suggestions.kind, "listing")));
+  const f = await backlinkFacts(ctx.db, l, new Set(listed.map((x) => x.fingerprint.replace(/^listing:/, ""))));
+  if (!f) return [];
+  const when = f.read.checkedAt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const asks = f.asks.slice(0, ASKS_AT_ONCE).map((g): Draft<"get_link"> => {
+    const names = g.linksTo.map(f.nameOf);
+    return {
+      kind: "get_link",
+      title: g.directory ? `Get listed on ${g.domain}` : `Ask ${g.domain} for a link`,
+      why: `${list(names)} ${names.length === 1 ? "has" : "have"} a link from this website and you don't. Links from other websites tell Google people vouch for a business, which lifts it on Google search and the map.`,
+      evidence: [
+        `Links to ${list(names)}, not to ${f.read.target}.`,
+        ...(g.rank !== null ? [`Its authority is ${g.rank} of 100.`] : []),
+        ...g.pages
+          .filter((p) => p.to.length > 1)
+          .slice(0, 1)
+          .map((p) => `One of its pages links to ${list(p.to.map((x) => x.name))}: ${p.title ?? p.url}.`),
+        `From the backlinks read of ${when}.`,
+      ],
+      payload: {
+        domain: g.domain,
+        rank: g.rank,
+        directory: g.directory,
+        linksTo: g.linksTo.map((d) => ({ domain: d, name: f.nameOf(d) })),
+        pages: g.pages.slice(0, 3).map((p) => ({ url: p.url, title: p.title, linksTo: [...new Set(p.to.map((x) => x.name))] })),
+        helps: ["keywords", "maps"],
+      },
+      fingerprint: askFingerprint(g.domain),
+      score: 35 + 5 * g.linksTo.length + Math.round((g.rank ?? 0) / 20),
+      checkId: f.read.checkId,
+    };
+  });
+  const redirects = f.broken.map((b): Draft<"redirect"> => {
+    const n = b.sites;
+    return {
+      kind: "redirect",
+      title: `Redirect ${b.path}: ${n} ${n === 1 ? "website links" : "websites link"} to a page that's gone`,
+      why: "Other websites link to this page and it answers with an error, so their visitors and the weight their links carry are lost. A permanent redirect to the page that replaced it keeps both.",
+      evidence: [
+        `${b.path} answers ${b.statusCode ?? "with an error"}.`,
+        `Linked from ${list(b.from.slice(0, 3).map((x) => x.domain))}.`,
+        `From the backlinks read of ${when}.`,
+      ],
+      payload: { url: b.url, path: b.path, statusCode: b.statusCode, sites: n, from: b.from, to: b.redirectTo },
+      fingerprint: redirectFingerprint(b.path),
+      score: 50 + Math.min(20, n * 3),
+      checkId: f.read.checkId,
+    };
+  });
+  await expireBacklinkActions(ctx.db, l.id, { gap: f.asks.map((g) => g.domain), broken: f.broken.map((b) => b.path) });
+  return [...asks, ...redirects];
+}
+
 /** Open site fixes for issues the latest audit no longer found: fixed, so they leave the plan. */
 async function expireFixed(ctx: AppContext, locationId: string): Promise<void> {
   const [now] = await latestAudits(ctx.db, locationId, 1);
@@ -464,6 +530,7 @@ export async function generateSuggestions(
     ...(await postRule(ctx, c)),
     ...(await siteRule(ctx, c)),
     ...(await linkRule(ctx, c.l)),
+    ...(await backlinkRule(ctx, c.l)),
   ];
   await expireFixed(ctx, locationId);
   return store(ctx, orgId, locationId, drafts);
@@ -495,8 +562,9 @@ async function store(ctx: AppContext, orgId: string, locationId: string, drafts:
       .onConflictDoNothing()
       .returning({ id: suggestions.id });
     if (!row) {
-      // Still found: an open site fix takes the latest counts, pages and fix; a link to add, the latest pages.
-      if (d.kind === "site_fix" || d.kind === "add_link")
+      // Still found: an open site fix takes the latest counts, pages and fix; a link to add, the latest pages; a link to
+      // get or a redirect, the latest read.
+      if (d.kind === "site_fix" || d.kind === "add_link" || d.kind === "get_link" || d.kind === "redirect")
         await ctx.db
           .update(suggestions)
           .set({ title: d.title, evidence: d.evidence, payload, score: d.score, checkId: d.checkId ?? null })

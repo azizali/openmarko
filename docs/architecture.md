@@ -30,8 +30,8 @@ modules/             one folder per module: schema.ts (its tables), module.ts (i
                      may use (`toolsFor`: the modules' tools their Role allows; ADR 0036)
   knowledge *        knowledge bases, documents, ingesting, hybrid search (pgvector)
   automation *       runs, schedules, Tasks with Apply and Undo, Autopilot, the Activity log's routes
-  seo *              Locations, Google Maps grids, Google search, AI answers, competitors, suggestions, SEO onboarding;
-                     search data through integrations (`search.*`, `site.audit`, `places.find`, `places.details`, `profile.manage`). Needs automation.
+  seo *              Locations, Google Maps grids, Google search, AI answers, competitors, site audit, backlinks, suggestions, SEO onboarding;
+                     search data through integrations (`search.*`, `site.audit`, `site.backlinks`, `places.find`, `places.details`, `profile.manage`). Needs automation.
 packages/
   kernel             config (env + app.config), db, ids, errors, crypto, events (outbox), module contract,
                      the file store (`ctx.files`: a bucket or a folder), the assistant's tool contract (`AssistantTool`, `toolsOf`), activity log, Better Auth table references, the hooks optional modules fill (billing, knowledge),

@@ -12,6 +12,9 @@ import type {
   AuditPage,
   AuditQuery,
   AuditResult,
+  Backlink,
+  BacklinksQuery,
+  BacklinksResult,
   BusinessDetails,
   Coordinates,
   DetailsInput,
@@ -553,6 +556,159 @@ export function stubAudit(q: AuditQuery, now = Date.now()): AuditResult {
     },
     pages: pages.slice(0, q.maxPages),
     links,
+  };
+}
+
+// ---------- Backlinks ----------
+
+/** Websites that link to local businesses: directories, local press and groups, the trade's suppliers. */
+const linkingSites: { domain: string; rank: number }[] = [
+  { domain: "yelp.com", rank: 94 },
+  { domain: "facebook.com", rank: 98 },
+  { domain: "bbb.org", rank: 88 },
+  { domain: "yellowpages.com", rank: 80 },
+  { domain: "healthgrades.com", rank: 87 },
+  { domain: "nextdoor.com", rank: 85 },
+  { domain: "mapquest.com", rank: 78 },
+  { domain: "austinchamber.com", rank: 62 },
+  { domain: "soco-austin.com", rank: 41 },
+  { domain: "austinmonthly.com", rank: 72 },
+  { domain: "kxan.com", rank: 81 },
+  { domain: "austin.culturemap.com", rank: 74 },
+  { domain: "southaustinlittleleague.org", rank: 34 },
+  { domain: "utexas.edu", rank: 92 },
+  { domain: "invisalign.com", rank: 78 },
+  { domain: "deltadentalins.com", rank: 76 },
+  { domain: "dentaltown.com", rank: 58 },
+  { domain: "austinmomsblog.com", rank: 38 },
+];
+
+/** The linking sites above that list businesses (a page each); the rest write about several on one page. */
+const listingSites = new Set([
+  "yelp.com",
+  "facebook.com",
+  "bbb.org",
+  "yellowpages.com",
+  "healthgrades.com",
+  "nextdoor.com",
+  "mapquest.com",
+]);
+const articles: Record<string, { path: string; title: string }> = {
+  "austinchamber.com": { path: "/directory/health-care", title: "Health care members | Austin Chamber" },
+  "soco-austin.com": { path: "/members", title: "Our members | SoCo Austin" },
+  "austinmonthly.com": { path: "/best-dentists-austin", title: "The best dentists in Austin, 2026" },
+  "kxan.com": { path: "/news/local/austin-dentists-saturday-hours", title: "Austin dentists open on Saturdays" },
+  "austin.culturemap.com": { path: "/news/city-life/new-dental-offices", title: "New dental offices in Austin" },
+  "southaustinlittleleague.org": { path: "/sponsors", title: "Our sponsors" },
+  "utexas.edu": { path: "/health/dental-resources", title: "Dental care near campus" },
+  "invisalign.com": { path: "/find-a-doctor/austin-tx", title: "Find an Invisalign provider in Austin" },
+  "deltadentalins.com": { path: "/find-a-dentist/tx/austin", title: "Delta Dental dentists in Austin, TX" },
+  "dentaltown.com": { path: "/forum/practice-spotlight", title: "Practice spotlight" },
+  "austinmomsblog.com": { path: "/kids-dentists", title: "Kid-friendly dentists moms love" },
+};
+
+/** The page of `site` that links to `target` (a listing of its own, or the site's one article), and how. */
+function stubLink(site: { domain: string; rank: number }, target: string, now: number): Backlink {
+  const biz = stubBusinesses.find((b) => b.domain === target);
+  const name = biz?.name ?? target;
+  const page = listingSites.has(site.domain)
+    ? { path: `/biz/${biz?.slug ?? target.replace(/\..*$/, "")}`, title: `${name} - ${site.domain}` }
+    : (articles[site.domain] ?? { path: "/local-guide", title: "A local guide" });
+  return {
+    target,
+    from: `https://${site.domain}${page.path}`,
+    to: `https://${target}/`,
+    domainFrom: site.domain,
+    title: page.title,
+    anchor: listingSites.has(site.domain) ? "Website" : name,
+    dofollow: !["facebook.com", "nextdoor.com"].includes(site.domain),
+    rank: Math.max(1, site.rank - 30 - Math.floor(hash(`pr|${site.domain}|${target}`) * 20)),
+    firstSeen: new Date(now - Math.floor(hash(`since|${site.domain}|${target}`) * 900) * 86_400_000).toISOString(),
+  };
+}
+
+const home = (d: string) => `https://${d}/`;
+
+/** Small, spammy websites that link to anyone: the long tail every real list has. */
+const tailSites = (target: string, n: number) =>
+  Array.from({ length: n }, (_, i) => ({
+    domain: `${["local", "biz", "best", "city", "top"][i % 5]}-${["listings", "finder", "pages", "guide"][i % 4]}${i}.net`,
+    rank: 2 + Math.floor(hash(`tr|${target}|${i}`) * 15),
+    spam: i % 3 === 0 ? 70 : 10,
+  }));
+
+/**
+ * Who links to a site and to its competitors, made up: a stronger business (more reviews) is linked to from more of
+ * the sites above, plus a tail of small sites, a third of them spam. A known stub business gets a couple of links to
+ * pages it no longer has. Only what the query names is made.
+ */
+export function stubBacklinks(q: BacklinksQuery, now = Date.now()): BacklinksResult {
+  const r = Math.floor(now / (30 * 86_400_000));
+  const strength = (domain: string) => {
+    const b = stubBusinesses.find((x) => x.domain === domain);
+    return b ? Math.min(0.85, 0.15 + Math.log10(b.reviews + 1) / 4.5) : 0.3;
+  };
+  const links = (target: string, site: string) => hash(`bl|${site}|${target}`) < strength(target);
+  const tail = (target: string) => 8 + Math.floor(hash(`tail|${target}|${r}`) * 30 + strength(target) * 60);
+  const listed = (target: string) => linkingSites.filter((s) => links(target, s.domain));
+  const total = (target: string) => listed(target).length + tail(target);
+  const broken =
+    q.site && stubBusinesses.some((b) => b.domain === q.site)
+      ? [
+          {
+            url: `${home(q.site)}specials-2024`,
+            statusCode: 404,
+            from: "https://soco-austin.com/members",
+            domainFrom: "soco-austin.com",
+            anchor: "Specials",
+          },
+          {
+            url: `${home(q.site)}specials-2024`,
+            statusCode: 404,
+            from: "https://austinmomsblog.com/kids-dentists",
+            domainFrom: "austinmomsblog.com",
+            anchor: "their new-patient offer",
+          },
+          {
+            url: `${home(q.site)}teeth-whitening-offer`,
+            statusCode: 404,
+            from: "https://austinmonthly.com/smile-guide",
+            domainFrom: "austinmonthly.com",
+            anchor: "teeth whitening",
+          },
+        ]
+      : [];
+  const sites = q.full.flatMap((target) => [
+    ...listed(target).map((s) => ({
+      target,
+      domain: s.domain,
+      rank: s.rank,
+      backlinks: 1 + Math.floor(hash(`n|${s.domain}|${target}`) * 6),
+      firstSeen: stubLink(s, target, now).firstSeen,
+      spamScore: 5,
+    })),
+    ...tailSites(target, Math.min(tail(target), 40)).map((s) => ({
+      target,
+      domain: s.domain,
+      rank: s.rank,
+      backlinks: 1,
+      firstSeen: null,
+      spamScore: s.spam,
+    })),
+  ]);
+  return {
+    summary: q.site
+      ? {
+          rank: Math.round(10 + strength(q.site) * 30),
+          backlinks: total(q.site) * 3,
+          referringDomains: total(q.site),
+          brokenBacklinks: broken.length,
+        }
+      : null,
+    counts: q.counts.map((domain) => ({ domain, rank: Math.round(10 + strength(domain) * 30), referringDomains: total(domain) })),
+    sites,
+    links: q.full.flatMap((target) => listed(target).map((s) => stubLink(s, target, now))),
+    broken,
   };
 }
 

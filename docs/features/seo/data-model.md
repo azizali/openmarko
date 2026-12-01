@@ -248,7 +248,7 @@ erDiagram
         uuid id PK
         text organization_id FK
         uuid location_id FK
-        text kind "maps | organic | ai | audit"
+        text kind "maps | organic | ai | audit | backlinks"
         text status "running | filing | done | failed"
         text queue "standard | priority"
         int calls
@@ -452,6 +452,74 @@ erDiagram
   key page, and what the `link` rule checks before suggesting a link that's already there. A page's `title`, `h1` and
   address say what it's about (`key-pages/logic.ts`).
 
+### Backlinks
+
+```mermaid
+erDiagram
+    locations ||--o{ backlink_rivals : "competitors picked"
+    checks ||--o{ backlink_reads : "one row per business read"
+    backlink_reads ||--o{ backlink_sites : "websites linking to it (full reads)"
+    backlink_reads ||--o{ backlink_links : "its links, page to page (full reads)"
+    checks ||--o{ backlink_broken : "your gone pages linked to"
+
+    backlink_rivals {
+        uuid location_id PK,FK
+        text domain PK
+        text organization_id FK
+        text name
+        timestamptz added_at
+    }
+    backlink_reads {
+        uuid check_id PK,FK
+        text target PK "the business's domain"
+        text organization_id FK
+        uuid location_id FK
+        bool you
+        bool full "its lists were read"
+        timestamptz checked_at
+        smallint rank "authority, 0 to 100"
+        int referring_domains "websites linking to it"
+        int backlinks "yours only"
+        int broken_backlinks "yours only"
+    }
+    backlink_sites {
+        uuid check_id PK,FK
+        text target PK,FK
+        text domain PK
+        smallint rank
+        int backlinks
+        timestamptz first_seen
+        smallint spam_score "0 to 100"
+    }
+    backlink_links {
+        uuid check_id PK,FK
+        text target PK,FK
+        text from_url PK
+        text to_url PK
+        text domain "the linking website"
+        text title "the linking page's"
+        text anchor
+        bool dofollow
+        smallint rank "the linking page's authority"
+        timestamptz first_seen
+    }
+    backlink_broken {
+        uuid check_id PK,FK
+        text url PK
+        smallint status_code
+        jsonb from "a few links to it: url, domain, anchor"
+        int sites "websites linking to it"
+    }
+```
+
+- Credits go on what someone chose (ADR 0039). A check of yours writes your row in full and a counted row (totals
+  only) for each picked competitor; Read links writes one competitor's row in full. The page takes each business's
+  latest counted row and latest full row, so a competitor read months ago still lists while its totals stay fresh.
+- `backlink_sites` and `backlink_links` hold up to 1,000 websites and 1,000 links (three a website) per business read
+  in full. Which websites link to competitors and not to you is worked out from them, not stored.
+- Removing a competitor deletes its `backlink_rivals` row only: its reads stay, unseen, and come back if it's picked
+  again.
+
 ### Competitors check
 
 No table of its own. It reads `map_standings`, `serp_items` and `ai_mentions` for the Location's latest checks,
@@ -469,7 +537,7 @@ erDiagram
         uuid id PK
         text organization_id FK
         uuid location_id FK
-        text kind "track_keyword | track_question | profile_change | post | listing | site_fix | add_link"
+        text kind "track_keyword | track_question | profile_change | post | listing | site_fix | add_link | get_link | redirect"
         text helps "maps | keywords | ai: the check it moves most"
         text title
         text why
@@ -488,11 +556,14 @@ erDiagram
 
 - `payload` is a union checked by a zod schema per `kind`: a term to track; a profile field before and after; a
   post's text; a directory to get listed on; a site audit issue with its count, sample pages, every check it holds
-  back (`helps`), the steps and what to paste; links to add: a key page's URL, the words to link with and the pages to link from.
+  back (`helps`), the steps and what to paste; links to add: a key page's URL, the words to link with and the pages to link from; a link to get: the website,
+  whether it's a directory, the competitors it links to and the checks it moves (`helps`); a redirect: the gone
+  page, the websites linking to it and where it should go.
 - `fingerprint` (kind plus its subject, such as `track_keyword:emergency dentist austin`) stops a dismissed or
   applied suggestion coming back each week. A site fix's is `site_fix:<code>:<audit check id>`, the audit where the
   issue's current run began, so an issue that's fixed and then comes back is a new suggestion. A link to add's is
-  `add_link:<key page's path>:<words to link with>`.
+  `add_link:<key page's path>:<words to link with>`. A link to get's is `get_link:<website>`, a redirect's
+  `redirect:<path>`.
 - Apply and Undo go through an automation Task executor, which keeps the revert data, writes Activity and lets
   Autopilot act (Q4). `listing` and profile gaps (a `profile_change` with an empty before) come from the
   improvements (Q12); question ideas from "People also ask" are `track_question` suggestions.

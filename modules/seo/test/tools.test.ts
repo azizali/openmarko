@@ -135,9 +135,13 @@ describe("SEO tools in a member's chat", () => {
     expect(links.suggestedKeyPages).toContainEqual(
       expect.objectContaining({ page: "/services/whitening", forKeywords: ["teeth whitening austin"] }),
     );
+    // The first cycle doesn't read backlinks (no competitors known yet): the tool says how to read them.
+    const backlinks = await run("seo.backlinks");
+    expect(backlinks).toMatchObject({ website: "mapleandmaindental.com", read: null });
+    expect(backlinks.note).toContain("Check now");
 
     // Summaries, not pages: each answer stays small enough to send to a model many times a turn.
-    for (const [name, out] of Object.entries({ o, maps, detail, search, ai, plan, audit, issue, links })) {
+    for (const [name, out] of Object.entries({ o, maps, detail, search, ai, plan, audit, issue, links, backlinks })) {
       const size = JSON.stringify(out).length;
       if (process.env.SHOW_SIZES) console.log(name, size);
       expect(size).toBeLessThan(8000);

@@ -112,6 +112,10 @@ _Avoid_: site scan, SEO audit (for the whole SEO section)
 A page of a Location's Website it most wants customers to land on, chosen by a Member for some tracked keywords. Pages of the site about those keywords should link to it; the links to add (a Suggestion, done by hand) come from the Site audit's crawl.
 _Avoid_: money page, landing page (an ad's), link building (that's links from other sites: backlinks)
 
+**Backlink**:
+A link to a Location's Website from another website. Yours are read monthly (a `backlinks` check), with the totals of the competitors picked on the Backlinks page; a picked competitor's are read when someone asks. The websites linking to competitors and not to you are the **link gap**, and the best of them become Suggestions to get a link (done by hand).
+_Avoid_: inbound link, referring domain (the provider's word for a website that links), citation (a listing of the business's details, linked or not)
+
 **Rankings**:
 The half of SEO that says where a Location stands and who beats it: Google Maps, Google search, AI answers, Competitors.
 _Avoid_: monitoring

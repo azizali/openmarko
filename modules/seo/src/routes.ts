@@ -9,7 +9,7 @@ import { requireAllowed, type Caller } from "@app/shared";
 import { assertFeatureOn } from "@app/features";
 import { FEATURE, planLimits, SEO, type SeoAction } from "./access";
 import { costs } from "./admin/costs";
-import { COLLECT_JOB, pingbackSignature, startCycle } from "./checks/cycle";
+import { bareDomain, COLLECT_JOB, pingbackSignature, startCycle } from "./checks/cycle";
 import { queueScopedCheck } from "./checks/jobs";
 import { checkStatus, idleKinds, rankingKinds } from "./checks/status";
 import { createLocation, getLocation, getLocationView, linkProfile, listLocations, setStatus, updateLocation } from "./locations/service";
@@ -23,6 +23,7 @@ import { overview } from "./results/overview";
 import { placeInsight } from "./results/place";
 import { auditIssue, auditPage } from "./audit/results";
 import { declineKeyPage, keyPagesView, removeKeyPage, setKeyPage } from "./key-pages/service";
+import { addRival, backlinkSitesView, backlinksView, pickedRivals, removeRival } from "./backlinks/service";
 import { refreshLinksToAdd } from "./suggestions/generate";
 import { actionFor, applySuggestion, dismissSuggestion, listSuggestions, undoSuggestion } from "./suggestions/service";
 import {
@@ -58,7 +59,7 @@ const engine = t.Union([t.Literal("chatgpt"), t.Literal("google_ai"), t.Literal(
 const source = t.Union([t.Literal("onboarding"), t.Literal("manual")]);
 const status = t.Union([t.Literal("active"), t.Literal("paused"), t.Literal("archived")]);
 const channel = t.Union([t.Literal("maps"), t.Literal("google"), t.Literal("ai")]);
-const checkKind = t.Union([t.Literal("maps"), t.Literal("organic"), t.Literal("ai"), t.Literal("audit")]);
+const checkKind = t.Union([t.Literal("maps"), t.Literal("organic"), t.Literal("ai"), t.Literal("audit"), t.Literal("backlinks")]);
 const overrideAction = t.Union([t.Literal("added"), t.Literal("hidden")]);
 
 export function seoRoutes(ctx: AppContext) {
@@ -170,7 +171,7 @@ export function seoRoutes(ctx: AppContext) {
           body: t.Object({ kinds: t.Optional(t.Array(checkKind, { minItems: 1, uniqueItems: true })) }),
           detail: {
             summary:
-              "Check a Location now, outside its schedule: the kinds named (`audit` crawls its website), or its rankings (a kind already running is skipped)",
+              "Check a Location now, outside its schedule: the kinds named (`audit` crawls its website, `backlinks` reads who links to it), or its rankings (a kind already running is skipped)",
           },
         },
       )
@@ -473,6 +474,79 @@ export function seoRoutes(ctx: AppContext) {
         {
           params: t.Object({ ...loc.properties, code: t.String({ pattern: "^[a-z_]{2,40}$" }) }),
           detail: { summary: "One kind of site issue: how to fix it, since when, and every page it's on" },
+        },
+      )
+      // ---------- Backlinks ----------
+      .get(
+        "/locations/:locationId/results/backlinks",
+        async ({ caller, params }) => {
+          await gate(caller, "view");
+          return backlinksView(ctx, caller.orgId, params.locationId);
+        },
+        {
+          params: loc,
+          detail: { summary: "Backlinks: you beside the competitors picked, competitors to pick, and the links worth getting" },
+        },
+      )
+      .get(
+        "/locations/:locationId/results/backlinks/sites",
+        async ({ caller, params, query }) => {
+          await gate(caller, "view");
+          return backlinkSitesView(ctx, caller.orgId, params.locationId, query.of);
+        },
+        {
+          params: loc,
+          query: t.Object({ of: t.String({ minLength: 3, maxLength: 253 }) }),
+          detail: { summary: "Every website linking to one business (yours or a picked competitor's), with its exact pages" },
+        },
+      )
+      .post(
+        "/locations/:locationId/backlinks/rivals",
+        async ({ caller, params, body }) => {
+          await gate(caller, "manage");
+          return addRival(ctx, caller.orgId, params.locationId, body);
+        },
+        {
+          params: loc,
+          body: t.Object({ domain: t.String({ minLength: 3, maxLength: 253 }), name: t.Optional(t.String({ maxLength: 200 })) }),
+          detail: { summary: "Pick a competitor to compare backlinks with (nothing is read until asked)" },
+        },
+      )
+      .delete(
+        "/locations/:locationId/backlinks/rivals/:domain",
+        async ({ caller, params }) => {
+          await gate(caller, "manage");
+          await removeRival(ctx, caller.orgId, params.locationId, params.domain);
+          return { ok: true };
+        },
+        {
+          params: t.Object({ ...loc.properties, domain: t.String({ minLength: 3, maxLength: 253 }) }),
+          detail: { summary: "Stop comparing backlinks with a competitor" },
+        },
+      )
+      .post(
+        "/locations/:locationId/backlinks/rivals/:domain/read",
+        async ({ caller, params }) => {
+          await gate(caller, "manage");
+          const l = await getLocation(ctx, caller.orgId, params.locationId);
+          if (l.status !== "active") throw new AppError(409, "conflict", "Start this location's checks first.");
+          const domain = bareDomain(params.domain);
+          if (!(await pickedRivals(ctx.db, l.id)).some((r) => r.domain === domain))
+            throw new AppError(404, "not_found", "Pick that competitor first.");
+          if (!(await idleKinds(ctx, l.id, ["backlinks"])).length)
+            throw new AppError(409, "conflict", "Already reading backlinks. Try again in a minute.");
+          const { runId } = await startCycle(ctx, caller.orgId, l.id, {
+            queue: "standard",
+            kinds: ["backlinks"],
+            backlinksOf: domain,
+            trigger: "manual",
+            by: caller.userId,
+          });
+          return { runId, kinds: ["backlinks"] as const };
+        },
+        {
+          params: t.Object({ ...loc.properties, domain: t.String({ minLength: 3, maxLength: 253 }) }),
+          detail: { summary: "Read a picked competitor's links now: every website linking to it, with its pages" },
         },
       )
       // ---------- Key pages ----------
