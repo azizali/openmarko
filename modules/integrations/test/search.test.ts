@@ -21,6 +21,7 @@ import {
   type PostOutput,
 } from "../src";
 import type { CallContext } from "../src/adapters/types";
+import { retryDelay } from "../src/adapters/google/business-profile";
 
 let t: TestDb;
 let owner: Session;
@@ -653,6 +654,60 @@ describe("Google Business Profile", () => {
     expect(out.output).toEqual({
       days: [{ day: "2026-11-01", calls: 3, websiteClicks: 0, directionRequests: 0, impressionsMaps: 50, impressionsSearch: 0 }],
     });
+  });
+});
+
+describe("Google Business Profile errors and pages", () => {
+  const answers = (...rs: { status: number; body: unknown }[]) => {
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      seen.push({ url: String(url), init });
+      const r = rs.shift() ?? { status: 200, body: {} };
+      return Response.json(r.body, { status: r.status });
+    }) as typeof fetch;
+  };
+  const read = () =>
+    adapterFor("google_business")!.call(
+      "profile.manage",
+      { op: "read", location: "accounts/1/locations/2" },
+      liveCtx("google_business", {}),
+    );
+
+  test("a rate limit is retried after a pause, then succeeds", async () => {
+    retryDelay.ms = 1;
+    answers({ status: 429, body: { error: { message: "Quota exceeded" } } }, { status: 200, body: { title: "A" } });
+    const out = await read();
+    expect((out.output as { profile: { title: string } }).profile.title).toBe("A");
+    expect(seen).toHaveLength(2);
+  });
+
+  test("a project without approved access (quota of zero) fails at once and says so", async () => {
+    retryDelay.ms = 1;
+    answers({ status: 429, body: { error: { message: "Quota exceeded for quota metric 'Requests' ... limit: 0" } } });
+    await expect(read()).rejects.toMatchObject({ code: "provider_failed", message: expect.stringContaining("access yet") });
+    expect(seen).toHaveLength(1);
+  });
+
+  test("an API that isn't switched on is told apart from an account that can't touch the profile", async () => {
+    answers({ status: 403, body: { error: { details: [{ reason: "SERVICE_DISABLED" }] } } });
+    await expect(read()).rejects.toMatchObject({ code: "provider_failed", message: expect.stringContaining("switched on") });
+    answers({ status: 403, body: { error: { message: "The caller does not have permission" } } });
+    await expect(read()).rejects.toMatchObject({ code: "needs_connection" });
+    answers({ status: 401, body: {} });
+    await expect(read()).rejects.toMatchObject({ code: "needs_connection" });
+  });
+
+  test("locations follow every page, in every account", async () => {
+    answers(
+      { status: 200, body: { accounts: [{ name: "accounts/1" }] } },
+      { status: 200, body: { locations: [{ name: "locations/10", title: "One" }], nextPageToken: "p2" } },
+      { status: 200, body: { locations: [{ name: "locations/11", title: "Two" }] } },
+    );
+    const out = await adapterFor("google_business")!.call("profile.manage", { op: "locations" }, liveCtx("google_business", {}));
+    expect((out.output as { locations: { name: string }[] }).locations.map((l) => l.name)).toEqual([
+      "accounts/1/locations/10",
+      "accounts/1/locations/11",
+    ]);
+    expect(seen[2]!.url).toContain("pageToken=p2");
   });
 });
 

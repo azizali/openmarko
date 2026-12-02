@@ -15,16 +15,45 @@ const ACCOUNTS = "https://mybusinessaccountmanagement.googleapis.com/v1";
 const V4 = "https://mybusiness.googleapis.com/v4";
 const PERF = "https://businessprofileperformance.googleapis.com/v1";
 
-async function google<T>(c: CallContext, method: string, url: string, body?: unknown): Promise<T> {
+type GoogleError = { error?: { status?: string; message?: string; details?: { reason?: string }[] } };
+
+/** Wait before retrying a rate-limited call. Overridable so tests don't sleep. */
+export const retryDelay = { ms: 2000 };
+
+/**
+ * One call to a Business Profile API. Google's refusals have different causes that need different fixes, so the
+ * error says which: the sign-in is no longer good (401), the Cloud project has no access (a quota of zero) or the API isn't
+ * switched on (403 with a reason), the account may not touch this profile (403), or the project's per-minute quota
+ * is used up (429, retried twice after a pause, because quota is per minute).
+ */
+async function google<T>(c: CallContext, method: string, url: string, body?: unknown, attempt = 0): Promise<T> {
   const res = await fetch(url, {
     method,
     headers: { authorization: `Bearer ${await c.accessToken()}`, "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (res.status === 401 || res.status === 403)
-    throw new AppError(409, "needs_connection", "Google refused: connect the Google profile again.");
-  if (!res.ok) throw new AppError(502, "provider_failed", `Google answered ${res.status}.`);
-  return (res.status === 204 ? {} : await res.json()) as T;
+  if (res.ok) return (res.status === 204 ? {} : await res.json()) as T;
+  const err = ((await res.json().catch(() => ({}))) as GoogleError).error;
+  // A project without approved access has a quota of zero: waiting never helps.
+  const noAccess = res.status === 429 && /limit:?\s*0\b|0 per minute/i.test(err?.message ?? "");
+  if (res.status === 429 && !noAccess && attempt < 2) {
+    await new Promise((r) => setTimeout(r, retryDelay.ms * (attempt + 1)));
+    return google<T>(c, method, url, body, attempt + 1);
+  }
+  if (noAccess)
+    throw new AppError(502, "provider_failed", "The app's Google Cloud project doesn't have Business Profile API access yet.", {
+      reason: err?.status,
+    });
+  const reason = err?.details?.find((d) => d.reason)?.reason;
+  if (res.status === 401) throw new AppError(409, "needs_connection", "Google refused: connect the Google profile again.");
+  if (res.status === 429)
+    throw new AppError(429, "rate_limited", "Google's per-minute limit for this app was reached. Try again in a minute.");
+  if (res.status === 403 && (reason === "SERVICE_DISABLED" || reason === "API_KEY_SERVICE_BLOCKED"))
+    throw new AppError(502, "provider_failed", "A Business Profile API isn't switched on for the app's Google Cloud project.", { reason });
+  if (res.status === 403)
+    throw new AppError(409, "needs_connection", "This Google account can't change that profile. Connect an account that manages it.");
+  if (res.status === 404) throw new AppError(404, "not_found", "Google has no such profile, post or review.");
+  throw new AppError(502, "provider_failed", `Google answered ${res.status}${err?.message ? `: ${err.message}` : "."}`);
 }
 
 /** `accounts/1/locations/2` → `locations/2`, what the v1 APIs take. */
@@ -55,21 +84,25 @@ type ApiServiceItem = {
 };
 
 async function liveLocations(c: CallContext): Promise<ProfileLocation[]> {
-  const { accounts = [] } = await google<{ accounts?: { name: string }[] }>(c, "GET", `${ACCOUNTS}/accounts`);
+  const { accounts = [] } = await google<{ accounts?: { name: string }[] }>(c, "GET", `${ACCOUNTS}/accounts?pageSize=20`);
   const out: ProfileLocation[] = [];
   for (const a of accounts) {
-    const { locations = [] } = await google<{ locations?: ApiLocation[] }>(
-      c,
-      "GET",
-      `${INFO}/${a.name}/locations?readMask=name,title,storefrontAddress,metadata&pageSize=100`,
-    );
-    for (const l of locations)
-      out.push({
-        name: `${a.name}/${l.name}`,
-        title: l.title ?? "",
-        address: [...(l.storefrontAddress?.addressLines ?? []), l.storefrontAddress?.locality].filter(Boolean).join(", ") || null,
-        placeId: l.metadata?.placeId ?? null,
-      });
+    let page = "";
+    do {
+      const json = await google<{ locations?: ApiLocation[]; nextPageToken?: string }>(
+        c,
+        "GET",
+        `${INFO}/${a.name}/locations?readMask=name,title,storefrontAddress,metadata&pageSize=100${page && `&pageToken=${encodeURIComponent(page)}`}`,
+      );
+      for (const l of json.locations ?? [])
+        out.push({
+          name: `${a.name}/${l.name}`,
+          title: l.title ?? "",
+          address: [...(l.storefrontAddress?.addressLines ?? []), l.storefrontAddress?.locality].filter(Boolean).join(", ") || null,
+          placeId: l.metadata?.placeId ?? null,
+        });
+      page = json.nextPageToken ?? "";
+    } while (page);
   }
   return out;
 }
@@ -199,16 +232,21 @@ async function liveSearchTerms(c: CallContext, location: string, month: string) 
     pageSize: "100",
   });
   type Count = { searchKeyword: string; insightsValue?: { value?: string; threshold?: string } };
-  const json = await google<{ searchKeywordsCounts?: Count[] }>(
-    c,
-    "GET",
-    `${PERF}/${v1Name(location)}/searchkeywords/impressions/monthly?${q}`,
-  );
-  // Google gives small counts as "fewer than N": we keep N as an upper bound.
-  return (json.searchKeywordsCounts ?? []).map((k) => ({
-    term: k.searchKeyword,
-    impressions: Number(k.insightsValue?.value ?? k.insightsValue?.threshold ?? 0),
-  }));
+  const terms: { term: string; impressions: number }[] = [];
+  let page = "";
+  do {
+    if (page) q.set("pageToken", page);
+    const json = await google<{ searchKeywordsCounts?: Count[]; nextPageToken?: string }>(
+      c,
+      "GET",
+      `${PERF}/${v1Name(location)}/searchkeywords/impressions/monthly?${q}`,
+    );
+    // Google gives small counts as "fewer than N": we keep N as an upper bound.
+    for (const k of json.searchKeywordsCounts ?? [])
+      terms.push({ term: k.searchKeyword, impressions: Number(k.insightsValue?.value ?? k.insightsValue?.threshold ?? 0) });
+    page = json.nextPageToken ?? "";
+  } while (page && terms.length < 500);
+  return terms;
 }
 
 // ---------- Stub ----------

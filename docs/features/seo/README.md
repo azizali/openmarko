@@ -318,6 +318,21 @@ the Site audit (and its Key pages) asks for it outright. Check now elsewhere che
   to-dos).
 - **Turned off:** the SEO pages leave the bundle and the sidebar; its routes, jobs and tables are gone.
 
+## Connecting Google Business Profile for real
+
+1. In the Google Cloud project that has Business Profile API access, switch on these APIs: My Business Account
+   Management, My Business Business Information, Business Profile Performance, and the Google My Business API (v4:
+   posts, reviews, photos).
+2. Create an OAuth client (type Web application). Add `APP_URL/api/v1/oauth/google_business/callback` as a redirect
+   URI, and put `business.manage` on the consent screen's scopes.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`, restart the API, and in Search settings choose
+   Connect Google.
+
+Google's refusals are told apart in the error shown: the sign-in is no longer good (connect again), the project has
+no access yet (a quota of zero, so waiting doesn't help), an API isn't switched on, the account can't touch that
+profile, or the per-minute limit was reached (retried twice after a pause first). Lists (profile locations, searches)
+follow every page Google returns.
+
 ## What's live and what's stubbed
 
 Everything runs end to end on the stub market (dental practices around South Congress, Austin). The live DataForSEO,
