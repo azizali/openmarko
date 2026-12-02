@@ -90,7 +90,7 @@ export function FormFooter({
 }
 
 export function Card({ className, children, pad = true }: { className?: string; children: ReactNode; pad?: boolean }) {
-  return <div className={cn("rounded-xl border border-line bg-surface shadow-card", pad && "p-5", className)}>{children}</div>;
+  return <div className={cn("rounded-xl border border-line bg-surface shadow-card", pad && "p-4", className)}>{children}</div>;
 }
 
 export function CardHeader({ title, sub, right }: { title: ReactNode; sub?: ReactNode; right?: ReactNode }) {
@@ -368,7 +368,7 @@ export function PageHeader({
   crumbs?: ReactNode;
 }) {
   return (
-    <div className="mb-7">
+    <div className="mb-5">
       {crumbs && <div className="mb-3 text-[13px] text-muted">{crumbs}</div>}
       <div className="flex flex-wrap items-end justify-between gap-4">
         {/* A long title (a question) wraps in the space the actions leave, rather than pushing them to a row of their own. */}

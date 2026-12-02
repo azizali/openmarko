@@ -30,7 +30,6 @@ export function AuthShell({ title, sub, children, below, aside = false }: Props)
     );
   return (
     <div className="relative grid min-h-full place-items-center px-4 py-12">
-      <div aria-hidden className="grid-backdrop pointer-events-none absolute inset-x-0 top-0 h-[520px]" />
       <div className="relative w-full max-w-[400px]">
         <div className="mb-8 flex justify-center">
           <Link to="/">
