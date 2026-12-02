@@ -318,6 +318,11 @@ the Site audit (and its Key pages) asks for it outright. Check now elsewhere che
   to-dos).
 - **Turned off:** the SEO pages leave the bundle and the sidebar; its routes, jobs and tables are gone.
 
+**Review link.** Search settings → Google Business Profile shows a link that opens Google's review form for the
+business (`search.google.com/local/writereview?placeid=<place id>`), with a Copy button, to send customers in a text,
+email or on a card. It needs only the business's Google place id, so it works before the profile is linked and with no
+Google call. Asking customers by message, and replying to the reviews that come in, are planned.
+
 ## Connecting Google Business Profile for real
 
 1. In the Google Cloud project that has Business Profile API access, switch on these APIs: My Business Account

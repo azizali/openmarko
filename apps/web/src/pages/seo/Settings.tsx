@@ -29,6 +29,7 @@ import { locationApi, seoApi, type Engine, type Limits } from "./api";
 import { EngineName, GridThumb } from "./parts";
 import { SeoHeader, useSeo } from "./Seo";
 import { AutoApplySetting } from "./autoApply";
+import { Snippet } from "./actions";
 import {
   CategoriesField,
   ChecksFields,
@@ -43,6 +44,21 @@ import {
 } from "./fields";
 
 // ---------- The page ----------
+
+/**
+ * The address that opens Google's review form for the business, to send customers in a text, email or on a card. It
+ * needs only the business's Google place id, so it works before the Google Business Profile is linked.
+ */
+const reviewAddress = (placeId: string) => `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}`;
+
+function ReviewLink({ placeId }: { placeId: string }) {
+  return (
+    <div className="mt-4 border-t border-line pt-4">
+      <p className="text-[13.5px]">Ask happy customers for a review. This link opens Google's review form for the business.</p>
+      <Snippet label="Review link" text={reviewAddress(placeId)} />
+    </div>
+  );
+}
 
 /** Which Google Business Profile the Location is linked to, by its title and address as Google has them. */
 function LinkedProfile() {
@@ -169,6 +185,7 @@ export default function Settings() {
               ) : (
                 <p className="text-[13.5px] text-muted">Not linked. Every check works without it.</p>
               )}
+              {location.googlePlaceId && <ReviewLink placeId={location.googlePlaceId} />}
             </SettingsSection>
             <SettingsSection
               title="Auto-apply"
