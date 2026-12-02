@@ -1,8 +1,8 @@
 // The dashboard (/) when SEO is in the build (Home.tsx loads it): where one Location stands, and what to do next.
-// Its five figures (Google Maps, Google search, AI answers, its Google Business Profile, its website's audit) each open
+// Its four figures (Google Maps, Google search, AI answers, its website's audit) each open
 // their page, or, with nothing to show yet, offer the step that fills them. A row offers to connect the Google Business
-// Profile while it isn't linked. Under them: the first few actions and what was done this week, beside what's behind
-// the numbers (Breakdown.tsx). The
+// Profile while it isn't linked. Under them: the profile's results as a chart each (ProfileResults.tsx), then the
+// first few actions and what was done this week, beside what's behind the numbers (Breakdown.tsx). The
 // Location is Search's own (`?location=`, else the one last opened, else the first), with a switcher when there are
 // several; with none launched, the dashboard offers setup.
 import { useState, type ReactNode } from "react";
@@ -18,6 +18,7 @@ import { Change, CheckIcon, type CheckId } from "./parts";
 import { connectGoogle } from "./fields";
 import { CheckLine, CheckNowButton, kindsOf, useAfterCheck, useCheckStatus, type CheckKind } from "./checks";
 import { Breakdown, NextSteps } from "./Breakdown";
+import { ProfileResults } from "./ProfileResults";
 import { DoneList } from "./actions";
 import { LocationSwitcher, SeoScope, useSeo, useSeoLocation } from "./Seo";
 
@@ -99,6 +100,7 @@ function Standing() {
             <Figures data={o} />
             {!location.profileLinked && can("manage") && <ConnectGoogle />}
           </div>
+          {o?.profile && <ProfileResults profile={o.profile} />}
           {o && (
             <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
               <section aria-labelledby="next">
@@ -195,9 +197,9 @@ function FirstCheck() {
   );
 }
 
-// ---------- The five figures ----------
+// ---------- The four figures ----------
 
-/** A figure, or, with nothing to show yet, what fills it: a link, or Connect. */
+/** A figure, or, with nothing to show yet, what fills it: a link. */
 type Tile = {
   id: string;
   /** The check that fills it. */
@@ -231,13 +233,9 @@ function Figures({ data }: { data: Overview | null }) {
       : t,
   );
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-      {list.map((t, i) => {
-        // Five in two columns: the last takes the row.
-        const box = cn(
-          "flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4 shadow-card",
-          i === 4 && "col-span-2 lg:col-span-1",
-        );
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {list.map((t) => {
+        const box = "flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4 shadow-card";
         const head = (
           <>
             <span className="flex items-center gap-2 text-[13px] text-muted group-hover:text-fg">
@@ -266,12 +264,7 @@ function Figures({ data }: { data: Overview | null }) {
           </>
         );
         const look = cn(box, "group transition-colors hover:bg-hover");
-        // The profile's results are on this page, under Behind the numbers: a plain anchor scrolls to them.
-        return t.to.startsWith("#") ? (
-          <a key={t.id} href={t.to} className={look}>
-            {body}
-          </a>
-        ) : (
+        return (
           <Link key={t.id} to={t.to} className={look}>
             {body}
           </Link>
@@ -283,7 +276,7 @@ function Figures({ data }: { data: Overview | null }) {
 
 const none = <span className="text-subtle">–</span>;
 const check = (id: CheckId) => <CheckIcon check={id} size={16} look="duotone" />;
-const placeholders: Tile[] = ["maps", "keywords", "ai", "profile", "audit"].map((id) => ({
+const placeholders: Tile[] = ["maps", "keywords", "ai", "audit"].map((id) => ({
   id,
   icon: <span className="size-4 rounded bg-hover" />,
   label: "",
@@ -305,9 +298,7 @@ function NextLink({ to, children }: { to: string; children: ReactNode }) {
 
 function tiles(o: Overview, locationId: string, manage: boolean): Tile[] {
   const at = (page: string) => `/seo/${page}?location=${locationId}`;
-  const { maps, keywords, ai, profile, site } = o;
-  const actions = profile ? profile.calls + profile.websiteClicks + profile.directionRequests : null;
-  const actionsBefore = profile?.before ? profile.before.calls + profile.before.websiteClicks + profile.before.directionRequests : null;
+  const { maps, keywords, ai, site } = o;
   // With nothing to show and no step this member can take, the card says why and offers nothing.
   const only = (step: ReactNode) => (manage ? step : null);
   return [
@@ -359,16 +350,6 @@ function tiles(o: Overview, locationId: string, manage: boolean): Tile[] {
       next: ai.total ? undefined : <NextLink to={at("ai")}>Add questions</NextLink>,
     },
     {
-      id: "profile",
-      icon: <GoogleIcon product="business_profile" size={16} />,
-      label: "Google Business Profile",
-      to: "#from-profile",
-      figure: actions === null ? none : actions.toLocaleString("en-US"),
-      tail: actions !== null ? "calls, clicks and directions" : o.location.profileLinked ? "Results come in daily" : "Not connected",
-      change: <Change by={actions === null || actionsBefore === null ? null : actions - actionsBefore} unit="more" />,
-      next: actions !== null ? undefined : o.location.profileLinked ? null : only(<ConnectGoogleButton variant="link" />),
-    },
-    {
       id: "audit",
       kind: "audit",
       icon: <Globe size={16} className="text-muted" aria-hidden />,
@@ -399,7 +380,7 @@ function tiles(o: Overview, locationId: string, manage: boolean): Tile[] {
  * Connects the Google Business Profile: Google's sign-in first if no Google account is connected yet, then Search
  * settings with the profile open to pick (`?link=profile`).
  */
-function ConnectGoogleButton({ variant }: { variant: "button" | "link" }) {
+function ConnectGoogleButton() {
   const { orgId, location } = useSeo();
   const navigate = useNavigate();
   const toast = useToast();
@@ -413,18 +394,6 @@ function ConnectGoogleButton({ variant }: { variant: "button" | "link" }) {
     setBusy(false);
     if (error) toast.error(error, "Could not connect Google");
   };
-  if (variant === "link")
-    return (
-      <button
-        type="button"
-        disabled={busy || profiles.loading}
-        onClick={() => void connect()}
-        className="inline-flex items-center gap-0.5 text-[13px] font-medium text-fg underline-offset-2 hover:underline disabled:opacity-50"
-      >
-        Connect
-        <ChevronRight size={13} aria-hidden />
-      </button>
-    );
   return (
     <Button
       size="sm"
@@ -444,7 +413,7 @@ function ConnectGoogle() {
         <Plug size={15} className="shrink-0 text-muted" aria-hidden />
         Connect Google to see clicks, calls and visits.
       </p>
-      <ConnectGoogleButton variant="button" />
+      <ConnectGoogleButton />
     </div>
   );
 }

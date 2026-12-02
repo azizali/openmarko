@@ -1,7 +1,12 @@
 // What `profile.manage` (Google Business Profile) takes and returns. Provider-neutral in shape; Google is the only
 // provider today. A location is named the way the v4 API names it: `accounts/<id>/locations/<id>`.
 
-export type ProfileLocation = { name: string; title: string; address: string | null; placeId: string | null };
+export type ProfileLocation = {
+  name: string;
+  title: string;
+  address: string | null;
+  placeId: string | null;
+};
 
 /** One service the business lists on its profile, with what it says about it (Google allows 300 characters). */
 export type ServiceItem = { label: string; description: string };
@@ -10,10 +15,20 @@ export const weekdays = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY",
 export type Day = (typeof weekdays)[number];
 
 /** One stretch the business is open. Times are "HH:MM" on a 24-hour clock; a close of "24:00" is midnight at day's end. */
-export type OpenPeriod = { day: Day; open: string; close: string; closeDay: Day };
+export type OpenPeriod = {
+  day: Day;
+  open: string;
+  close: string;
+  closeDay: Day;
+};
 
 /** A date the usual hours don't apply to: closed, or open for a different stretch. `date` is YYYY-MM-DD. */
-export type SpecialDay = { date: string; closed: boolean; open: string | null; close: string | null };
+export type SpecialDay = {
+  date: string;
+  closed: boolean;
+  open: string | null;
+  close: string | null;
+};
 
 export type Profile = {
   title: string;
@@ -55,8 +70,17 @@ export type DailyMetrics = {
   calls: number;
   websiteClicks: number;
   directionRequests: number;
+  /** Chats started from the profile. */
+  messages: number;
+  /** Bookings made through Reserve with Google. */
+  bookings: number;
+  /** Views on Google Maps, on phones and computers together. */
   impressionsMaps: number;
+  /** Views on Google search, on phones and computers together. */
   impressionsSearch: number;
+  /** The part of each seen on a phone; the rest was on a computer. */
+  impressionsMapsMobile: number;
+  impressionsSearchMobile: number;
 };
 
 /** A customer's review on the profile, with the business's reply when it has one. `name` is Google's address for it. */
@@ -76,7 +100,12 @@ export type Review = {
 };
 
 /** One page of reviews, most recently changed first, and the profile's own totals. `next` is what to ask for the page after. */
-export type ReviewsPage = { reviews: Review[]; average: number | null; total: number; next: string | null };
+export type ReviewsPage = {
+  reviews: Review[];
+  average: number | null;
+  total: number;
+  next: string | null;
+};
 
 export type ProfileInput =
   | { op: "locations" }

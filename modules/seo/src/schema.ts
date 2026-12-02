@@ -163,8 +163,12 @@ export const locations = seo.table(
   {
     id: uuid("id").primaryKey(),
     organizationId: org(),
-    websiteId: uuid("website_id").references(() => websites.id, { onDelete: "set null" }),
-    placeId: uuid("place_id").references(() => places.id, { onDelete: "set null" }),
+    websiteId: uuid("website_id").references(() => websites.id, {
+      onDelete: "set null",
+    }),
+    placeId: uuid("place_id").references(() => places.id, {
+      onDelete: "set null",
+    }),
     name: text("name").notNull(),
     address: text("address"),
     city: text("city"),
@@ -226,7 +230,9 @@ export const keywords = seo.table(
       .notNull()
       .references(() => locations.id, { onDelete: "cascade" }),
     term: text("term").notNull(),
-    metricId: uuid("metric_id").references(() => keywordMetrics.id, { onDelete: "set null" }),
+    metricId: uuid("metric_id").references(() => keywordMetrics.id, {
+      onDelete: "set null",
+    }),
     active: boolean("active").notNull().default(true),
     /**
      * Where it's searched: on Google Maps from every spot of the grid, and on Google search once. People search the two
@@ -477,7 +483,9 @@ export const serpItems = seo.table(
     url: text("url").notNull(),
     title: text("title").notNull(),
     itemType: text("item_type").notNull(), // 'business' (a known place's site) | 'directory' (anything else)
-    placeId: uuid("place_id").references(() => places.id, { onDelete: "set null" }),
+    placeId: uuid("place_id").references(() => places.id, {
+      onDelete: "set null",
+    }),
   },
   (t) => [primaryKey({ columns: [t.resultId, t.position] }), index("serp_items_domain").on(t.domain)],
 );
@@ -521,7 +529,9 @@ export const aiMentions = seo.table(
       .references(() => aiAnswers.id, { onDelete: "cascade" }),
     position: smallint("position").notNull(),
     name: text("name").notNull(),
-    placeId: uuid("place_id").references(() => places.id, { onDelete: "set null" }),
+    placeId: uuid("place_id").references(() => places.id, {
+      onDelete: "set null",
+    }),
   },
   (t) => [primaryKey({ columns: [t.answerId, t.position] })],
 );
@@ -666,7 +676,9 @@ export const todos = seo.table(
     status: text("status").notNull(), // 'open' | 'applied' | 'dismissed' | 'expired'
     /** Higher first. */
     score: doublePrecision("score").notNull().default(0),
-    checkId: uuid("check_id").references(() => checks.id, { onDelete: "set null" }),
+    checkId: uuid("check_id").references(() => checks.id, {
+      onDelete: "set null",
+    }),
     taskId: uuid("task_id"), // automation.tasks
     decidedBy: text("decided_by"),
     decidedAt: at("decided_at"),
@@ -677,7 +689,7 @@ export const todos = seo.table(
 
 // ---------- From the Google Business Profile ----------
 
-/** Calls, clicks and views from Google, per day, for a Location with its profile linked. */
+/** Calls, clicks, messages, bookings and views from Google, per day, for a Location with its profile linked. */
 export const profileMetrics = seo.table(
   "profile_metrics",
   {
@@ -689,8 +701,13 @@ export const profileMetrics = seo.table(
     calls: integer("calls").notNull(),
     websiteClicks: integer("website_clicks").notNull(),
     directionRequests: integer("direction_requests").notNull(),
+    messages: integer("messages").notNull().default(0),
+    bookings: integer("bookings").notNull().default(0),
     impressionsMaps: integer("impressions_maps").notNull(),
     impressionsSearch: integer("impressions_search").notNull(),
+    /** The part of each seen on a phone. Null on a day stored before the split was kept. */
+    impressionsMapsMobile: integer("impressions_maps_mobile"),
+    impressionsSearchMobile: integer("impressions_search_mobile"),
   },
   (t) => [primaryKey({ columns: [t.locationId, t.day] })],
 );

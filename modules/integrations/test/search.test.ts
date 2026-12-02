@@ -636,7 +636,7 @@ describe("Google Business Profile", () => {
     ]);
   });
 
-  test("live: daily performance adds mobile and desktop impressions together", async () => {
+  test("live: daily performance adds mobile and desktop impressions together, and keeps the mobile part", async () => {
     const v = (value: string) => ({ date: { year: 2026, month: 11, day: 1 }, value });
     fakeFetch({
       multiDailyMetricTimeSeries: [
@@ -645,6 +645,8 @@ describe("Google Business Profile", () => {
             { dailyMetric: "CALL_CLICKS", timeSeries: { datedValues: [v("3")] } },
             { dailyMetric: "BUSINESS_IMPRESSIONS_MOBILE_MAPS", timeSeries: { datedValues: [v("40")] } },
             { dailyMetric: "BUSINESS_IMPRESSIONS_DESKTOP_MAPS", timeSeries: { datedValues: [v("10")] } },
+            { dailyMetric: "BUSINESS_CONVERSATIONS", timeSeries: { datedValues: [v("2")] } },
+            { dailyMetric: "BUSINESS_BOOKINGS", timeSeries: { datedValues: [v("1")] } },
           ],
         },
       ],
@@ -655,7 +657,20 @@ describe("Google Business Profile", () => {
       liveCtx("google_business", {}),
     );
     expect(out.output).toEqual({
-      days: [{ day: "2026-11-01", calls: 3, websiteClicks: 0, directionRequests: 0, impressionsMaps: 50, impressionsSearch: 0 }],
+      days: [
+        {
+          day: "2026-11-01",
+          calls: 3,
+          websiteClicks: 0,
+          directionRequests: 0,
+          messages: 2,
+          bookings: 1,
+          impressionsMaps: 50,
+          impressionsSearch: 0,
+          impressionsMapsMobile: 40,
+          impressionsSearchMobile: 0,
+        },
+      ],
     });
   });
 });

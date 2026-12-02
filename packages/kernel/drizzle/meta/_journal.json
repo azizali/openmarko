@@ -134,6 +134,13 @@
       "when": 1796237298430,
       "tag": "0018_chubby_enchantress",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796239026586,
+      "tag": "0019_thin_night_thrasher",
+      "breakpoints": true
     }
   ]
 }

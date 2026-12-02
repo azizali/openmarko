@@ -1,12 +1,9 @@
 // Under the dashboard's figures (Dashboard.tsx): What to do next, the To-do list's first few actions with the site's
 // health in their line (actions.tsx; the rest, with filters and what was done, are on the To-do list), and Behind the
-// numbers, a section per check (its first keywords, each assistant, who leads each channel) with the Google Business
-// Profile's results under them.
+// numbers, a section per check (its first keywords, each assistant, who leads each channel).
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
-import { Card, cn, fmt } from "../../components/ui";
-import { GoogleIcon } from "../../components/GoogleMarks";
 import { type Overview as OverviewData, type Todo } from "./api";
 import { CheckIcon, EngineName, GridThumb } from "./parts";
 import { ActionList } from "./actions";
@@ -31,12 +28,18 @@ const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) 
 
 type Row = { key: string; label: ReactNode; value: ReactNode };
 
-/** What's behind each figure: the first few keywords, each assistant, each channel's leader, then the Google Business Profile. */
+/** What's behind each figure: the first few keywords, each assistant, each channel's leader. */
 export function Breakdown({ data }: { data: OverviewData }) {
   const { location } = useSeo();
   const { maps, keywords, ai, competitors } = data;
   // Each section says what its rows are and what its numbers count, so a row reads without the page around it.
-  const groups: { id: keyof typeof checkNames; title: string; columns: [string, string]; rows: Row[]; more: string }[] = [
+  const groups: {
+    id: keyof typeof checkNames;
+    title: string;
+    columns: [string, string];
+    rows: Row[];
+    more: string;
+  }[] = [
     {
       id: "maps",
       title: "Google Maps keywords",
@@ -133,7 +136,6 @@ export function Breakdown({ data }: { data: OverviewData }) {
             </section>
           ))}
       </div>
-      {data.profile && <ResultsCard profile={data.profile} />}
       <p className="mt-4 text-[12.5px] text-muted">Tracking {usage}</p>
     </aside>
   );
@@ -143,78 +145,6 @@ function usageText(u: { used: number; limit: number | null }, one: string, many:
   return u.limit === null ? `${u.used} ${u.used === 1 ? one : many}` : `${u.used} of ${u.limit} ${many}`;
 }
 
-function ResultsCard({ profile }: { profile: NonNullable<OverviewData["profile"]> }) {
-  const stats: { label: string; now: number; before: number | null }[] = [
-    {
-      label: "Calls",
-      now: profile.calls,
-      before: profile.before?.calls ?? null,
-    },
-    {
-      label: "Website clicks",
-      now: profile.websiteClicks,
-      before: profile.before?.websiteClicks ?? null,
-    },
-    {
-      label: "Directions",
-      now: profile.directionRequests,
-      before: profile.before?.directionRequests ?? null,
-    },
-    {
-      label: "Views",
-      now: profile.views,
-      before: profile.before?.views ?? null,
-    },
-  ];
-  return (
-    <Card className="mt-4 scroll-mt-6" pad={false}>
-      <div id="from-profile" className="px-4 pt-3.5">
-        <h3 className="flex items-center gap-2 text-[14px] font-medium">
-          <GoogleIcon product="business_profile" size={15} />
-          From your Google Business Profile
-        </h3>
-        <p className="mt-0.5 text-[12.5px] text-muted">The last 28 days{profile.before ? ", against the 28 before" : ""}.</p>
-      </div>
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 px-4 pb-3.5">
-        {stats.map((s) => (
-          <div key={s.label}>
-            <dt className="text-[12.5px] text-muted">{s.label}</dt>
-            <dd className="num mt-0.5 font-serif text-[22px] leading-tight tracking-[-0.015em]">{fmt(s.now)}</dd>
-            {s.before !== null && (
-              <dd className="mt-0.5">
-                <Delta now={s.now} before={s.before} />
-              </dd>
-            )}
-          </div>
-        ))}
-      </dl>
-      {profile.topSearches.length > 0 && (
-        <div className="border-t border-line px-4 py-3">
-          <p className="text-[12.5px] font-medium">Searches that showed your profile</p>
-          <ul className="mt-1.5 space-y-1">
-            {profile.topSearches.map((s) => (
-              <li key={s.term} className="flex justify-between gap-3 text-[13px]">
-                <span className="min-w-0 truncate text-muted">{s.term}</span>
-                <span className="num shrink-0">{fmt(s.impressions)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function Delta({ now, before }: { now: number; before: number }) {
-  const by = now - before;
-  if (by === 0) return <span className="text-[12px] text-muted">Same as before</span>;
-  return (
-    <span className={cn("num text-[12px] font-medium", by > 0 ? "text-good" : "text-bad")}>
-      {by > 0 ? "+" : "−"}
-      {fmt(Math.abs(by))}
-    </span>
-  );
-}
 // ---------- What to do next ----------
 
 /** How many actions the dashboard shows: the rest are on the To-do list. */

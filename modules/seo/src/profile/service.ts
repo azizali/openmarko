@@ -34,11 +34,19 @@ export async function profileConnection(ctx: AppContext, orgId: string) {
 export async function profileLocations(
   ctx: AppContext,
   orgId: string,
-): Promise<{ connected: boolean; stub: boolean; locations: ProfileLocation[] }> {
+): Promise<{
+  connected: boolean;
+  stub: boolean;
+  locations: ProfileLocation[];
+}> {
   const conn = await profileConnection(ctx, orgId);
   if (!conn) return { connected: false, stub: false, locations: [] };
   const out = await invoke<{ locations: ProfileLocation[] }>(ctx, orgId, "profile.manage", { op: "locations" }, { connectionId: conn.id });
-  return { connected: true, stub: conn.mode === "stub", locations: out.output.locations };
+  return {
+    connected: true,
+    stub: conn.mode === "stub",
+    locations: out.output.locations,
+  };
 }
 
 /**
@@ -74,7 +82,10 @@ export async function linkLocationProfile(
     pick = locations.find((x) => x.placeId && x.placeId === p?.key);
   }
   if (!pick) return null;
-  await linkProfile(ctx, orgId, by, l.id, { connectionId: conn.id, locationName: pick.name });
+  await linkProfile(ctx, orgId, by, l.id, {
+    connectionId: conn.id,
+    locationName: pick.name,
+  });
   return pick.name;
 }
 
@@ -93,7 +104,9 @@ export async function readProfile(ctx: AppContext, l: LocationRow): Promise<Prof
 
 const linked = (l: LocationRow) => {
   if (!l.gbpConnectionId || !l.gbpLocationName)
-    throw conflict("Link this location's Google Business Profile first.", { needs: "profile.manage" });
+    throw conflict("Link this location's Google Business Profile first.", {
+      needs: "profile.manage",
+    });
   return { connectionId: l.gbpConnectionId, location: l.gbpLocationName };
 };
 
@@ -115,7 +128,9 @@ export async function changeHours(
 ): Promise<void> {
   const checked = {
     ...(change.hours && { hours: checkHours(change.hours) }),
-    ...(change.specialHours && { specialHours: checkSpecialHours(change.specialHours, isoDay(now)) }),
+    ...(change.specialHours && {
+      specialHours: checkSpecialHours(change.specialHours, isoDay(now)),
+    }),
   };
   await changeProfile(ctx, l, checked);
   await ctx.db.transaction((tx) =>
@@ -148,7 +163,10 @@ const fieldNames: [keyof ProfileChange, string][] = [
  */
 export async function changeDetails(ctx: AppContext, l: LocationRow, by: string | null, change: ProfileChange): Promise<void> {
   const now = await readProfile(ctx, l);
-  if (!now) throw conflict("Link this location's Google Business Profile first.", { needs: "profile.manage" });
+  if (!now)
+    throw conflict("Link this location's Google Business Profile first.", {
+      needs: "profile.manage",
+    });
   const checked = checkDetails(change, now.primaryCategory);
   if (checked.primaryCategory && !checked.additionalCategories) {
     const rest = now.additionalCategories.filter((c) => c.toLowerCase() !== checked.primaryCategory!.toLowerCase());
@@ -188,42 +206,70 @@ export async function deletePost(ctx: AppContext, l: LocationRow, post: string):
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
-/** Fetches the last 35 days of calls, clicks and views, and last month's searches, for a linked Location. */
+/** How far back the dashboard's charts go: six months, and the six before them to compare against. */
+const HISTORY_DAYS = 370;
+
+/**
+ * Fetches the last 35 days of calls, clicks, messages, bookings and views, and last month's searches, for a linked Location. While the
+ * Location holds less than ten months of days (just linked, or linked before the charts), it asks for the whole
+ * history instead, so the charts start full; if Google refuses the long range, the 35 days still come in.
+ */
 export async function syncProfileMetrics(ctx: AppContext, l: LocationRow, now = new Date()): Promise<void> {
   const g = linked(l);
   const to = new Date(now.getTime() - 2 * 86_400_000); // Google's numbers settle after a couple of days
-  const from = new Date(to.getTime() - 34 * 86_400_000);
-  const perf = await invoke<{ days: DailyMetrics[] }>(
-    ctx,
-    l.organizationId,
-    "profile.manage",
-    { op: "performance", location: g.location, from: isoDay(from), to: isoDay(to) },
-    { connectionId: g.connectionId },
-  );
+  const daysBack = (n: number) => new Date(to.getTime() - n * 86_400_000);
+  const performance = (from: Date) =>
+    invoke<{ days: DailyMetrics[] }>(
+      ctx,
+      l.organizationId,
+      "profile.manage",
+      {
+        op: "performance",
+        location: g.location,
+        from: isoDay(from),
+        to: isoDay(to),
+      },
+      { connectionId: g.connectionId },
+    );
+  const [held] = await ctx.db
+    .select({ first: sql<string | null>`min(${profileMetrics.day})` })
+    .from(profileMetrics)
+    .where(eq(profileMetrics.locationId, l.id));
+  const first = held?.first;
+  const short = !first || first > isoDay(daysBack(300));
+  const perf = short
+    ? await performance(daysBack(HISTORY_DAYS - 1)).catch(() => performance(daysBack(34)))
+    : await performance(daysBack(34));
   const days = perf.output.days;
   if (days.length)
     await ctx.db
       .insert(profileMetrics)
-      .values(days.map((d) => ({ locationId: l.id, organizationId: l.organizationId, ...d })))
+      .values(
+        days.map((d) => ({
+          locationId: l.id,
+          organizationId: l.organizationId,
+          ...d,
+        })),
+      )
       .onConflictDoUpdate({
         target: [profileMetrics.locationId, profileMetrics.day],
         set: {
           calls: sql`excluded.calls`,
           websiteClicks: sql`excluded.website_clicks`,
           directionRequests: sql`excluded.direction_requests`,
+          messages: sql`excluded.messages`,
+          bookings: sql`excluded.bookings`,
           impressionsMaps: sql`excluded.impressions_maps`,
           impressionsSearch: sql`excluded.impressions_search`,
+          impressionsMapsMobile: sql`excluded.impressions_maps_mobile`,
+          impressionsSearchMobile: sql`excluded.impressions_search_mobile`,
         },
       });
   const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
   const month = isoDay(lastMonth).slice(0, 7);
-  const terms = await invoke<{ terms: { term: string; impressions: number }[] }>(
-    ctx,
-    l.organizationId,
-    "profile.manage",
-    { op: "searchTerms", location: g.location, month },
-    { connectionId: g.connectionId },
-  );
+  const terms = await invoke<{
+    terms: { term: string; impressions: number }[];
+  }>(ctx, l.organizationId, "profile.manage", { op: "searchTerms", location: g.location, month }, { connectionId: g.connectionId });
   const unique = [...new Map(terms.output.terms.map((t) => [t.term.toLowerCase().trim(), t])).entries()];
   if (unique.length)
     await ctx.db
@@ -250,17 +296,41 @@ export type ResultsCard = {
   directionRequests: number;
   views: number;
   /** The same 28 days before. Null without a month of history. */
-  before: { calls: number; websiteClicks: number; directionRequests: number; views: number } | null;
+  before: {
+    calls: number;
+    websiteClicks: number;
+    directionRequests: number;
+    views: number;
+  } | null;
+  /** Every day held, oldest first, up to a year back: what the dashboard's charts draw. */
+  daily: {
+    day: string;
+    calls: number;
+    websiteClicks: number;
+    directionRequests: number;
+    messages: number;
+    bookings: number;
+    viewsMaps: number;
+    viewsSearch: number;
+    /** The part of each seen on a phone. Null on a day stored before the split was kept. */
+    viewsMapsMobile: number | null;
+    viewsSearchMobile: number | null;
+  }[];
   topSearches: { term: string; impressions: number }[];
 };
 
-/** The overview's results card: the last 28 days from Google against the 28 before. Null when not linked or empty. */
+/**
+ * The overview's results from Google: the last 28 days against the 28 before, and the days themselves for the charts.
+ * Null when not linked or empty.
+ */
 export async function resultsCard(ctx: AppContext, l: LocationRow): Promise<ResultsCard | null> {
   if (!l.gbpLocationName) return null;
   const rows = await ctx.db
     .select()
     .from(profileMetrics)
-    .where(and(eq(profileMetrics.locationId, l.id), gte(profileMetrics.day, isoDay(new Date(Date.now() - 70 * 86_400_000)))))
+    .where(
+      and(eq(profileMetrics.locationId, l.id), gte(profileMetrics.day, isoDay(new Date(Date.now() - (HISTORY_DAYS + 5) * 86_400_000)))),
+    )
     .orderBy(profileMetrics.day);
   if (!rows.length) return null;
   const last = rows[rows.length - 1]!.day;
@@ -279,7 +349,10 @@ export async function resultsCard(ctx: AppContext, l: LocationRow): Promise<Resu
   const prev = sum(cut(56), cut(28));
   // The latest month only: the same search appears once a month.
   const top = await ctx.db
-    .select({ term: profileSearchTerms.term, impressions: profileSearchTerms.impressions })
+    .select({
+      term: profileSearchTerms.term,
+      impressions: profileSearchTerms.impressions,
+    })
     .from(profileSearchTerms)
     .where(
       and(
@@ -297,8 +370,25 @@ export async function resultsCard(ctx: AppContext, l: LocationRow): Promise<Resu
     views: now.views,
     before:
       prev.n >= 20
-        ? { calls: prev.calls, websiteClicks: prev.websiteClicks, directionRequests: prev.directionRequests, views: prev.views }
+        ? {
+            calls: prev.calls,
+            websiteClicks: prev.websiteClicks,
+            directionRequests: prev.directionRequests,
+            views: prev.views,
+          }
         : null,
+    daily: rows.map((r) => ({
+      day: r.day,
+      calls: r.calls,
+      websiteClicks: r.websiteClicks,
+      directionRequests: r.directionRequests,
+      messages: r.messages,
+      bookings: r.bookings,
+      viewsMaps: r.impressionsMaps,
+      viewsSearch: r.impressionsSearch,
+      viewsMapsMobile: r.impressionsMapsMobile,
+      viewsSearchMobile: r.impressionsSearchMobile,
+    })),
     topSearches: top,
   };
 }
