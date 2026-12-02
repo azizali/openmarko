@@ -541,7 +541,7 @@ function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }
       </p>
       {profiles.data?.connected && (
         <div className="mt-6 border-t border-line pt-4">
-          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void disconnect()}>
+          <Button type="button" size="sm" variant="danger" disabled={busy} onClick={() => void disconnect()}>
             Disconnect Google account
           </Button>
         </div>
