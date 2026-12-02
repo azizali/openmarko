@@ -14,12 +14,19 @@ export async function profileConnection(ctx: AppContext, orgId: string) {
   return conns.find((c) => c.capabilities.includes("profile.manage")) ?? null;
 }
 
-/** The profile locations the Organization's Google account manages. Empty when Google isn't connected. */
-export async function profileLocations(ctx: AppContext, orgId: string): Promise<{ connected: boolean; locations: ProfileLocation[] }> {
+/**
+ * The profile locations the Organization's Google account manages. Empty when Google isn't connected. `stub` is true
+ * when the Connection answers with sample profiles, so the page can offer to connect a real Google account (which
+ * replaces it).
+ */
+export async function profileLocations(
+  ctx: AppContext,
+  orgId: string,
+): Promise<{ connected: boolean; stub: boolean; locations: ProfileLocation[] }> {
   const conn = await profileConnection(ctx, orgId);
-  if (!conn) return { connected: false, locations: [] };
+  if (!conn) return { connected: false, stub: false, locations: [] };
   const out = await invoke<{ locations: ProfileLocation[] }>(ctx, orgId, "profile.manage", { op: "locations" }, { connectionId: conn.id });
-  return { connected: true, locations: out.output.locations };
+  return { connected: true, stub: conn.mode === "stub", locations: out.output.locations };
 }
 
 /**

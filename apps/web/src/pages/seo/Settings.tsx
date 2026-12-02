@@ -472,6 +472,15 @@ function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }
             Connect Google
           </Button>
         </div>
+      ) : profiles.data.stub && !location.profileLinked ? (
+        <div className="space-y-4">
+          <p className="text-[13.5px] text-muted">
+            These are sample profiles, not your Google account. Connect Google to link your own business.
+          </p>
+          <Button type="button" variant="primary" disabled={busy} onClick={() => void connect()}>
+            Connect Google
+          </Button>
+        </div>
       ) : location.profileLinked ? (
         <div className="space-y-4">
           <p className="text-[13.5px]">{location.name} is linked to its Google Business Profile.</p>
