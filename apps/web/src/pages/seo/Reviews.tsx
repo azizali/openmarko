@@ -330,7 +330,7 @@ export default function Reviews() {
                         Clear filters
                       </Button>
                     )}
-                    <span className="num ml-auto text-[12.5px] text-muted" aria-live="polite">
+                    <span className="num ml-auto text-[12.5px] text-muted">
                       {shown.length} of {linked.shown}
                     </span>
                   </div>
