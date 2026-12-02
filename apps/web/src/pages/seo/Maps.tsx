@@ -1,15 +1,17 @@
-// Google Maps ranking (/seo/maps): one table of every Maps keyword with how much of the area sees it in the top 3 (its
-// grid beside the share, and the change in 30 days), average rank and who's #1, and a totals row for all of them together. Deeper pages, read from the rest of the path: a keyword
+// Google Maps ranking (/seo/maps): the share of the area that sees you in the top 3 as the header's line, then one table
+// of every Maps keyword with that share (its grid beside it, and the change in 30 days), your rank at the business
+// itself, average rank and who leads the area, sortable by column, and a totals row for all of them together. Deeper pages, read from the rest of the path: a keyword
 // (/seo/maps/<keywordId>, MapsKeyword.tsx) and a business (/seo/maps/places/<placeId>, Place.tsx).
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ChevronRight } from "lucide-react";
-import { Card, NewButton, cn } from "../../components/ui";
+import { ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown, Loader2 } from "lucide-react";
+import { Badge, Card, NewButton, cn } from "../../components/ui";
 import { LoadError } from "../../components/Feedback";
+import { InfoTip } from "../../components/InfoTip";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, seoApi, type MapsSummary } from "./api";
 import { AddKeywords } from "./AddDrawers";
-import { GridLegend, GridThumb, stack } from "./parts";
+import { Change, GridLegend, GridThumb, rankTone, stack } from "./parts";
 import { kindsOf, useAfterCheck, useReloadWhilePending } from "./checks";
 import { SeoHeader, useSeo, useSeoHref } from "./Seo";
 import { miles } from "./distance";
@@ -26,22 +28,54 @@ export default function Maps() {
 
 const th = stack.pad;
 
+type Row = MapsSummary["keywords"][number];
+type Ready = Extract<Row, { pending: false }>;
+type SortKey = "term" | "top3" | "door" | "avg";
+type Sort = { key: SortKey; dir: "ascending" | "descending" };
+
+/** Each column's first click puts the best first: most of the area, or the smallest position. */
+const bestFirst: Record<SortKey, Sort["dir"]> = {
+  term: "ascending",
+  top3: "descending",
+  door: "ascending",
+  avg: "ascending",
+};
+const valueOf = (k: Ready, key: Exclude<SortKey, "term">) =>
+  key === "top3" ? share(k.top3, k.size * k.size) : key === "door" ? (k.door ?? Infinity) : k.avg;
+
+/** Ready keywords in the chosen order (as added, until a column is picked), then those still on their first scan. */
+function sorted(rows: Row[], sort: Sort | null): Row[] {
+  const ready = rows.filter((k): k is Ready => !k.pending);
+  const pending = rows.filter((k) => k.pending);
+  if (!sort) return [...ready, ...pending];
+  const sign = sort.dir === "ascending" ? 1 : -1;
+  const by = (a: Ready, b: Ready) =>
+    sort.key === "term" ? a.term.localeCompare(b.term) : valueOf(a, sort.key) - valueOf(b, sort.key) || a.term.localeCompare(b.term);
+  return [...ready.toSorted((a, b) => sign * by(a, b)), ...pending];
+}
+
 function MapsList() {
   const { orgId, location, can } = useSeo();
   const summary = useLoad(() => locationApi(orgId, location.id).results.maps.get(), [orgId, location.id]);
   const limits = useLoad(() => seoApi(orgId).limits.get(), [orgId]);
   const [adding, setAdding] = useState(false);
+  const [sort, setSort] = useState<Sort | null>(null);
   const href = useSeoHref();
   const navigate = useNavigate();
   useReloadWhilePending(!!summary.data?.keywords.some((k) => k.pending), summary.reload);
   useAfterCheck(kindsOf.maps, summary.reload);
   const data = summary.data;
+  const rows = useMemo(() => sorted(data?.keywords ?? [], sort), [data, sort]);
+  const onSort = (key: SortKey) =>
+    setSort((s) => (s?.key === key ? { key, dir: s.dir === "ascending" ? "descending" : "ascending" } : { key, dir: bestFirst[key] }));
+  const sortable = { sort, onSort };
+  const about = explain(location.gridSize * location.gridSize, miles(location.gridRadiusM));
 
   return (
     <>
       <SeoHeader
         tab="maps"
-        sub={`Your rank from ${location.gridSize * location.gridSize} spots within ${miles(location.gridRadiusM)}.`}
+        sub={<Headline data={data} />}
         suggestions="maps"
         actions={can("track") && <NewButton onClick={() => setAdding(true)}>Add keywords</NewButton>}
       />
@@ -54,22 +88,36 @@ function MapsList() {
               <table role="table" className={stack.table}>
                 <thead role="rowgroup" className={stack.head}>
                   <tr className="border-b border-line text-left text-[12.5px] text-muted">
-                    <th className={cn(th, "pl-4")}>Keyword</th>
-                    <th className={th}>Top 3 in your area</th>
-                    <th className={cn(th, "text-right")}>Avg rank</th>
-                    <th className={th}>#1 here</th>
+                    <SortTh k="term" {...sortable} className="pl-4" info={about.term}>
+                      Keyword
+                    </SortTh>
+                    <SortTh k="top3" {...sortable} info={about.top3}>
+                      Top 3 in your area
+                    </SortTh>
+                    <SortTh k="door" {...sortable} info={about.door}>
+                      At your business
+                    </SortTh>
+                    <SortTh k="avg" {...sortable} className="text-right" info={about.avg}>
+                      Avg rank
+                    </SortTh>
+                    <th className={th}>
+                      <span className="inline-flex items-center gap-1">
+                        Leads your area
+                        <InfoTip label="Leads your area">{about.leader}</InfoTip>
+                      </span>
+                    </th>
                     <th className="w-8" />
                   </tr>
                 </thead>
                 <tbody role="rowgroup" className={stack.body}>
-                  {data.keywords.length === 0 && (
+                  {rows.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="px-4 py-6 text-center text-muted">
+                      <td colSpan={6} className="px-4 py-6 text-center text-muted">
                         No keywords yet.
                       </td>
                     </tr>
                   )}
-                  {data.keywords.map((k) => {
+                  {rows.map((k) => {
                     const to = href(`/seo/maps/${k.id}`);
                     if (k.pending)
                       return (
@@ -77,8 +125,11 @@ function MapsList() {
                           <td role="cell" className={cn(th, "pl-4 font-medium", stack.first)}>
                             {k.term}
                           </td>
-                          <td role="cell" colSpan={4} className={cn(th, "text-[12.5px] text-muted", stack.first)}>
-                            First scan running…
+                          <td role="cell" colSpan={5} className={cn(th, "text-[12.5px] text-muted", stack.first)}>
+                            <span className="inline-flex items-center gap-1.5">
+                              <Loader2 size={13} className="animate-spin motion-reduce:animate-none" aria-hidden />
+                              First scan running…
+                            </span>
                           </td>
                         </tr>
                       );
@@ -105,11 +156,34 @@ function MapsList() {
                             </span>
                           </span>
                         </td>
-                        <td role="cell" data-label="Avg rank" className={cn(th, "num text-right", stack.cell)}>
+                        {/* The middle spot: what someone searching from the business itself sees. */}
+                        <td role="cell" data-label="At your business" className={cn(th, stack.cell)}>
+                          {k.door === null ? (
+                            <span className="text-[12.5px] text-muted">Not in top 20</span>
+                          ) : (
+                            <Badge tone={rankTone(k.door)}>#{k.door}</Badge>
+                          )}
+                        </td>
+                        <td role="cell" data-label="Avg rank" className={cn(th, "num text-right", stack.cell, toneText[rankTone(k.avg)])}>
                           {k.avg.toFixed(1)}
                         </td>
-                        <td role="cell" data-label="#1 here" className={cn(th, "max-w-48 truncate", stack.cell, "max-sm:max-w-none")}>
-                          {k.leader ? <span className="text-muted">{k.leader.name}</span> : <span className="text-good">You</span>}
+                        <td role="cell" data-label="Leads your area" className={cn(th, "max-w-56", stack.cell, "max-sm:max-w-none")}>
+                          {k.leader ? (
+                            <span className="flex min-w-0 items-baseline gap-1.5">
+                              <Link
+                                to={href(`/seo/maps/places/${k.leader.placeId}`)}
+                                onClick={(e) => e.stopPropagation()}
+                                className="truncate underline-offset-2 hover:underline"
+                              >
+                                {k.leader.name}
+                              </Link>
+                              <span className="num shrink-0 text-[12px] text-muted" title={`Top 3 at ${k.leader.top3} of ${spots} spots`}>
+                                {share(k.leader.top3, spots)}%
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-good">You</span>
+                          )}
                         </td>
                         <td role="cell" className={cn("pr-3", stack.hide)}>
                           <ChevronRight size={15} className="text-subtle" aria-hidden />
@@ -140,6 +214,94 @@ function MapsList() {
   );
 }
 
+const toneText = {
+  good: "text-good",
+  warn: "text-warn",
+  bad: "text-bad",
+  neutral: "",
+} as const;
+
+/** The page's answer first: how much of the area sees you in the top 3 and how that moved, then what was measured (when is beside it, in the check status). */
+function Headline({ data }: { data: MapsSummary | null | undefined }) {
+  const { location } = useSeo();
+  const grid = `${location.gridSize * location.gridSize} spots within ${miles(location.gridRadiusM)}`;
+  const { totals } = data ?? {};
+  if (!totals?.spots) return <>Your rank from {grid}.</>;
+  const now = share(totals.top3, totals.spots);
+  return (
+    <>
+      <span className="text-fg">Top 3 in {now}% of your area</span>
+      {totals.top3Before !== null && (
+        <>
+          {" · "}
+          <Change by={now - share(totals.top3Before, totals.spots)} unit="points" none="no change in 30 days" />
+        </>
+      )}
+      {` · ${grid}`}
+    </>
+  );
+}
+
+/** A column header that sorts the table; `aria-sort` says the order to a screen reader. */
+function SortTh({
+  k,
+  sort,
+  onSort,
+  className,
+  info,
+  children,
+}: {
+  k: SortKey;
+  sort: Sort | null;
+  onSort: (k: SortKey) => void;
+  className?: string;
+  /** What the column means, behind an (i) beside its name. */
+  info: ReactNode;
+  children: ReactNode;
+}) {
+  const on = sort?.key === k;
+  const Icon = !on ? ChevronsUpDown : sort.dir === "ascending" ? ArrowUp : ArrowDown;
+  return (
+    <th className={cn(th, className)} aria-sort={on ? sort.dir : "none"}>
+      <span className="inline-flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onSort(k)}
+          className={cn("group inline-flex items-center gap-1 hover:text-fg", on && "text-fg")}
+        >
+          {children}
+          <Icon size={12} aria-hidden className={cn(!on && "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")} />
+        </button>
+        <InfoTip label={typeof children === "string" ? children : k}>{info}</InfoTip>
+      </span>
+    </th>
+  );
+}
+
+/** What each column means, in the words of the page: the grid's spots and radius make "your area" concrete. */
+function explain(spots: number, radius: string) {
+  return {
+    term: <>What people search for on Google Maps. Open one to see its map, spot by spot, and who beats you where.</>,
+    top3: (
+      <>
+        We search each keyword from {spots} spots on a grid within {radius} of your business, as a customer standing there would. The % is
+        the share of those spots where you show in Google's top 3, the businesses Maps lists first. The grid shows each spot: green top 3,
+        amber 4–10, red 11–20, grey not in the top 20. The +/− is the change in percentage points over 30 days.
+      </>
+    ),
+    door: <>Your position when someone searches from your own address, the middle of the grid. Usually your best spot.</>,
+    avg: (
+      <>Your average position across all {spots} spots. Lower is better: 1 is first. A spot where you're not in the top 20 counts as 21.</>
+    ),
+    leader: (
+      <>
+        The business in the top 3 at the most spots, and the share of your area where it is. Open it to see its profile. "You" means no one
+        beats you there.
+      </>
+    ),
+  };
+}
+
 /** A share of the area in the top 3, as a whole percentage. */
 const share = (top3: number, spots: number) => (spots ? Math.round((top3 / spots) * 100) : 0);
 
@@ -157,8 +319,10 @@ function Diff({ by }: { by: number }) {
 /** All keywords together, as the table's last row. */
 function Totals({ data }: { data: MapsSummary }) {
   const { totals, keywords } = data;
-  const ready = keywords.filter((k) => !k.pending).length;
+  const done = keywords.filter((k): k is Ready => !k.pending);
+  const ready = done.length;
   if (!ready) return null;
+  const topAtDoor = done.filter((k) => k.door !== null && k.door <= 3).length;
 
   return (
     <tfoot role="rowgroup" className={stack.body}>
@@ -167,14 +331,25 @@ function Totals({ data }: { data: MapsSummary }) {
           All {ready} keywords
         </td>
         <td role="cell" data-label="Top 3 in your area" className={cn(th, "num", stack.cell)}>
-          {share(totals.top3, totals.spots)}%
-          {totals.top3Before !== null && <Diff by={share(totals.top3, totals.spots) - share(totals.top3Before, totals.spots)} />}
+          <span>
+            {share(totals.top3, totals.spots)}%
+            {totals.top3Before !== null && <Diff by={share(totals.top3, totals.spots) - share(totals.top3Before, totals.spots)} />}
+          </span>
+        </td>
+        <td role="cell" data-label="At your business" className={cn(th, stack.cell)}>
+          <span className="font-normal">
+            Top 3 for {topAtDoor} of {ready}
+          </span>
         </td>
         <td role="cell" data-label="Avg rank" className={cn(th, "num text-right", stack.cell)}>
-          {totals.avg === null ? "—" : totals.avg.toFixed(1)}
-          {totals.avgBefore !== null && <span className="block text-[12px] font-normal text-muted">was {totals.avgBefore.toFixed(1)}</span>}
+          <span>
+            {totals.avg === null ? "—" : totals.avg.toFixed(1)}
+            {totals.avgBefore !== null && (
+              <span className="block text-[12px] font-normal text-muted">was {totals.avgBefore.toFixed(1)}</span>
+            )}
+          </span>
         </td>
-        <td role="cell" data-label="#1 here" className={cn(th, stack.cell)}>
+        <td role="cell" data-label="Leads your area" className={cn(th, stack.cell)}>
           <span className="font-normal">
             You lead {totals.leading} of {ready}
           </span>

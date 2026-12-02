@@ -54,8 +54,12 @@ changes what checks cost and links the Google profile.
 - **Pages are a list, then deep pages.** A section page is its header (one short line) and one table with everything
   known per row; a row opens a full page for that item, with breadcrumbs back up (SEO › section › item). No drawers
   or view switches hide detail: a deep page shows all of it, top to bottom.
-- **Google Maps ranking** (`/seo/maps`): one table of every keyword with how much of the area sees it in the top 3, as
-  a percentage beside its grid (the count of spots on hover, the change in 30 days in points), average rank and who's #1, and a last row for all keywords together. A keyword
+- **Google Maps ranking** (`/seo/maps`): the header line leads with how much of the area sees you in the top 3 across all
+  keywords and its change in 30 days. Then one table of every keyword with that share as a percentage beside its grid
+  (the count of spots on hover, the change in 30 days in points), your rank at the business itself (the grid's middle
+  spot), average rank, and who leads the area with their share (opening their business page). Columns sort by keyword,
+  top 3, rank at the business and average rank, keywords on their first scan staying last; each column header has an (i)
+  saying what it means (`InfoTip`, which a tap opens on phones); a last row sums all keywords together. A keyword
   (`/seo/maps/:keywordId`) shows its map (a real map, MapLibre on OpenFreeMap tiles, no key: zoom with the buttons or
   ctrl/⌘ + scroll, drag to move) beside a ranked leaderboard with each business's rating and reviews, and three tiles
   under the map (top-3 spots, average position, change in 30 days); then **Why they're ahead** (**How you compare**
