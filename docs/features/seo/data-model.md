@@ -59,7 +59,7 @@ erDiagram
     auth_organization ||--o{ websites : owns
     auth_organization ||--o{ locations : owns
     websites |o--o{ locations : "serves"
-    places |o--o{ locations : "is (Google profile)"
+    places |o--o{ locations : "is (Google Business Profile)"
     integrations_connections |o--o{ locations : "Google Business Profile"
 
     locations ||--o{ keywords : tracks

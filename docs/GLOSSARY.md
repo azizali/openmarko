@@ -75,6 +75,14 @@ An Organization's documents, chunked and embedded, searched by meaning and by wo
 **Task**:
 A change the app or a person proposes, applied with one click and undone with another. Autopilot applies it on its own when the Organization allows that Action.
 
+**Autopilot**:
+Per Action, what the assistant may do on its own: Autopilot (`on`, applied at once), Draft for me (`ask`, the default: the Task waits for Apply) or Off. Set per Organization.
+_Avoid_: automation level, auto-apply
+
+**Dashboard**:
+The app's first page (`/`): where the business stands and what was done this week. With SEO, one Location's five figures, what to connect, what to do next, what was done this week and what's behind the numbers. There is no separate SEO overview.
+_Avoid_: home, overview
+
 **Run**:
 One execution of a job for an Organization, shown with its cost.
 
@@ -117,7 +125,7 @@ The half of SEO that says where a Location stands and who beats it: Google Maps,
 _Avoid_: monitoring
 
 **Action plan**:
-A Location's open Suggestions from every source (the Site audit, Key pages, the Google profile, what to track, where to get listed), most useful first. The half of SEO it heads, with the Site audit, is **Actions** in the sidebar.
+A Location's open Suggestions from every source (the Site audit, Key pages, the Google Business Profile, what to track, where to get listed), most useful first. The half of SEO it heads, with the Site audit, is **Actions** in the sidebar.
 
 **Grid**:
 The spots around a Location that Google Maps is searched from, 5, 7 or 9 a side. "Top 3 in 31 of 49 spots" counts them.

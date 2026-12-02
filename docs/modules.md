@@ -29,7 +29,7 @@ Add it to `features` in `app.config.ts`. It appears in Settings → Features for
 
 ## A Task kind
 
-`registerExecutor("<kind>", { apply, revert })` in your module's `setup`. `apply` does the change and returns what `revert` needs. Propose with `proposeTask(ctx, { kind, featureId, action, title, payload, ... })`: it waits in Automation → Tasks, or applies at once when the Organization's Autopilot says `on` for that action. The boilerplate ships `organization.rename` as the example.
+`registerExecutor("<kind>", { apply, revert })` in your module's `setup`. `apply` does the change and returns what `revert` needs. Propose with `proposeTask(ctx, { kind, featureId, action, title, payload, ... })`: it waits in Automation → Tasks, or applies at once when the Organization's Autopilot says `on` for that action. The levels (`off`, `ask`, `on`, per action; one left out asks) are read with `GET /api/v1/organizations/:orgId/autopilot` and set one action at a time with `PUT` (`{ action, level }`, Autopilot's Edit). The boilerplate ships `organization.rename` as the example.
 
 ## A tool for the assistant
 

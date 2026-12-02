@@ -47,7 +47,7 @@ Everything is checked at boot (`packages/kernel/src/config.ts`): a bad value lis
 | `TRUSTED_ORIGINS` | | Extra browser origins that may call with cookies. |
 | `PORT` | | API port (default 3000). |
 | `ADMIN_EMAILS` | | People who are app admins at sign-up, and existing accounts promoted at boot. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Google sign-in, and the OAuth client Organizations connect their Google Business Profile with. Both, or neither. Add `APP_URL/api/v1/oauth/google_business/callback` to the client's redirect URIs. Without them, connecting a Google profile makes a stub Connection. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Google sign-in, and the OAuth client Organizations connect their Google Business Profile with. Both, or neither. Add `APP_URL/api/v1/oauth/google_business/callback` to the client's redirect URIs. Without them, connecting a Google Business Profile makes a stub Connection. |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | | Stripe for the billing module. Checkout needs the key; webhooks need the webhook secret. |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | | Cloudflare Turnstile before the chat widget starts a conversation. Both, or neither. |
 | `FILES_S3_BUCKET`, `FILES_S3_ACCESS_KEY_ID`, `FILES_S3_SECRET_ACCESS_KEY` | | An S3-compatible bucket for files kept outside the database (ADR 0035): AWS S3, Cloudflare R2, MinIO. All three, or none. Add `FILES_S3_ENDPOINT` for anything but AWS, and `FILES_S3_REGION` if it needs one. |
