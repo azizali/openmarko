@@ -21,7 +21,7 @@ Reach other modules through their `index.ts` only. Reach billing and knowledge t
 3. Register the adapter in `adapters/index.ts`. If it costs money, a meter in `packages/shared/src/metering.ts`.
 4. Call it with `invoke(ctx, orgId, "capability.id", input)`.
 
-A provider people connect by signing in (OAuth) has `auth: "oauth"` and no fields, plus an entry in `oauthProviders` (`modules/integrations/src/oauth.ts`): its consent and token addresses, scopes, and the app's client. The web app starts it with `POST …/connections/oauth/<provider>` and sends the browser to the address it returns; the provider comes back to `/api/v1/oauth/<provider>/callback`, which stores the refresh token as the Connection's secret. Adapters get `accessToken()` in their call context. A cost the app pays but Plans don't sell is a meter with `costOnly: true`: recorded, never checked. It picks the Connection, checks the Plan, meters, and records usage.
+A provider people connect by signing in (OAuth) has `auth: "oauth"` and no fields, plus an entry in `oauthProviders` (`modules/integrations/src/oauth.ts`): its consent, token and revoke addresses (disconnecting withdraws the sign-in at the provider), scopes, and the app's client. The web app starts it with `POST …/connections/oauth/<provider>` and sends the browser to the address it returns; the provider comes back to `/api/v1/oauth/<provider>/callback`, which stores the refresh token as the Connection's secret. Adapters get `accessToken()` in their call context. A cost the app pays but Plans don't sell is a meter with `costOnly: true`: recorded, never checked. It picks the Connection, checks the Plan, meters, and records usage.
 
 ## A feature switch
 

@@ -333,6 +333,13 @@ no access yet (a quota of zero, so waiting doesn't help), an API isn't switched 
 profile, or the per-minute limit was reached (retried twice after a pause first). Lists (profile locations, searches)
 follow every page Google returns.
 
+**Disconnecting.** The drawer's Disconnect Google account (or Disconnect in Settings → Integrations) withdraws the
+app's access at Google, so it leaves the person's list of apps with access, deletes the stored sign-in, and unlinks
+every Location that used it. The unlinking is the SEO module's handler for the integrations `connection.revoked`
+event, so it happens whichever page disconnected; the drawer also does it in the same request so the page is right at
+once. Calls, clicks and views Google reported while linked stay. A Google that can't be reached doesn't stop the
+disconnect.
+
 ## What's live and what's stubbed
 
 Everything runs end to end on the stub market (dental practices around South Congress, Austin). The live DataForSEO,

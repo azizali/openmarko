@@ -454,6 +454,7 @@ function ChecksDrawer({ open, onClose, limits }: { open: boolean; onClose: () =>
 
 function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { orgId, location, reload } = useSeo();
+  const toast = useToast();
   const profiles = useLoad(() => seoApi(orgId).profile.locations.get(), [orgId]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -471,6 +472,16 @@ function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }
     const error = await connectGoogle(orgId, `/seo/settings?location=${location.id}&link=profile`);
     setBusy(false);
     if (error) fb.fail(error, "Could not connect");
+  };
+  const disconnect = async () => {
+    if (!confirm("Disconnect your Google account? Every location is unlinked, and to-dos can no longer be applied to Google.")) return;
+    setBusy(true);
+    const r = await seoApi(orgId).profile.connection.delete();
+    setBusy(false);
+    if (r.error) return fb.fail(messageOf(r.error), "Could not disconnect");
+    toast.success("Google disconnected");
+    await reload();
+    onClose();
   };
   const list = profiles.data?.locations ?? [];
   const submit = (e: FormEvent) => {
@@ -528,6 +539,13 @@ function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }
       <p className={cn("mt-6 text-[12.5px] text-muted", !profiles.data && "hidden")}>
         Changes and posts only go out when someone applies a to-do.
       </p>
+      {profiles.data?.connected && (
+        <div className="mt-6 border-t border-line pt-4">
+          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void disconnect()}>
+            Disconnect Google account
+          </Button>
+        </div>
+      )}
     </Drawer>
   );
 }

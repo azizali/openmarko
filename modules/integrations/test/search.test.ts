@@ -8,6 +8,7 @@ import { eq } from "drizzle-orm";
 import {
   adapterFor,
   connect,
+  disconnect,
   searchPriceUsd,
   finishOAuth,
   invoke,
@@ -750,6 +751,56 @@ describe("connecting with OAuth", () => {
     expect(() => readState(t.ctx, `${s.split(".")[0]}.bad`)).toThrow();
     expect(() => readState(t.ctx, s, Date.now() + 11 * 60_000)).toThrow();
     await expect(finishOAuth(t.ctx, "slack", { code: "c", state: s })).rejects.toThrow();
+  });
+
+  describe("disconnecting", () => {
+    const liveGoogle = () =>
+      connect(t.ctx, {
+        organizationId: owner.orgId,
+        providerId: "google_business",
+        target: { type: "organization", id: owner.orgId },
+        label: "Google",
+        secrets: { refreshToken: "r-1" },
+        mode: "live",
+      });
+
+    test("a live sign-in is withdrawn at Google before its secret is deleted", async () => {
+      const id = await liveGoogle();
+      fakeFetch({});
+      await disconnect(t.ctx, owner.orgId, id, owner.userId);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]!.url).toBe("https://oauth2.googleapis.com/revoke");
+      expect(String(seen[0]!.init.body)).toBe("token=r-1");
+      expect((await listConnections(t.ctx, owner.orgId)).some((c) => c.id === id)).toBe(false);
+    });
+
+    test("it still disconnects when Google can't be reached", async () => {
+      const id = await liveGoogle();
+      globalThis.fetch = (async () => {
+        throw new Error("offline");
+      }) as unknown as typeof fetch;
+      const warn = console.warn;
+      console.warn = () => undefined;
+      try {
+        await disconnect(t.ctx, owner.orgId, id, owner.userId);
+      } finally {
+        console.warn = warn;
+      }
+      expect((await listConnections(t.ctx, owner.orgId)).some((c) => c.id === id)).toBe(false);
+    });
+
+    test("a stub has nothing to withdraw, so Google isn't called", async () => {
+      const id = await connect(t.ctx, {
+        organizationId: owner.orgId,
+        providerId: "google_business",
+        target: { type: "organization", id: owner.orgId },
+        label: "Google",
+        mode: "stub",
+      });
+      fakeFetch({});
+      await disconnect(t.ctx, owner.orgId, id, owner.userId);
+      expect(seen).toHaveLength(0);
+    });
   });
 
   test("a return address outside the app is ignored", async () => {

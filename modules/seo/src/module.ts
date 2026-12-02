@@ -1,6 +1,7 @@
 import { defineModule } from "@app/kernel";
 import { seoPermissions } from "./access";
 import { checkJob, collectDueJob, collectJob, profileSyncJob, pruneJob } from "./checks/jobs";
+import { unlinkConnection } from "./locations/service";
 import { seoRoutes } from "./routes";
 import { registerExecutors } from "./todos/executors";
 import { seoTools } from "./tools";
@@ -13,7 +14,8 @@ import { seoTools } from "./tools";
 //   results/      what each page reads: overview, maps, Google search, AI answers, competitors
 //   audit/        the site audit: which crawl facts are issues, health, fixes, and what its pages read
 //   to-dos/  rules that write to-dos after each cycle (the To-do list); applying one is an automation Task
-//   profile/      the Google Business Profile: linking, reading, changing, and its calls and clicks
+//   profile/      the Google Business Profile: linking, reading, changing, disconnecting, and its calls and clicks
+//                 (a handler unlinks Locations when the Google Connection is revoked, wherever that happened)
 //   onboarding/   finding the business, ideas for what to track, launch and its progress
 //   admin/        what search data costs, for app admins
 // Search data comes through integrations (`search.*`, `site.audit`, `places.find`, `places.details`, `profile.manage`),
@@ -44,6 +46,13 @@ export const seoModule = defineModule({
     registerExecutors();
     return {
       routes: seoRoutes(ctx),
+      handlers: [
+        {
+          event: "connection.revoked",
+          name: "seo.unlink-profiles",
+          fn: (tx, e) => unlinkConnection(tx, String(e.payload.connectionId)),
+        },
+      ],
       jobs: [checkJob(ctx), collectJob(ctx), collectDueJob(ctx), profileSyncJob(ctx), pruneJob(ctx)],
       tools: seoTools,
     };

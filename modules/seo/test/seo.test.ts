@@ -4,7 +4,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { assignPlanManually, upsertPlan } from "@app/billing";
-import { connect } from "@app/integrations";
+import { connect, disconnect, listConnections } from "@app/integrations";
+import { drainOutbox } from "@app/kernel";
 import { addMember } from "@app/organizations";
 import { adminSession, composedApp, createTestDb, ownerSession, requester, userSession, type Session, type TestDb } from "@app/testkit";
 import { collectCheck, COLLECT_JOB, CHECK_JOB, dueChecks, startCycle, generateTodos } from "../src";
@@ -534,6 +535,35 @@ describe("todos", () => {
     await generateTodos(t.ctx, owner.orgId, locationId);
     const again = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     expect(again.body.open.map((x: { id: string }) => x.id)).not.toContain(one.id);
+  });
+
+  test("disconnecting Google unlinks every Location, from Search settings or from Settings → Integrations", async () => {
+    const linkedNow = async () =>
+      (await call("GET", `${base(owner)}/locations/${locationId}/overview`, { headers: owner.headers })).body.location.profileLinked;
+    const relink = async () => {
+      await call("POST", `/api/v1/organizations/${owner.orgId}/connections/oauth/google_business`, {
+        headers: owner.headers,
+        body: { returnTo: "/seo" },
+      });
+      await call("PUT", `${base(owner)}/locations/${locationId}/profile`, { headers: owner.headers, body: {} });
+    };
+    expect(await linkedNow()).toBe(true);
+
+    const gone = await call("DELETE", `${base(owner)}/profile/connection`, { headers: owner.headers });
+    expect(gone.body).toEqual({ disconnected: true });
+    expect(await linkedNow()).toBe(false);
+    expect((await call("GET", `${base(owner)}/profile/locations`, { headers: owner.headers })).body.connected).toBe(false);
+    expect((await call("DELETE", `${base(owner)}/profile/connection`, { headers: owner.headers })).body).toEqual({ disconnected: false });
+
+    // From Settings → Integrations the Connection is revoked without SEO's route; the event unlinks the Location.
+    await relink();
+    expect(await linkedNow()).toBe(true);
+    const conn = (await listConnections(t.ctx, owner.orgId)).find((c) => c.providerId === "google_business")!;
+    await disconnect(t.ctx, owner.orgId, conn.id, owner.userId);
+    await drainOutbox(t.ctx.db);
+    expect(await linkedNow()).toBe(false);
+
+    await relink(); // the tests after this one expect it linked
   });
 });
 

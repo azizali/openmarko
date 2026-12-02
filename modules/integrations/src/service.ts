@@ -16,7 +16,7 @@ import {
 import { capabilityOf, meterOf, providerOf, type CapabilityId, type ProviderId } from "@app/shared";
 import { connections, credentials, webhookEvents } from "./schema";
 import { adapterFor } from "./adapters";
-import { accessTokenFor } from "./oauth";
+import { accessTokenFor, revokeAtProvider } from "./oauth";
 import { keepOriginals, type Original } from "./originals";
 import type { Mode } from "./mode";
 
@@ -132,14 +132,18 @@ async function revokeIn(tx: Tx, connectionId: string) {
     .where(eq(connections.id, connectionId));
 }
 
-/** Disconnects, and removes the stored secret. The Connection row stays, revoked, for history. */
+/**
+ * Disconnects, and removes the stored secret. The Connection row stays, revoked, for history. A live OAuth sign-in is
+ * first withdrawn at the provider, outside the transaction because it's a call to someone else's server.
+ */
 export async function disconnect(ctx: AppContext, organizationId: string, connectionId: string, actorId: string | null): Promise<void> {
+  const [c] = await ctx.db
+    .select()
+    .from(connections)
+    .where(and(eq(connections.id, connectionId), eq(connections.organizationId, organizationId)));
+  if (!c) throw notFound("Connection");
+  if (c.mode === "live" && !c.revokedAt) await revokeAtProvider(ctx, connectionId, c.providerId as ProviderId);
   await ctx.db.transaction(async (tx) => {
-    const [c] = await tx
-      .select()
-      .from(connections)
-      .where(and(eq(connections.id, connectionId), eq(connections.organizationId, organizationId)));
-    if (!c) throw notFound("Connection");
     await revokeIn(tx, connectionId);
     await logActivity(tx, {
       organizationId,

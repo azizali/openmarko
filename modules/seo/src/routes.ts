@@ -23,7 +23,7 @@ import {
   searchCategories,
   searchCityList,
 } from "./onboarding/service";
-import { linkLocationProfile, profileLocations, syncProfileMetrics } from "./profile/service";
+import { disconnectGoogle, linkLocationProfile, profileLocations, syncProfileMetrics } from "./profile/service";
 import { aiPage } from "./results/ai";
 import { competitorsPage } from "./results/competitors";
 import { competitorGaps, topCompetitors } from "./results/gaps";
@@ -633,6 +633,17 @@ export function seoRoutes(ctx: AppContext) {
           return profileLocations(ctx, caller.orgId);
         },
         { params: ids(), detail: { summary: "The Google Business Profile locations the connected account manages" } },
+      )
+      .delete(
+        "/profile/connection",
+        async ({ caller }) => {
+          await gate(caller, "manage");
+          return { disconnected: await disconnectGoogle(ctx, caller.orgId, caller.userId) };
+        },
+        {
+          params: ids(),
+          detail: { summary: "Disconnect the Google account: withdraws its access at Google and unlinks every Location that used it" },
+        },
       )
       .put(
         "/locations/:locationId/profile",

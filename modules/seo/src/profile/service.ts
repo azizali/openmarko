@@ -4,8 +4,16 @@
 
 import { and, eq, gte, sql } from "drizzle-orm";
 import { conflict, type AppContext } from "@app/kernel";
-import { invoke, listConnections, type DailyMetrics, type Profile, type ProfileChange, type ProfileLocation } from "@app/integrations";
-import { getLocation, linkProfile, type LocationRow } from "../locations/service";
+import {
+  disconnect,
+  invoke,
+  listConnections,
+  type DailyMetrics,
+  type Profile,
+  type ProfileChange,
+  type ProfileLocation,
+} from "@app/integrations";
+import { getLocation, linkProfile, unlinkConnection, type LocationRow } from "../locations/service";
 import { places, profileMetrics, profileSearchTerms } from "../schema";
 
 /** The Organization's Google Business Profile Connection, or null. */
@@ -27,6 +35,18 @@ export async function profileLocations(
   if (!conn) return { connected: false, stub: false, locations: [] };
   const out = await invoke<{ locations: ProfileLocation[] }>(ctx, orgId, "profile.manage", { op: "locations" }, { connectionId: conn.id });
   return { connected: true, stub: conn.mode === "stub", locations: out.output.locations };
+}
+
+/**
+ * Disconnects the Organization's Google account: its access is withdrawn at Google, and every Location that used it is
+ * unlinked at once (the `connection.revoked` handler would too, a moment later). False when none was connected.
+ */
+export async function disconnectGoogle(ctx: AppContext, orgId: string, by: string | null): Promise<boolean> {
+  const conn = await profileConnection(ctx, orgId);
+  if (!conn) return false;
+  await disconnect(ctx, orgId, conn.id, by);
+  await ctx.db.transaction((tx) => unlinkConnection(tx, conn.id));
+  return true;
 }
 
 /**

@@ -295,3 +295,26 @@ export async function linkProfile(
     });
   });
 }
+
+/**
+ * Unlinks every Location that used a Google Connection which is gone. Run when the Connection is revoked, from
+ * wherever that happened (the Search settings or Settings → Integrations), so no Location keeps saying it's linked
+ * to a profile it can no longer reach. What Google reported while it was linked (calls, clicks) stays as history.
+ * Safe to repeat.
+ */
+export async function unlinkConnection(tx: Tx, connectionId: string): Promise<void> {
+  const freed = await tx
+    .update(locations)
+    .set({ gbpConnectionId: null, gbpLocationName: null, updatedAt: new Date() })
+    .where(eq(locations.gbpConnectionId, connectionId))
+    .returning({ id: locations.id, organizationId: locations.organizationId, name: locations.name });
+  for (const l of freed)
+    await logActivity(tx, {
+      organizationId: l.organizationId,
+      actorType: "system",
+      action: "seo.manage",
+      resourceType: "seo_location",
+      resourceId: l.id,
+      summary: `Unlinked ${l.name} from its Google Business Profile: Google was disconnected`,
+    });
+}

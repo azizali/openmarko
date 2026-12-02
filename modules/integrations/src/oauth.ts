@@ -19,6 +19,8 @@ import { connect, readSecrets } from "./service";
 type OAuthProvider = {
   authorizeUrl: string;
   tokenUrl: string;
+  /** Where a refresh token is revoked when the Connection is removed, so the provider's own "apps with access" list clears too. */
+  revokeUrl: string;
   scopes: string[];
   /** The app's OAuth client for this provider, or null when it isn't configured. */
   client: (ctx: AppContext) => { clientId: string; clientSecret: string } | null;
@@ -29,6 +31,7 @@ type OAuthProvider = {
 const google = (scopes: string[]): OAuthProvider => ({
   authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
   tokenUrl: "https://oauth2.googleapis.com/token",
+  revokeUrl: "https://oauth2.googleapis.com/revoke",
   scopes,
   client: (ctx) => ctx.cfg.google,
   // offline + consent: Google returns a refresh token every time, not only on the first consent.
@@ -180,4 +183,28 @@ export async function accessTokenFor(ctx: AppContext, connectionId: string, prov
   if (!res.ok || !json.access_token) throw new AppError(409, "needs_connection", "The account's sign-in has expired. Connect it again.");
   tokens.set(connectionId, { token: json.access_token, expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000 });
   return json.access_token;
+}
+
+/**
+ * Withdraws the app's access at the provider, so it leaves the person's list of apps with access to their account.
+ * Best effort: the Connection is removed here either way, and a provider that is down or has already lost the token
+ * (the person removed the app themselves) must not keep it connected. Call before the secret is deleted.
+ */
+export async function revokeAtProvider(ctx: AppContext, connectionId: string, providerId: ProviderId): Promise<void> {
+  tokens.delete(connectionId);
+  const p = oauthProviders[providerId];
+  if (!p) return;
+  try {
+    const { refreshToken } = await readSecrets(ctx, connectionId);
+    if (!refreshToken) return;
+    const res = await fetch(p.revokeUrl, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token: refreshToken }),
+    });
+    // 400 is "already invalid": the outcome we wanted.
+    if (!res.ok && res.status !== 400) console.warn(`Could not revoke ${providerId} access at the provider: ${res.status}`);
+  } catch (err) {
+    console.warn(`Could not revoke ${providerId} access at the provider:`, err);
+  }
 }
