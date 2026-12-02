@@ -17,6 +17,7 @@ import { detailsFor, findBusiness, ideasFor, launch, progressOf, searchCategorie
 import { linkLocationProfile, profileLocations, syncProfileMetrics } from "./profile/service";
 import { aiPage } from "./results/ai";
 import { competitorsPage } from "./results/competitors";
+import { competitorGaps, topCompetitors } from "./results/gaps";
 import { keywordsPage } from "./results/keywords";
 import { mapsKeyword, mapsSummary } from "./results/maps";
 import { overview } from "./results/overview";
@@ -455,6 +456,25 @@ export function seoRoutes(ctx: AppContext) {
           query: t.Object({ channel: t.Optional(channel) }),
           detail: { summary: "Competitors in one channel, keyword by keyword" },
         },
+      )
+      .get(
+        "/locations/:locationId/results/competitors/top",
+        async ({ caller, params }) => {
+          await gate(caller, "view");
+          return topCompetitors(ctx, caller.orgId, params.locationId);
+        },
+        {
+          params: loc,
+          detail: { summary: "The few competitors ahead of you most across every channel, each with what they have that you don't" },
+        },
+      )
+      .get(
+        "/locations/:locationId/results/competitors/:placeId/gaps",
+        async ({ caller, params }) => {
+          await gate(caller, "view");
+          return competitorGaps(ctx, caller.orgId, params.locationId, params.placeId);
+        },
+        { params: ids("locationId", "placeId"), detail: { summary: "One competitor's Google Business Profile beside yours" } },
       )
       .get(
         "/locations/:locationId/results/audit",
