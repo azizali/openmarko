@@ -361,8 +361,12 @@ Google can't be read the page shows what was kept with a notice saying from when
 review shows after the next full sync (the daily one, or Refresh), because Google orders by when the review changed.
 Filters are in the address (`?reply=open&stars=1,2&since=30&q=parking&sort=lowest&page=2`), so a view can be sent or kept:
 reply (no reply, replied, all), stars (any of 1 to 5, each with its count), time (7, 30, 90 days, a year), words in the
-name, review or reply, and order (newest, oldest, lowest, highest). The page being left stays on screen, dimmed, while the
-next loads. Someone who may publish replies in the page: **Reply** opens a box, **Draft with AI** (`POST …/reviews/:id/draft`) fills it
+name, review or reply, and order (needs attention first, which is the default: reviews with no reply, the 1 and 2 star ones
+before the rest and the longest waiting first, then those with a reply, newest first; or newest, oldest, lowest, highest).
+The page being left stays on screen, dimmed, while the next loads, and posting, editing, removing or discarding on a review
+updates the page from the answer, with the counts, without reading it again (a review that no longer fits the filter, one just
+answered under "No reply", leaves the list). **Keyboard** (for someone who may publish, not while typing): J and K move through
+the reviews, Enter posts the review's draft (or opens its reply box), E edits, X discards the draft, Esc lets go. Someone who may publish replies in the page: **Reply** opens a box, **Draft with AI** (`POST …/reviews/:id/draft`) fills it
 from the review, an optional note from the person replying ("offer a free re-check") and what it knows of the business,
 and **Post reply** (`PUT …/reviews/:id/reply`) sends it under the business's name at once and writes it to the kept
 review; a reply can be changed (the same call) or removed (`DELETE`, with Undo, which posts it again). A model writes the

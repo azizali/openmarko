@@ -187,7 +187,7 @@ export async function reviewIds(ctx: AppContext, l: LocationRow, filter: ReviewF
   const rows = await ctx.db
     .select({ id: reviews.reviewId })
     .from(reviews)
-    .where(and(where(l.id, { ...filter, reply: "open" })))
+    .where(where(l.id, { ...filter, reply: filter.reply === "drafted" ? "drafted" : "open" }))
     .orderBy(...orderBy("newest"))
     .limit(1000);
   const have = await draftsOf(

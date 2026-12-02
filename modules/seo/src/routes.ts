@@ -106,7 +106,7 @@ export function seoRoutes(ctx: AppContext) {
   // The filters of the Reviews page, as they arrive in a query string ("stars=1,2").
   const reviewFilterQuery = {
     // Not UnionEnum: it fills in its first value when the query leaves the filter out.
-    reply: t.Optional(t.Union([t.Literal("open"), t.Literal("replied"), t.Literal("all")])),
+    reply: t.Optional(t.Union([t.Literal("open"), t.Literal("drafted"), t.Literal("replied"), t.Literal("all")])),
     stars: t.Optional(t.String({ pattern: "^[1-5](,[1-5]){0,4}$" })),
     since: t.Optional(t.Integer({ minimum: 1, maximum: 3650 })),
     q: t.Optional(t.String({ maxLength: 100 })),
@@ -733,7 +733,10 @@ export function seoRoutes(ctx: AppContext) {
           params: loc,
           query: t.Object({
             ...reviewFilterQuery,
-            sort: t.Optional(t.UnionEnum(["newest", "oldest", "lowest", "highest"])),
+            // Not UnionEnum: it fills in its first value when the query leaves the order out.
+            sort: t.Optional(
+              t.Union([t.Literal("attention"), t.Literal("newest"), t.Literal("oldest"), t.Literal("lowest"), t.Literal("highest")]),
+            ),
             page: t.Optional(t.Integer({ minimum: 1, maximum: 1000 })),
             pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
             refresh: t.Optional(t.Literal("1")),

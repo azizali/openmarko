@@ -36,7 +36,7 @@ function Stars({ n, size = 15 }: { n: number; size?: number }) {
 }
 
 /** Writing, or changing, the reply to one review: the box, a draft button, and Post beside its own message. */
-function ReplyBox({ review, onClose, onSaved }: { review: Review; onClose: () => void; onSaved: () => Promise<void> }) {
+function ReplyBox({ review, onClose, onChange }: { review: Review; onClose: () => void; onChange: (c: RowChange) => void }) {
   const { orgId, location } = useSeo();
   const toast = useToast();
   const fb = useFeedback(true);
@@ -55,6 +55,7 @@ function ReplyBox({ review, onClose, onSaved }: { review: Review; onClose: () =>
     setText(r.data.text);
     setBy(r.data.by);
     fb.clear();
+    if (!review.reply) onChange({ id: review.id, draft: { text: r.data.text, by: r.data.by } }); // it is kept on the server
   };
   const post = async () => {
     setBusy("post");
@@ -62,7 +63,8 @@ function ReplyBox({ review, onClose, onSaved }: { review: Review; onClose: () =>
     setBusy(null);
     if (r.error) return void fb.fail(messageOf(r.error), "Could not post");
     toast.success(review.reply ? "Reply changed on Google" : "Reply posted on Google");
-    await onSaved();
+    onChange({ id: review.id, reply: { comment: text.trim(), updatedAt: new Date() } });
+    onClose();
   };
   return (
     <div className="mt-3 space-y-2">
@@ -110,17 +112,47 @@ function ReplyBox({ review, onClose, onSaved }: { review: Review; onClose: () =>
   );
 }
 
+/** What one action did to one review, as the page can show it without asking again. */
+type RowChange = { id: string; reply?: Review["reply"]; draft?: Review["draft"] };
+
+/**
+ * The page after one review changed: the review, the tab and filter counts and the match count follow, and a review that no
+ * longer belongs under the reply filter (one just answered, under "No reply") leaves the list. Nothing is read again.
+ */
+function applyChange(v: Linked, filter: Query["reply"], c: RowChange): Linked {
+  const old = v.reviews.find((r) => r.id === c.id);
+  if (!old) return v;
+  const next: Review = { ...old, ...("reply" in c && { reply: c.reply }), ...("draft" in c && { draft: c.draft }) };
+  if (next.reply) next.draft = null; // a posted reply ends its draft
+  const open = (r: Review) => !r.reply;
+  const draftedOpen = (r: Review) => !r.reply && !!r.draft;
+  const counts = {
+    ...v.counts,
+    open: v.counts.open + Number(open(next)) - Number(open(old)),
+    replied: v.counts.replied + Number(!open(next)) - Number(!open(old)),
+    drafted: v.counts.drafted + Number(draftedOpen(next)) - Number(draftedOpen(old)),
+  };
+  const stays = filter === "all" || (filter === "replied" ? !open(next) : filter === "drafted" ? draftedOpen(next) : open(next));
+  return {
+    ...v,
+    counts,
+    matching: v.matching - Number(!stays),
+    reviews: stays ? v.reviews.map((r) => (r.id === c.id ? next : r)) : v.reviews.filter((r) => r.id !== c.id),
+  };
+}
+
 /** What the Reviews page is asking for, as the address says it. */
 type Query = {
-  reply: "open" | "replied" | "all";
+  reply: "open" | "drafted" | "replied" | "all";
   stars: number[];
   since: number | null;
   q: string;
-  sort: "newest" | "oldest" | "lowest" | "highest";
+  sort: "attention" | "newest" | "oldest" | "lowest" | "highest";
   page: number;
 };
 
 const PAGE_SIZE = 25;
+const noRows: Review[] = [];
 
 const sinceLabels: [string, string][] = [
   ["", "Any time"],
@@ -130,6 +162,7 @@ const sinceLabels: [string, string][] = [
   ["365", "Last year"],
 ];
 const sortLabels: [Query["sort"], string][] = [
+  ["attention", "Needs attention first"],
   ["newest", "Newest first"],
   ["oldest", "Oldest first"],
   ["lowest", "Lowest rating first"],
@@ -143,14 +176,14 @@ function useQuery(): [Query, (patch: Partial<Query>) => void] {
   const reply = params.get("reply");
   const sort = params.get("sort");
   const query: Query = {
-    reply: reply === "replied" || reply === "all" ? reply : "open",
+    reply: reply === "replied" || reply === "all" || reply === "drafted" ? reply : "open",
     stars: (params.get("stars") ?? "")
       .split(",")
       .map(Number)
       .filter((n) => n >= 1 && n <= 5),
     since: num("since"),
     q: params.get("q") ?? "",
-    sort: sortLabels.some(([k]) => k === sort) ? (sort as Query["sort"]) : "newest",
+    sort: sortLabels.some(([k]) => k === sort) ? (sort as Query["sort"]) : "attention",
     page: Math.max(1, num("page") ?? 1),
   };
   const set = (patch: Partial<Query>) => {
@@ -163,7 +196,7 @@ function useQuery(): [Query, (patch: Partial<Query>) => void] {
         put("stars", next.stars.length ? next.stars.join(",") : null);
         put("since", next.since ? String(next.since) : null);
         put("q", next.q.trim() || null);
-        put("sort", next.sort === "newest" ? null : next.sort);
+        put("sort", next.sort === "attention" ? null : next.sort);
         put("page", next.page > 1 ? String(next.page) : null);
         return out;
       },
@@ -221,6 +254,7 @@ function useReviewPage(query: Query) {
     loading: state.loading,
     reload: () => load(),
     refresh: () => load(true),
+    change: (c: RowChange) => setState((s) => (s.data?.linked ? { ...s, data: applyChange(s.data, query.reply, c) } : s)),
   };
 }
 
@@ -228,7 +262,17 @@ function useReviewPage(query: Query) {
 const chunks = <T,>(all: T[], n: number) => Array.from({ length: Math.ceil(all.length / n) }, (_, i) => all.slice(i * n, i * n + n));
 
 /** The batch asked of the reviews matching the filters: AI drafts for those without one, and posting the drafts that are ready. */
-function BulkReplies({ query, counts, onChanged }: { query: Query; counts: Linked["counts"]; onChanged: () => Promise<void> }) {
+function BulkReplies({
+  query,
+  counts,
+  onChanged,
+  onShowDrafts,
+}: {
+  query: Query;
+  counts: Linked["counts"];
+  onChanged: () => Promise<void>;
+  onShowDrafts: () => void;
+}) {
   const { orgId, location } = useSeo();
   const toast = useToast();
   const fb = useFeedback();
@@ -325,8 +369,11 @@ function BulkReplies({ query, counts, onChanged }: { query: Query; counts: Linke
         <b className="font-medium">{counts.open}</b> {counts.open === 1 ? "review has" : "reviews have"} no reply
         {counts.drafted > 0 && (
           <>
-            , and <b className="font-medium">{counts.drafted}</b> {counts.drafted === 1 ? "has a draft" : "have drafts"} waiting for you to
-            read
+            , and{" "}
+            <button type="button" onClick={onShowDrafts} className="font-medium underline underline-offset-2 hover:no-underline">
+              {counts.drafted}
+            </button>{" "}
+            {counts.drafted === 1 ? "has a draft" : "have drafts"} waiting for you to read
           </>
         )}
         .{" "}
@@ -351,45 +398,77 @@ function BulkReplies({ query, counts, onChanged }: { query: Query; counts: Linke
   );
 }
 
-function ReviewRow({ review, canReply, onSaved }: { review: Review; canReply: boolean; onSaved: () => Promise<void> }) {
+/** A keyboard command for one review: what to do, and a counter so the same command twice still runs twice. */
+type Command = { id: string; action: "post" | "edit" | "discard"; n: number };
+
+function ReviewRow({
+  review,
+  canReply,
+  focused,
+  command,
+  onFocus,
+  onChange,
+}: {
+  review: Review;
+  canReply: boolean;
+  focused: boolean;
+  command: Command | null;
+  onFocus: () => void;
+  onChange: (c: RowChange) => void;
+}) {
   const { orgId, location } = useSeo();
   const toast = useToast();
   const [writing, setWriting] = useState(false);
-  const done = async () => {
-    setWriting(false);
-    await onSaved();
-  };
-  const one = () => locationApi(orgId, location.id).reviews({ reviewId: review.id });
   const [sending, setSending] = useState(false);
+  const row = useRef<HTMLLIElement>(null);
+  const one = () => locationApi(orgId, location.id).reviews({ reviewId: review.id });
+  const posted = (comment: string) => onChange({ id: review.id, reply: { comment, updatedAt: new Date() } });
   const sendDraft = async () => {
+    if (sending || !review.draft) return;
     setSending(true);
-    const r = await one().reply.put({ comment: review.draft!.text });
+    const text = review.draft.text;
+    const r = await one().reply.put({ comment: text });
     setSending(false);
     if (r.error) return void toast.error(messageOf(r.error), "Could not post");
     toast.success("Reply posted on Google");
-    await onSaved();
+    posted(text);
   };
   const discard = async () => {
     const r = await one().draft.delete();
     if (r.error) return void toast.error(messageOf(r.error), "Could not discard");
-    await onSaved();
+    onChange({ id: review.id, draft: null });
   };
   const take = async () => {
     const old = review.reply!.comment;
-    const r = await locationApi(orgId, location.id).reviews({ reviewId: review.id }).reply.delete();
+    const r = await one().reply.delete();
     if (r.error) return void toast.error(messageOf(r.error), "Could not remove the reply");
-    await onSaved();
+    onChange({ id: review.id, reply: null });
     toast.success("Reply removed", "", {
       label: "Undo",
       run: () =>
-        void locationApi(orgId, location.id)
-          .reviews({ reviewId: review.id })
+        void one()
           .reply.put({ comment: old })
-          .then((u) => (u.error ? toast.error(messageOf(u.error), "Could not undo") : onSaved())),
+          .then((u) => (u.error ? toast.error(messageOf(u.error), "Could not undo") : posted(old))),
     });
   };
+  // The keyboard asks the row for what it would do with its own buttons.
+  useEffect(() => {
+    if (!command || command.id !== review.id || !canReply) return;
+    if (command.action === "post" && review.draft && !review.reply) void sendDraft();
+    else if (command.action === "edit") setWriting(true);
+    else if (command.action === "discard" && review.draft && !review.reply) void discard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [command?.n]);
+  useEffect(() => {
+    if (focused) row.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [focused]);
   return (
-    <li className="px-4 py-4 sm:px-5">
+    <li
+      ref={row}
+      onClick={onFocus}
+      aria-current={focused || undefined}
+      className={cn("px-4 py-4 transition-colors sm:px-5", focused && "bg-hover/60 shadow-[inset_3px_0_0_var(--ink)]")}
+    >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Stars n={review.stars} />
         <span className="text-[14px] font-medium">{review.reviewer}</span>
@@ -439,7 +518,7 @@ function ReviewRow({ review, canReply, onSaved }: { review: Review; canReply: bo
         </div>
       )}
       {writing ? (
-        <ReplyBox review={review} onClose={() => setWriting(false)} onSaved={done} />
+        <ReplyBox review={review} onClose={() => setWriting(false)} onChange={onChange} />
       ) : (
         !review.reply &&
         !review.draft &&
@@ -452,6 +531,10 @@ function ReviewRow({ review, canReply, onSaved }: { review: Review; canReply: bo
     </li>
   );
 }
+
+const Key = ({ children }: { children: string }) => (
+  <kbd className="rounded border border-line bg-surface px-1 font-sans text-[11px] text-fg">{children}</kbd>
+);
 
 /** How long ago, in the words a person would use. */
 function ago(d: Date | string): string {
@@ -467,7 +550,9 @@ export default function Reviews() {
   const go = useSeoNavigate();
   const toast = useToast();
   const [query, set] = useQuery();
-  const { data, error, loading, reload, refresh } = useReviewPage(query);
+  const { data, error, loading, reload, refresh, change } = useReviewPage(query);
+  const [focus, setFocus] = useState(-1);
+  const [command, setCommand] = useState<Command | null>(null);
   const top = useRef<HTMLDivElement>(null);
   // Words are typed freely and sent to the address a moment after the last key.
   const [typed, setTyped] = useState(query.q);
@@ -479,10 +564,44 @@ export default function Reviews() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [typed]);
   const linked = data?.linked ? data : null;
-  const narrowed = query.reply !== "open" || query.stars.length > 0 || !!query.since || !!query.q.trim() || query.sort !== "newest";
+  const rows = linked?.reviews ?? noRows;
+  // Keyboard: J and K move through the reviews, Enter posts the draft (or opens the reply box), E edits, X discards the
+  // draft. Not while typing, and not with a panel open.
+  const canReply = can("publish");
+  useEffect(() => {
+    if (!canReply) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || t?.closest("input, textarea, select, [contenteditable], dialog")) return;
+      // Enter on a button or link does what that control says, not what the focused review would do.
+      if (e.key === "Enter" && t?.closest("button, a")) return;
+      if (document.querySelector("dialog[open]")) return;
+      const run = (action: Command["action"]) => {
+        const r = rows[focus];
+        if (r) setCommand((c) => ({ id: r.id, action, n: (c?.n ?? 0) + 1 }));
+      };
+      if (e.key === "j") setFocus((f) => Math.min(rows.length - 1, f + 1));
+      else if (e.key === "k") setFocus((f) => Math.max(0, f - 1));
+      else if (e.key === "Escape") setFocus(-1);
+      else if (e.key === "Enter") run(rows[focus]?.draft && !rows[focus]?.reply ? "post" : "edit");
+      else if (e.key === "e") run("edit");
+      else if (e.key === "x") run("discard");
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [canReply, rows, focus]);
+  // Rows leave as they're answered: keep the focus on a row that exists, and fetch the next ones when a page runs out.
+  useEffect(() => setFocus((f) => Math.min(f, rows.length - 1)), [rows.length]);
+  useEffect(() => {
+    if (linked && !rows.length && linked.matching > 0 && !loading) void reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows.length, linked?.matching]);
+  const narrowed = query.reply !== "open" || query.stars.length > 0 || !!query.since || !!query.q.trim() || query.sort !== "attention";
   const clear = () => {
     setTyped("");
-    set({ reply: "open", stars: [], since: null, q: "", sort: "newest" });
+    set({ reply: "open", stars: [], since: null, q: "", sort: "attention" });
   };
   const toggleStar = (n: number) => set({ stars: query.stars.includes(n) ? query.stars.filter((x) => x !== n) : [...query.stars, n] });
   const turn = (page: number) => {
@@ -521,7 +640,9 @@ export default function Reviews() {
                 </Callout>
               )}
               <Card pad={false} className="overflow-hidden">
-                {can("publish") && <BulkReplies query={query} counts={linked.counts} onChanged={reload} />}
+                {can("publish") && (
+                  <BulkReplies query={query} counts={linked.counts} onChanged={reload} onShowDrafts={() => set({ reply: "drafted" })} />
+                )}
                 <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-line px-4 py-4 sm:px-5">
                   <div>
                     <div className="flex items-baseline gap-2">
@@ -536,6 +657,7 @@ export default function Reviews() {
                     onChange={(reply) => set({ reply })}
                     options={[
                       { id: "open", label: `No reply (${linked.counts.open})` },
+                      { id: "drafted", label: `Drafts ready (${linked.counts.drafted})` },
                       { id: "replied", label: `Replied (${linked.counts.replied})` },
                       { id: "all", label: `All (${linked.counts.all})` },
                     ]}
@@ -608,6 +730,12 @@ export default function Reviews() {
                     </div>
                   </div>
                 )}
+                {canReply && linked.reviews.length > 0 && (
+                  <p className="hidden border-b border-line px-4 py-2 text-[12px] text-muted sm:block sm:px-5">
+                    Keyboard: <Key>J</Key> <Key>K</Key> move · <Key>Enter</Key> posts the draft · <Key>E</Key> edits · <Key>X</Key> discards
+                    a draft · <Key>Esc</Key> lets go
+                  </p>
+                )}
                 <div className={cn("transition-opacity duration-150", loading && "opacity-50")} aria-busy={loading}>
                   {linked.reviews.length === 0 ? (
                     <Empty
@@ -630,8 +758,16 @@ export default function Reviews() {
                     />
                   ) : (
                     <ul className="divide-y divide-line">
-                      {linked.reviews.map((r) => (
-                        <ReviewRow key={r.id} review={r} canReply={can("publish")} onSaved={reload} />
+                      {linked.reviews.map((r, i) => (
+                        <ReviewRow
+                          key={r.id}
+                          review={r}
+                          canReply={canReply}
+                          focused={i === focus}
+                          command={command?.id === r.id ? command : null}
+                          onFocus={() => setFocus(i)}
+                          onChange={change}
+                        />
                       ))}
                     </ul>
                   )}

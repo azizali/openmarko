@@ -671,6 +671,21 @@ describe("todos", () => {
     expect((await read("?q=parking")).matching).toBe(1);
     expect((await read("?q=100%25")).matching).toBe(0); // a percent sign means itself
     expect((await read("?sort=lowest")).reviews[0].stars).toBe(1);
+    // Needs attention first: no reply before a reply, the unhappy before the rest, the longest waiting first.
+    const order = (await read("?reply=all&sort=attention")).reviews.map((r: { id: string; stars: number; reply: unknown }) => [
+      r.stars,
+      !!r.reply,
+    ]);
+    expect(order).toEqual([
+      [2, false],
+      [1, false],
+      [5, false],
+      [5, false],
+      [4, false],
+      [5, false],
+      [3, true],
+      [5, true],
+    ]);
     expect((await read("?sort=oldest")).reviews[0].comment).toBe("Quick, clean, and kind to my kids.");
     expect((await call("GET", `${url}?stars=9`, { headers: owner.headers })).status).toBe(422);
 
@@ -810,6 +825,10 @@ describe("todos", () => {
     ).toBe(true);
     expect((await call("POST", `${url}/draft-all`, { headers: owner.headers, body: { ids: toDraft } })).body.drafted).toBe(0); // none left to draft
     expect(await ids("undrafted")).toHaveLength(0);
+    // "Drafts ready" lists exactly the reviews with a kept draft (and the default order doesn't hide them).
+    expect(await read("?reply=drafted")).toMatchObject({ matching: 6 });
+    expect((await read("?reply=drafted&stars=1,2")).matching).toBe(2);
+    expect(await ids("drafted", "reply=drafted&")).toHaveLength(6);
 
     // One is thrown away, the rest are sent as kept; an unknown id is ignored.
     const [gone, ...rest] = toDraft;
