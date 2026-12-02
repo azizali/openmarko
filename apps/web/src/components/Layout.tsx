@@ -1,12 +1,13 @@
 // The app shell: a sidebar with the Organization switcher and the pages the enabled modules add, a command palette
 // (⌘K), the assistant (⌘J), the theme toggle, and the page area. Pages a Role can't see, or a module that's off, never
 // show. On wide screens the sidebar narrows to icons (⌘\ or its button) and remembers it.
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import {
   BarChart3,
   BookOpen,
   Check,
+  ChevronRight,
   ChevronsUpDown,
   CornerDownLeft,
   LayoutGrid,
@@ -187,7 +188,7 @@ const narrowRow = (active: boolean) => cn(navRow(active), "w-9 justify-center px
 
 function SidebarLink({ item, path, narrow }: { item: NavItem; path: string; narrow?: boolean }) {
   const here = isHere(path, item);
-  return (
+  const link = (
     <Link
       to={item.to}
       aria-current={here ? "page" : undefined}
@@ -197,6 +198,55 @@ function SidebarLink({ item, path, narrow }: { item: NavItem; path: string; narr
       <item.icon size={15} strokeWidth={1.75} className="shrink-0" />
       <span className={narrow ? "sr-only" : "flex-1 truncate"}>{item.label}</span>
     </Link>
+  );
+  // The wide sidebar lists the pages an entry stands for beneath it, folded away with the chevron; the narrow one has
+  // room for the entry alone.
+  if (narrow || !item.within) return link;
+  return <Group item={item} here={here} path={path} link={link} />;
+}
+
+/** An entry with its pages beneath it: open while you're on one of them, folded away when you're not. The chevron overrides that until you move. */
+function Group({ item, here, path, link }: { item: NavItem; here: boolean; path: string; link: ReactNode }) {
+  const [open, setOpen] = useState(here);
+  // Moving onto the entry's pages opens it, moving off folds it, so the sidebar follows where you are.
+  useEffect(() => setOpen(here), [here]);
+  const id = `sub-${item.to.replace(/\W+/g, "-")}`;
+  return (
+    <>
+      <div className="relative">
+        {link}
+        <button
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls={id}
+          aria-label={`${open ? "Collapse" : "Expand"} ${item.label}`}
+          className="absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded text-subtle hover:bg-active hover:text-fg"
+        >
+          <ChevronRight size={14} className={cn("transition-transform", open && "rotate-90")} />
+        </button>
+      </div>
+      {open && (
+        <ul id={id} className="mb-1 ml-[19px] flex flex-col gap-px border-l border-line pl-2">
+          {item.within!.map((w) => {
+            const on = onPath(path, w.to);
+            return (
+              <li key={w.to}>
+                <Link
+                  to={w.to}
+                  aria-current={on ? "page" : undefined}
+                  className={cn(
+                    "block truncate rounded-md px-2 py-1 text-[13px] hover:bg-hover hover:text-fg",
+                    on ? "font-medium text-fg" : "text-muted",
+                  )}
+                >
+                  {w.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
   );
 }
 
