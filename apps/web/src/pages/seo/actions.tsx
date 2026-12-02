@@ -1,4 +1,4 @@
-// Actions: the to-dos every Improve tool writes, as cards to act on. The To-do list (/seo/plan) lists them all
+// Actions: the to-dos every play writes, as cards to act on. The To-do list (/seo/plan) lists them all
 // with filters; the overview shows the first few. Each card says what to do, why, which checks it should move and
 // where it came from, and is applied with its button right on the card. One done by hand (a listing, a site fix, links) is
 // marked done instead. An applied one stays in place saying so, with Undo, and is listed under Done from the next visit.
@@ -10,6 +10,7 @@ import { Feedback, useFeedback, useToast } from "../../components/Feedback";
 import { fmtDate, messageOf } from "../../lib/api";
 import { seoApi, type Todo } from "./api";
 import { CheckIcon } from "./parts";
+import { announceCountsChanged } from "./navCounts";
 import { useSeo, useSeoHref, useSeoNavigate } from "./Seo";
 
 export type Helps = "maps" | "keywords" | "ai";
@@ -156,6 +157,7 @@ function TodoCard({
       );
     }
     setDetails(false);
+    announceCountsChanged();
     if (what === "apply") await onApplied(s);
     else await onChange();
   };
@@ -164,6 +166,7 @@ function TodoCard({
     const r = await one.undo.post();
     setBusy(false);
     if (r.error) return toast.error(messageOf(r.error), "Could not undo");
+    announceCountsChanged();
     await onUndone(s);
   };
 
@@ -412,6 +415,7 @@ export function DoneList({
     setBusy(null);
     if (r.error) return toast.error(messageOf(r.error), "Could not undo");
     toast.success("Undone", s.title);
+    announceCountsChanged();
     await onChange();
   };
   return (

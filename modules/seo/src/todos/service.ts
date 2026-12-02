@@ -3,7 +3,7 @@
 // the Task and puts the to-do back in the list. A post's text can be edited before it's applied. The assistant
 // only proposes the Task (ADR 0036); applying it from anywhere marks the to-do applied.
 
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 import { conflict, invalid, notFound, type AppContext } from "@app/kernel";
 import { applyTask, proposeTask, revertTask, type TaskActor } from "@app/automation";
 import { FEATURE } from "../access";
@@ -146,9 +146,7 @@ export async function proposeTodo(ctx: AppContext, actor: TaskActor, id: string)
   const s = await load(ctx, actor.organizationId, id);
   if (s.status !== "open") throw conflict(`This todo is ${s.status}.`);
   if (kindInfo[s.kind as TodoKind].byHand)
-    throw conflict(
-      "This one is done by hand, on the website or the other site. Once it's done, mark it done on Search → Actions → To-do list.",
-    );
+    throw conflict("This one is done by hand, on the website or the other site. Once it's done, mark it done on the To-do list.");
   return { ...(await proposeFor(ctx, actor, s, s.payload)), title: s.title };
 }
 
@@ -165,6 +163,15 @@ export async function undoTodo(ctx: AppContext, actor: TaskActor, id: string): P
   if (s.status !== "applied" || !s.taskId) throw conflict("Only an applied to-do can be undone.");
   await revertTask(ctx, actor, s.taskId);
   await ctx.db.update(todos).set({ status: "open", taskId: null, decidedBy: null, decidedAt: null }).where(eq(todos.id, s.id));
+}
+
+/** How many to-dos are open: the number beside To-do in the sidebar. */
+export async function openTotal(ctx: AppContext, locationId: string): Promise<number> {
+  const [r] = await ctx.db
+    .select({ n: count() })
+    .from(todos)
+    .where(and(eq(todos.locationId, locationId), eq(todos.status, "open")));
+  return r?.n ?? 0;
 }
 
 /** Open to-dos per check they'd move (a site fix counts for each), for the overview and the pages' headers. */

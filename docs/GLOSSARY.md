@@ -121,11 +121,11 @@ A page of a Location's Website it most wants customers to land on, chosen by a M
 _Avoid_: money page, landing page (an ad's), link building (that's links from other sites: backlinks)
 
 **Rankings**:
-The half of SEO that says where a Location stands and who beats it: Google Maps, Google search, AI answers, Competitors.
+The pages of SEO that say where a Location stands and who beats it: Google Maps, Google search, AI answers, Competitors. A group in the sidebar, beside **Presence** (Google profile, Website).
 _Avoid_: monitoring
 
 **To-do list**:
-A Location's open To-dos from every source (the Site audit, Key pages, the Google Business Profile, what to track, where to get listed), most useful first. It heads **Improve** in the sidebar, with Plays, the Site audit, the Google profile and Reviews.
+A Location's open To-dos from every source (the Site audit, Key pages, the Google Business Profile, what to track, where to get listed), most useful first. It is **To-do** in the sidebar, with how many are open beside it; Plays is a tab on it.
 
 **Grid**:
 The spots around a Location that Google Maps is searched from, 5, 7 or 9 a side. "Top 3 in 31 of 49 spots" counts them.

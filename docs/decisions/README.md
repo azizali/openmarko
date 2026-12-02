@@ -36,9 +36,11 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 | [0034](0034-list-pages-then-deep-pages.md) | A section is one table; detail is a deep page with breadcrumbs | Accepted |
 | [0035](0035-keep-provider-responses-as-files.md) | Keep providers' untrimmed responses as files | Accepted |
 | [0036](0036-modules-offer-tools-to-the-assistant.md) | Modules offer tools to the assistant; changes it makes are Tasks | Proposed |
-| [0037](0037-rankings-and-actions.md) | SEO is Rankings and Actions; the site audit is a check whose fixes are suggestions | Accepted |
+| [0037](0037-rankings-and-actions.md) | SEO is Rankings and Actions; the site audit is a check whose fixes are suggestions | Partly superseded by 0041 |
 | [0038](0038-key-pages-from-the-audit-crawl.md) | Key pages, chosen by a member, get the links to add; both come from the site audit's crawl | Accepted |
 | [0039](0039-plain-names-for-the-seo-flow.md) | Plain names for the SEO flow: plays, to-dos, auto-apply | Accepted |
+| [0040](0040-email-is-the-apps-own.md) | Email is the app's own; Organizations connect only what they can use | Accepted |
+| [0041](0041-sidebar-by-job.md) | The sidebar is grouped by what people come to do, one row per page, with what waits counted | Accepted |
 
 ## Template
 

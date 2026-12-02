@@ -1,13 +1,15 @@
-// Search (/seo, the SEO module): Rankings (one page per check, and competitors) and Actions (the
-// To-do list, and the Site audit with its Key pages that feed it), for one Location at a time. Rankings and Actions are one sidebar entry
-// each; their pages are tabs across the top of each other (SectionTabs), and a deep page has breadcrumbs instead. A page may have deeper pages under it
-// (/seo/maps/<keyword>, /seo/site-audit/<issue>), read from the rest of the path by the page itself. The Location comes from `?location=`,
-// else the one last opened in this Organization, else the first; a switcher shows only when there's more than one.
-// Where it stands overall is the dashboard (pages/seo/Dashboard.tsx), which /seo opens. With no Location yet, SEO starts with setup (/seo/setup). Each page lives in its own file beside this one.
+// Search (/seo, the SEO module), for one Location at a time. Each page is its own row in the sidebar (ADR 0041):
+// To-do and Reviews, where what waits for someone is; Google profile and Website (the site audit, with its Key pages),
+// the business's presence; Google Maps, Google search, AI answers and Competitors, its rankings. Plays is a view of
+// the To-do list, a tab beside it. A page may have deeper pages under it (/seo/maps/<keyword>, /seo/site-audit/<issue>),
+// read from the rest of the path by the page itself, with "Google Maps ›" above its name as the way back. The Location
+// comes from `?location=`, else the one last opened in this Organization, else the first; a switcher shows only when
+// there's more than one. Where it stands overall is the Dashboard (pages/seo/Dashboard.tsx), which /seo opens. With no Location
+// yet, SEO starts with setup (/seo/setup). Each page lives in its own file beside this one.
 import { createContext, lazy, use, useEffect, useMemo, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChevronRight, MapPin } from "lucide-react";
-import { PageHeader, Select, cn, type Crumb } from "../../components/ui";
+import { Select, cn, type Crumb } from "../../components/ui";
 import { LoadError } from "../../components/Feedback";
 import { useLoad } from "../../lib/useLoad";
 import { useOrg, useSession } from "../../lib/session";
@@ -29,39 +31,27 @@ const pages = {
 };
 export type SeoTab = keyof typeof pages;
 
-/** The page names, as the sidebar and headers read them. */
+/** The page names, as the sidebar and the page's heading say them. */
 export const tabNames: Record<SeoTab, string> = {
-  maps: "Google Maps ranking",
-  keywords: "Google search ranking",
+  maps: "Google Maps",
+  keywords: "Google search",
   ai: "AI answers",
   competitors: "Competitors",
-  plan: "To-do list",
+  plan: "To-do",
   plays: "Plays",
-  "site-audit": "Site audit",
+  "site-audit": "Website",
   profile: "Google profile",
   reviews: "Reviews",
   settings: "Search settings",
 };
 
-/** Rankings and Actions: each a sidebar entry whose pages are tabs, in this order. */
+/** Pages that are views of one sidebar entry, shown as tabs under its heading: the To-do list, and the same to-dos by play. */
 const sections: { label: string; tabs: { tab: SeoTab; label: string }[] }[] = [
   {
-    label: "Rankings",
-    tabs: [
-      { tab: "maps", label: "Google Maps" },
-      { tab: "keywords", label: "Google search" },
-      { tab: "ai", label: "AI answers" },
-      { tab: "competitors", label: "Competitors" },
-    ],
-  },
-  {
-    label: "Improve",
+    label: "To-do",
     tabs: [
       { tab: "plan", label: "To-do list" },
-      { tab: "plays", label: "Plays" },
-      { tab: "site-audit", label: "Site audit" },
-      { tab: "profile", label: "Google profile" },
-      { tab: "reviews", label: "Reviews" },
+      { tab: "plays", label: "By play" },
     ],
   },
 ];
@@ -178,12 +168,10 @@ export function LocationSwitcher() {
 }
 
 /**
- * A page's header. On a Rankings or Actions page it's the section's: its name, the Location switcher, the page's own
- * buttons and Check now, then its tabs as the header's lower edge, then the page's own line under them: the list page's one fact, or for a
- * deep page (one keyword, one issue) its name and its line, with "Google Maps ›" (its tab, in words) above its name as the way back;
- * a page further down (a business seen on a keyword) adds the steps between, "Google Maps › dentist ›". The overview and settings have a plain header.
- * Check now's caption says when the data was last checked (checks.tsx). `trail` is the steps below the tab, ending
- * with this page.
+ * A page's header: the page's name (a deep page's own name, under "Google Maps ›" as the way back; a page further down
+ * adds the steps between, "Google Maps › dentist ›"), the Location switcher, the page's own buttons and Check now, then
+ * the page's line. The To-do list and Plays share the heading "To-do" with the two as tabs under it. Check now's
+ * caption says when the data was last checked (checks.tsx). `trail` is the steps below the page, ending with this page.
  */
 export function SeoHeader({
   tab,
@@ -215,75 +203,61 @@ export function SeoHeader({
     sub
   );
   const section = sections.find((x) => x.tabs.some((t) => t.tab === tab));
-  if (!section)
-    return (
-      <PageHeader
-        title={title ?? tabNames[tab]}
-        sub={line}
-        actions={
-          <div className="flex flex-col gap-2 sm:items-end">
-            <div className="flex flex-wrap items-center gap-2">
-              {switcher && <LocationSwitcher />}
-              {actions}
-              <CheckNowButton tab={tab} />
-            </div>
-            <CheckLine tab={tab} className="sm:justify-end" />
-          </div>
-        }
-      />
-    );
-
   const deep = !!trail;
-  // The way back up from a page below a tab: the tab's own list first ("Google Maps ›"), then the steps between it and
-  // this page. The selected tab leads back too, but it doesn't read as a way back, so the trail says it in words.
-  const tabLabel = section.tabs.find((t) => t.tab === tab)?.label;
-  const back: Crumb[] = deep ? [...(tabLabel ? [{ label: tabLabel, to: href(`/seo/${tab}`) }] : []), ...trail.slice(0, -1)] : [];
+  // The way back up from a deep page: its list first ("Google Maps ›"), then the steps between it and this page.
+  const back: Crumb[] = deep ? [{ label: tabNames[tab], to: href(`/seo/${tab}`) }, ...trail.slice(0, -1)] : [];
   return (
     <div className="mb-7">
+      {back.length > 0 && (
+        <nav aria-label="Back" className="mb-2 flex flex-wrap items-center gap-1 text-[13px] text-muted">
+          {back.map((c, i) => (
+            <span key={i} className="flex min-w-0 items-center gap-1">
+              {c.to ? (
+                <Link to={c.to} className="truncate underline-offset-2 hover:text-fg hover:underline">
+                  {c.label}
+                </Link>
+              ) : (
+                <span className="truncate">{c.label}</span>
+              )}
+              <ChevronRight size={13} className="shrink-0 text-subtle" aria-hidden />
+            </span>
+          ))}
+        </nav>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <h1 className="font-serif text-[34px] leading-[1.1] tracking-[-0.02em]">{section.label}</h1>
+        <h1
+          className={cn(
+            "min-w-0 font-serif tracking-[-0.02em] text-balance",
+            deep ? "text-[28px] leading-[1.15]" : "text-[34px] leading-[1.1]",
+          )}
+        >
+          {deep ? title : (section?.label ?? title ?? tabNames[tab])}
+        </h1>
         <div className="flex flex-wrap items-center gap-2">
           {switcher && <LocationSwitcher />}
           {actions}
           <CheckNowButton tab={tab} />
         </div>
       </div>
-      <nav aria-label={section.label} className="mt-5 flex gap-6 overflow-x-auto border-b border-line">
-        {section.tabs.map((t) => (
-          <Link
-            key={t.tab}
-            to={href(`/seo/${t.tab}`)}
-            aria-current={t.tab === tab ? (deep ? "location" : "page") : undefined}
-            className={cn(
-              "-mb-px border-b-2 pb-2.5 text-[14px] whitespace-nowrap transition-colors",
-              t.tab === tab ? "border-ink font-medium text-fg" : "border-transparent text-muted hover:text-fg",
-            )}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </nav>
-      <div className={cn("mt-4 flex flex-wrap justify-between gap-x-6 gap-y-2", deep ? "items-end" : "items-baseline")}>
-        <div className="min-w-0 flex-1 basis-[20rem]">
-          {back.length > 0 && (
-            <nav aria-label="Back" className="mb-1.5 flex flex-wrap items-center gap-1 text-[13px] text-muted">
-              {back.map((c, i) => (
-                <span key={i} className="flex min-w-0 items-center gap-1">
-                  {c.to ? (
-                    <Link to={c.to} className="truncate underline-offset-2 hover:text-fg hover:underline">
-                      {c.label}
-                    </Link>
-                  ) : (
-                    <span className="truncate">{c.label}</span>
-                  )}
-                  <ChevronRight size={13} className="shrink-0 text-subtle" aria-hidden />
-                </span>
-              ))}
-            </nav>
-          )}
-          {deep && <h2 className="text-[22px] leading-snug font-medium tracking-[-0.01em] text-balance">{title}</h2>}
-          {line && <p className={cn("max-w-2xl text-[14px] text-muted", deep && "mt-1")}>{line}</p>}
-        </div>
+      {section && !deep && (
+        <nav aria-label={section.label} className="mt-5 flex gap-6 overflow-x-auto border-b border-line">
+          {section.tabs.map((t) => (
+            <Link
+              key={t.tab}
+              to={href(`/seo/${t.tab}`)}
+              aria-current={t.tab === tab ? "page" : undefined}
+              className={cn(
+                "-mb-px border-b-2 pb-2.5 text-[14px] whitespace-nowrap transition-colors",
+                t.tab === tab ? "border-ink font-medium text-fg" : "border-transparent text-muted hover:text-fg",
+              )}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <div className={cn("flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2", section && !deep ? "mt-4" : "mt-2")}>
+        {line && <p className="max-w-2xl min-w-0 flex-1 basis-[20rem] text-[14px] text-muted">{line}</p>}
         <CheckLine tab={tab} className="sm:justify-end" />
       </div>
     </div>

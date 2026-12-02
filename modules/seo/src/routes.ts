@@ -42,6 +42,7 @@ import {
   draftReply,
   listReviews,
   removeReply,
+  reviewCounts,
   replyToReview,
   reviewIds,
   SEND_BATCH,
@@ -59,7 +60,7 @@ import { auditIssue, auditPage } from "./audit/results";
 import { declineKeyPage, keyPagesView, removeKeyPage, setKeyPage } from "./key-pages/service";
 import { plays } from "./plays";
 import { refreshLinksToAdd, refreshReviewReplies } from "./todos/generate";
-import { actionFor, applyTodo, dismissTodo, listTodos, playsFor, undoTodo } from "./todos/service";
+import { actionFor, applyTodo, dismissTodo, listTodos, openTotal, playsFor, undoTodo } from "./todos/service";
 import {
   addKeywords,
   addQuestions,
@@ -634,6 +635,17 @@ export function seoRoutes(ctx: AppContext) {
           return listTodos(ctx, caller.orgId, params.locationId);
         },
         { params: loc, detail: { summary: "What to do next, and what was done in the last 30 days" } },
+      )
+      .get(
+        "/locations/:locationId/counts",
+        async ({ caller, params }) => {
+          await gate(caller, "view");
+          const l = await getLocation(ctx, caller.orgId, params.locationId);
+          // Kept reviews only: this never waits on Google, so the sidebar can ask on every page.
+          const [todos, reviews] = await Promise.all([openTotal(ctx, l.id), reviewCounts(ctx, l.id)]);
+          return { todos, reviews: l.gbpConnectionId ? reviews.open : 0 };
+        },
+        { params: loc, detail: { summary: "What is waiting, for the sidebar: open to-dos and reviews without a reply" } },
       )
       .post(
         "/todos/:todoId/apply",

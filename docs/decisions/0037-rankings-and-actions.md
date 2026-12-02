@@ -1,6 +1,6 @@
 # 0037. SEO is Rankings and Actions; the site audit is a check whose fixes are suggestions
 
-- Status: Accepted
+- Status: Partly superseded by [0041](0041-sidebar-by-job.md) (the sidebar and tabs)
 - Date: 2026-11-24
 - Affects: seo, integrations, shared, web
 

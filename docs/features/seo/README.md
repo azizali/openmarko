@@ -15,11 +15,18 @@ related: [data-model.md, ../../decisions/0033-seo-module.md, ../../decisions/003
 Where a local business shows up on Google Maps, on Google search and in AI answers (ChatGPT, Google's AI Overview,
 Perplexity), who beats it keyword by keyword, and what to do next.
 
-Where the business stands overall is the app's **Dashboard** (`/`); `/seo` opens it. In the sidebar Search is three
-rows (ADR 0037): **Rankings**, where you stand and who beats you
-(Google Maps, Google search, AI answers, Competitors as tabs); **Improve**, what to change to move them (the **To-do
-list**, one queue of every to-do from every source, **Plays**, and the **Site audit** that feeds it, with
-its **Key pages**, as tabs); and Search settings. Built from the mock at `apps/mock/src/pages/seo`.
+Where the business stands overall is the app's **Dashboard** (`/`); `/seo` opens it. In the sidebar each page is its own
+row, grouped by what people come to do (ADR 0041):
+
+- **To-do** (`/seo/plan`), one queue of every to-do from every source, with **Plays** (`/seo/plays`) as a tab beside it,
+  and **Reviews** (`/seo/reviews`). Each shows how many wait, for the Location being looked at
+  (`GET /locations/:id/counts`).
+- **Presence**: **Google profile** (`/seo/profile`) and **Website** (`/seo/site-audit`, the site audit with its **Key
+  pages**).
+- **Rankings**, where you stand and who beats you: **Google Maps**, **Google search**, **AI answers**, **Competitors**.
+- **Search settings** sits at the foot, beside Settings.
+
+Built from the mock at `apps/mock/src/pages/seo`.
 
 ## Who uses it
 
@@ -319,7 +326,7 @@ the Site audit (and its Key pages) asks for it outright. Check now elsewhere che
   to-dos).
 - **Turned off:** the SEO pages leave the bundle and the sidebar; its routes, jobs and tables are gone.
 
-**Google profile (Improve → Google profile, `/seo/profile`).** How complete the linked profile is, read from Google
+**Google profile (`/seo/profile`).** How complete the linked profile is, read from Google
 each time the page opens: a score ("86% complete": checks passed out of all) and a checklist. The checks
 (`profile/completeness.ts`) are a main category, at least one more category, a description of 250 characters or more,
 at least one service, a website that is the Location's own, a phone number and opening hours. 250 characters and "at
@@ -337,7 +344,7 @@ for review or ask to verify the business again: the drawer warns before saving, 
 reports pending edits (`metadata.hasPendingEdits`). Search settings only links and unlinks; its Linked line points
 here. Not linked: the page says so and offers the link, and still shows the review link.
 
-**Opening hours.** With the profile linked, Improve → Google profile shows the hours Google has, the
+**Opening hours.** With the profile linked, Google profile shows the hours Google has, the
 usual week and one-off dates (holidays), read from Google each time. Someone who may publish edits both in a drawer:
 a day can be closed or have several periods (a lunch break), a date is closed or open for its own times, and saving
 replaces what the profile has, at once. The server refuses overlapping, backwards or past ones
@@ -345,14 +352,14 @@ replaces what the profile has, at once. The server refuses overlapping, backward
 The app never fills in hours itself, so no to-do or draft writes them: wrong hours would send customers to a closed
 door. A profile with none says so. `PUT …/locations/:id/profile/hours`.
 
-**Review link and QR code.** Improve → Reviews (and, below the checklist, Google profile) shows a link that opens
+**Review link and QR code.** Reviews (and, below the checklist, Google profile) shows a link that opens
 Google's review form for the business (`search.google.com/local/writereview?placeid=<place id>`), with a Copy button,
 and the same link as a QR code: a **Card (PNG)** to print (the business's name, "Review us on Google", the code) and
 the **Code (SVG)** alone. It needs only the business's Google place id, so it works before the profile is linked and
 with no Google call. The code is drawn in the browser (`pages/seo/qr.ts`, the `uqr` package); nothing about the business
 is sent anywhere. Asking customers by text or email is planned.
 
-**Reviews (Improve → Reviews, `/seo/reviews`).** With the profile linked, the profile's Google reviews, 25 a page, with
+**Reviews (`/seo/reviews`).** With the profile linked, the profile's Google reviews, 25 a page, with
 its average and total. They are kept in the database (`seo.reviews`, `seo.review_sync`) and brought up to date from Google
 when the page opens (`reviews/sync.ts`), so paging, filtering and searching never wait on Google. A sync reads Google's
 list from the top, 50 a page, most recently changed first, and **stops at the first page where nothing differs** from

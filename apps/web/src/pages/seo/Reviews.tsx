@@ -14,6 +14,7 @@ import { messageOf } from "../../lib/api";
 import { locationApi, type ReviewsView } from "./api";
 import { Reading, Source } from "./parts";
 import { ReviewRequest } from "./ReviewRequest";
+import { announceCountsChanged } from "./navCounts";
 import { SeoHeader, useSeo, useSeoNavigate } from "./Seo";
 
 type Linked = Extract<ReviewsView, { linked: true }>;
@@ -254,7 +255,11 @@ function useReviewPage(query: Query) {
     loading: state.loading,
     reload: () => load(),
     refresh: () => load(true),
-    change: (c: RowChange) => setState((s) => (s.data?.linked ? { ...s, data: applyChange(s.data, query.reply, c) } : s)),
+    change: (c: RowChange) => {
+      setState((s) => (s.data?.linked ? { ...s, data: applyChange(s.data, query.reply, c) } : s));
+      // A reply posted or taken down changes the number beside Reviews in the sidebar.
+      if ("reply" in c) announceCountsChanged();
+    },
   };
 }
 
@@ -357,6 +362,7 @@ function BulkReplies({
     setBusy(null);
     setProgress("");
     await onChanged();
+    if (sent) announceCountsChanged();
     if (sent) toast.success(`${sent} ${sent === 1 ? "reply" : "replies"} posted on Google`);
     if (failed) fb.fail(`${failed} could not be posted (it already had a reply, or Google refused). The rest went out.`, "Some were left");
   };
