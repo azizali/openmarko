@@ -185,18 +185,33 @@ function BulkReplies({ shown, onChanged }: { shown: Review[]; onChanged: () => P
 
   if (!toDraft.length && !ready.length && !fb.props.message) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-      {toDraft.length > 0 && (
-        <Button size="sm" icon={<Sparkles size={13} />} disabled={!!busy} onClick={() => void draftAll()}>
-          {busy === "draft" ? progress : `Draft ${toDraft.length} ${toDraft.length === 1 ? "reply" : "replies"}`}
-        </Button>
-      )}
-      {ready.length > 0 && (
-        <Button size="sm" variant="primary" disabled={!!busy} onClick={() => void sendAll()}>
-          {busy === "send" ? progress : `Post ${ready.length} drafted ${ready.length === 1 ? "reply" : "replies"}`}
-        </Button>
-      )}
-      <Feedback {...fb.props} />
+    <div className="space-y-2.5 border-b border-line bg-hover px-4 py-3.5 sm:px-5">
+      <p className="max-w-[72ch] text-[13.5px]">
+        {toDraft.length > 0 && (
+          <>
+            <b className="font-medium">{toDraft.length}</b> of the reviews shown {toDraft.length === 1 ? "has" : "have"} no draft.{" "}
+          </>
+        )}
+        {ready.length > 0 && (
+          <>
+            <b className="font-medium">{ready.length}</b> {ready.length === 1 ? "has a draft" : "have drafts"} waiting for you to read.{" "}
+          </>
+        )}
+        <span className="text-muted">Nothing is posted to Google until you press Post.</span>
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {toDraft.length > 0 && (
+          <Button size="sm" icon={<Sparkles size={13} />} disabled={!!busy} onClick={() => void draftAll()}>
+            {busy === "draft" ? progress : `Draft ${toDraft.length} ${toDraft.length === 1 ? "reply" : "replies"}`}
+          </Button>
+        )}
+        {ready.length > 0 && (
+          <Button size="sm" variant="primary" disabled={!!busy} onClick={() => void sendAll()}>
+            {busy === "send" ? progress : `Post ${ready.length} drafted ${ready.length === 1 ? "reply" : "replies"}`}
+          </Button>
+        )}
+        <Feedback {...fb.props} />
+      </div>
     </div>
   );
 }
@@ -396,6 +411,7 @@ export default function Reviews() {
         <div className="grid gap-4">
           {linked ? (
             <Card pad={false} className="overflow-hidden">
+              {can("publish") && <BulkReplies shown={shown} onChanged={data.reload} />}
               <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-line px-4 py-4 sm:px-5">
                 <div>
                   <div className="flex items-baseline gap-2">
@@ -470,7 +486,6 @@ export default function Reviews() {
                       {shown.length} of {linked.shown}
                     </span>
                   </div>
-                  {can("publish") && <BulkReplies shown={shown} onChanged={data.reload} />}
                 </div>
               )}
               {shown.length === 0 ? (
