@@ -46,7 +46,7 @@ export type Payload<K extends SuggestionKind> = z.infer<(typeof payloadSchemas)[
 
 /**
  * Per kind: the check it moves (a site fix's own `helps` says which, per issue), the action applying it needs, the
- * Task kind that applies it, whether it needs the Google profile linked, and whether it's done by hand. A kind done
+ * Task kind that applies it, whether it needs the Google Business Profile linked, and whether it's done by hand. A kind done
  * by hand is only marked done, so Autopilot never applies it: nobody has done the work.
  */
 export const kindInfo: Record<

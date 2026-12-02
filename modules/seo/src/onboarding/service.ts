@@ -1,10 +1,11 @@
 // Setting up SEO for a business, in the steps the onboarding screens follow:
 //   find     look the business up on Google by name or website (places.find)
 //   create   a draft Location from the one picked (locations/service.ts)
-//   details  the business's full Google profile (every category, what customers mention, nearby places), so the
+//   nearby   the businesses closest to it in its main category, to keep or remove as competitors (places.find)
+//   details  the business's full Google Business Profile (every category, what customers mention, nearby places), so the
 //            person can pick the categories and cities to track (places.details)
 //   ideas    what to track, suggested from the business: services, keywords with their searches a month, questions
-//            for the AI assistants, and whether its Google profile can be linked
+//            for the AI assistants, and whether its Google Business Profile can be linked
 //   launch   the Location becomes active, its profile is linked when it matches, and the first check runs on the
 //            priority queue so the first look arrives in minutes
 //   progress what the first check has done so far, for the Launch screen
@@ -28,6 +29,20 @@ export async function findBusiness(ctx: AppContext, orgId: string, query: string
   if (query.trim().length < 2) throw invalid("Type the business's name or website.");
   const out = await invoke<{ places: PlaceCandidate[] }>(ctx, orgId, "places.find", { query: query.trim(), near: near ?? null });
   return out.output.places;
+}
+
+/**
+ * The businesses nearest to this one in its main category: who it competes with on Maps before any check has run, for
+ * the person to keep or remove at setup. One request; its own listing is left out.
+ */
+export async function nearbyCompetitors(ctx: AppContext, orgId: string, locationId: string): Promise<PlaceCandidate[]> {
+  const l = await getLocation(ctx, orgId, locationId);
+  const [own] = l.placeId ? await ctx.db.select().from(places).where(eq(places.id, l.placeId)) : [];
+  const category = l.categories[0] ?? own?.primaryCategory ?? own?.categories[0] ?? null;
+  if (!category || l.lat === null || l.lng === null) return [];
+  const found = await findBusiness(ctx, orgId, category, { lat: l.lat, lng: l.lng });
+  const ownName = l.name.trim().toLowerCase();
+  return found.filter((p) => p.placeId !== own?.googlePlaceId && p.name.trim().toLowerCase() !== ownName).slice(0, 5);
 }
 
 /** Review topics that praise the people or the price rather than name something the business does ("courteous staff"). */
@@ -75,7 +90,7 @@ export async function detailsFor(ctx: AppContext, orgId: string, locationId: str
         languageCode: l.languageCode,
       })
         .then((r) => r.output.details)
-        .catch(said("The Google profile couldn't be read"))
+        .catch(said("The Google Business Profile couldn't be read"))
     : null;
   if (place && !problems.length && !found?.categories.length) problems.push("The details provider had no categories for this business.");
   if (place && found?.categories.length)

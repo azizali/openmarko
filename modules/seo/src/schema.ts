@@ -153,7 +153,7 @@ export const websites = seo.table(
   (t) => [uniqueIndex("websites_domain").on(t.organizationId, t.domain)],
 );
 
-/** The business being tracked: where it is, how its checks run, and its Google profile. */
+/** The business being tracked: where it is, how its checks run, and its Google Business Profile. */
 export const locations = seo.table(
   "locations",
   {
@@ -195,7 +195,7 @@ export const locations = seo.table(
       .array()
       .notNull()
       .default(sql`'{chatgpt,google_ai,perplexity}'::text[]`),
-    gbpConnectionId: uuid("gbp_connection_id"), // integrations.connections, when its Google profile is linked
+    gbpConnectionId: uuid("gbp_connection_id"), // integrations.connections, when its Google Business Profile is linked
     gbpLocationName: text("gbp_location_name"), // 'accounts/1/locations/2'
     createdBy: text("created_by"),
     createdAt: createdAt(),

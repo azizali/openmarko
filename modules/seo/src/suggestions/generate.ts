@@ -123,7 +123,10 @@ function categoriesRule(c: Context): Draft<"profile_change">[] {
   return [
     {
       kind: "profile_change",
-      title: added.length === 1 ? `Add “${added[0]}” to your Google profile` : `Add ${added.length} categories to your Google profile`,
+      title:
+        added.length === 1
+          ? `Add “${added[0]}” to your Google Business Profile`
+          : `Add ${added.length} categories to your Google Business Profile`,
       why: `The businesses ahead of you on the map list ${added.length === 1 ? "this category" : "these categories"} and you don't, so Google leaves you out of those searches.`,
       evidence: missing.map(([cat, who]) => `${list(who)} list “${cat}”.`),
       payload: { field: "categories", before: c.yourCategories, after },
@@ -187,7 +190,7 @@ async function keywordRule(ctx: AppContext, orgId: string, c: Context, runId: st
     out.push({
       kind: "track_keyword",
       title: `Track “${term}”`,
-      why: "People already find your Google profile with this search. Tracking it shows whether you're climbing for it.",
+      why: "People already find your Google Business Profile with this search. Tracking it shows whether you're climbing for it.",
       evidence: [`${fmt(f.impressions)} people saw your profile after searching this last month.`],
       payload: { term, monthlySearches: null },
       fingerprint: `track_keyword:${term}`,
@@ -255,7 +258,7 @@ function descriptionRule(c: Context): Draft<"profile_change">[] {
   return [
     {
       kind: "profile_change",
-      title: before ? "Say what you offer in your description" : "Add a description to your Google profile",
+      title: before ? "Say what you offer in your description" : "Add a description to your Google Business Profile",
       why: before
         ? "Your description doesn't name the services people search for."
         : "Your profile has no description, so Google has less to match searches with.",
@@ -310,7 +313,7 @@ async function postRule(ctx: AppContext, c: Context): Promise<Draft<"post">[]> {
   return [
     {
       kind: "post",
-      title: service ? `Post about ${service.toLowerCase()}` : "Post an update on your Google profile",
+      title: service ? `Post about ${service.toLowerCase()}` : "Post an update on your Google Business Profile",
       why: "Recent posts show on your profile and tell Google the business is active.",
       evidence: [
         lastAt

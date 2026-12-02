@@ -19,7 +19,7 @@ async function issuesOf(db: Db, checkId: string) {
   return db.select().from(auditIssues).where(eq(auditIssues.checkId, checkId));
 }
 
-/** The business as a fix needs it: the Location, its Google profile's phone and category, and its site's address. */
+/** The business as a fix needs it: the Location, its Google Business Profile's phone and category, and its site's address. */
 export async function fixFactsFor(db: Db, l: LocationRow, homeUrl: string | null): Promise<FixFacts> {
   const [own] = l.placeId
     ? await db.select({ phone: places.phone, category: places.primaryCategory }).from(places).where(eq(places.id, l.placeId))

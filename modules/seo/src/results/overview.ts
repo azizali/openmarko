@@ -1,5 +1,5 @@
 // The SEO overview: where the Location stands this week (one number per check with its change, and the three rows
-// that say the most), the results card from its Google profile, the site's health, and the Plan's usage. The suggestions beside it, and
+// that say the most), the results card from its Google Business Profile, the site's health, and the Plan's usage. The suggestions beside it, and
 // what's being checked right now (checks/status.ts), come from their own routes.
 
 import type { AppContext } from "@app/kernel";

@@ -76,7 +76,7 @@ export function registerExecutors(): void {
       const l = await getLocation(ctx, task.organizationId, locationId);
       // What Google has now, not what the suggestion saw: Undo puts back exactly that.
       const now = await readProfile(ctx, l);
-      if (!now) throw invalid("Link this location's Google profile first.");
+      if (!now) throw invalid("Link this location's Google Business Profile first.");
       if (change.field === "categories") {
         const additional = change.after.filter((c) => c.toLowerCase() !== (now.primaryCategory ?? "").toLowerCase());
         await changeProfile(ctx, l, { additionalCategories: additional });

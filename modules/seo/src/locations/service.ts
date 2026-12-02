@@ -288,7 +288,7 @@ export async function linkProfile(
       action: "seo.manage",
       resourceType: "seo_location",
       resourceId: l.id,
-      summary: link ? `Linked ${l.name} to its Google profile` : `Unlinked ${l.name} from its Google profile`,
+      summary: link ? `Linked ${l.name} to its Google Business Profile` : `Unlinked ${l.name} from its Google Business Profile`,
     });
   });
 }

@@ -66,7 +66,7 @@ export const listBusinesses = defineTool({
 export const seoOverview = defineTool({
   name: "seo.overview",
   description:
-    "Where a business stands now, with changes over 30 days: Google Maps (share of the map grid in the top 3), Google search (keywords on the first page), AI answers (how often assistants name it), competitors, open suggestions per channel, and its Google profile's calls, clicks and views. Start here for 'how am I doing?'.",
+    "Where a business stands now, with changes over 30 days: Google Maps (share of the map grid in the top 3), Google search (keywords on the first page), AI answers (how often assistants name it), competitors, open suggestions per channel, and its Google Business Profile's calls, clicks and views. Start here for 'how am I doing?'.",
   input: z.object({ location }),
   requires,
   effect: "read",
@@ -274,7 +274,7 @@ export const competitors = defineTool({
 export const suggestions = defineTool({
   name: "seo.suggestions",
   description:
-    "The Action plan: what to do next for a business, best first. Each says what it would improve (maps, keywords, ai; a website fix can improve several), where it came from (audit: the site audit; profile: the Google profile; tracking: a keyword or question to track; listings: a site to get listed on), why, and what it was based on. Ones done by hand (website fixes, listings) are marked done rather than applied. seo.apply_suggestion applies one by its id.",
+    "The Action plan: what to do next for a business, best first. Each says what it would improve (maps, keywords, ai; a website fix can improve several), where it came from (audit: the site audit; profile: the Google Business Profile; tracking: a keyword or question to track; listings: a site to get listed on), why, and what it was based on. Ones done by hand (website fixes, listings) are marked done rather than applied. seo.apply_suggestion applies one by its id.",
   input: z.object({ location }),
   requires,
   effect: "read",
@@ -475,13 +475,13 @@ export const trackQuestion = defineTool({
 
 export const applySuggestion = defineTool({
   name: "seo.apply_suggestion",
-  description: `Proposes applying one suggestion from the Action plan, by its id from seo.suggestions: tracking a keyword or question, a change to the Google profile (needs it linked), or a post. ${waits} Undo is on the Action plan. Website fixes, links to add and listings are done by hand and can't be applied: give the member the steps (seo.site_audit_issue), and say they mark it done on Search → Actions → Action plan.`,
+  description: `Proposes applying one suggestion from the Action plan, by its id from seo.suggestions: tracking a keyword or question, a change to the Google Business Profile (needs it linked), or a post. ${waits} Undo is on the Action plan. Website fixes, links to add and listings are done by hand and can't be applied: give the member the steps (seo.site_audit_issue), and say they mark it done on Search → Actions → Action plan.`,
   input: z.object({ suggestion: z.uuid().describe("The suggestion's id, from seo.suggestions.") }),
   requires: tracks,
   effect: "propose",
   run: async (ctx, caller, input) => {
     await assertFeatureOn(ctx, caller.orgId, FEATURE);
-    // A change to the Google profile, or a post, needs `publish` too.
+    // A change to the Google Business Profile, or a post, needs `publish` too.
     requireAllowed(caller, SEO, await actionFor(ctx, caller.orgId, input.suggestion));
     const r = await proposeSuggestion(
       ctx,

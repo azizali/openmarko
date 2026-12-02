@@ -8,7 +8,7 @@ import { invoke, listConnections, type DailyMetrics, type Profile, type ProfileC
 import { getLocation, linkProfile, type LocationRow } from "../locations/service";
 import { places, profileMetrics, profileSearchTerms } from "../schema";
 
-/** The Organization's Google profile Connection, or null. */
+/** The Organization's Google Business Profile Connection, or null. */
 export async function profileConnection(ctx: AppContext, orgId: string) {
   const conns = await listConnections(ctx, orgId);
   return conns.find((c) => c.capabilities.includes("profile.manage")) ?? null;
@@ -61,7 +61,8 @@ export async function readProfile(ctx: AppContext, l: LocationRow): Promise<Prof
 }
 
 const linked = (l: LocationRow) => {
-  if (!l.gbpConnectionId || !l.gbpLocationName) throw conflict("Link this location's Google profile first.", { needs: "profile.manage" });
+  if (!l.gbpConnectionId || !l.gbpLocationName)
+    throw conflict("Link this location's Google Business Profile first.", { needs: "profile.manage" });
   return { connectionId: l.gbpConnectionId, location: l.gbpLocationName };
 };
 

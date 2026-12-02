@@ -13,7 +13,16 @@ import { COLLECT_JOB, pingbackSignature, startCycle } from "./checks/cycle";
 import { queueScopedCheck } from "./checks/jobs";
 import { checkStatus, idleKinds, rankingKinds } from "./checks/status";
 import { createLocation, getLocation, getLocationView, linkProfile, listLocations, setStatus, updateLocation } from "./locations/service";
-import { detailsFor, findBusiness, ideasFor, launch, progressOf, searchCategories, searchCityList } from "./onboarding/service";
+import {
+  detailsFor,
+  findBusiness,
+  ideasFor,
+  launch,
+  nearbyCompetitors,
+  progressOf,
+  searchCategories,
+  searchCityList,
+} from "./onboarding/service";
 import { linkLocationProfile, profileLocations, syncProfileMetrics } from "./profile/service";
 import { aiPage } from "./results/ai";
 import { competitorsPage } from "./results/competitors";
@@ -241,7 +250,7 @@ export function seoRoutes(ctx: AppContext) {
           await gate(caller, "manage");
           return detailsFor(ctx, caller.orgId, params.locationId);
         },
-        { params: loc, detail: { summary: "The business's full Google profile: categories and cities to pick from" } },
+        { params: loc, detail: { summary: "The business's full Google Business Profile: categories and cities to pick from" } },
       )
       .get(
         "/locations/:locationId/ideas",
@@ -342,6 +351,14 @@ export function seoRoutes(ctx: AppContext) {
         },
         { params: ids("locationId", "questionId"), detail: { summary: "Stop asking a question (its history is kept)" } },
       )
+      .get(
+        "/locations/:locationId/competitors/nearby",
+        async ({ caller, params }) => {
+          await gate(caller, "manage");
+          return nearbyCompetitors(ctx, caller.orgId, params.locationId);
+        },
+        { params: loc, detail: { summary: "The businesses nearest to the Location in its main category, to pick competitors at setup" } },
+      )
       .post(
         "/locations/:locationId/competitors/find",
         async ({ caller, params, body }) => {
@@ -397,7 +414,7 @@ export function seoRoutes(ctx: AppContext) {
           await gate(caller, "view");
           return overview(ctx, caller.orgId, params.locationId);
         },
-        { params: loc, detail: { summary: "Where the Location stands: one number per check, and its Google profile's results" } },
+        { params: loc, detail: { summary: "Where the Location stands: one number per check, and its Google Business Profile's results" } },
       )
       .get(
         "/locations/:locationId/results/maps",
@@ -590,7 +607,7 @@ export function seoRoutes(ctx: AppContext) {
         },
         { params: ids("suggestionId"), detail: { summary: "Undo an applied suggestion" } },
       )
-      // ---------- Google profile ----------
+      // ---------- Google Business Profile ----------
       .get(
         "/profile/locations",
         async ({ caller }) => {
@@ -608,7 +625,7 @@ export function seoRoutes(ctx: AppContext) {
             return { linked: null };
           }
           const linked = await linkLocationProfile(ctx, caller.orgId, caller.userId, params.locationId, body.name);
-          if (!linked) throw new AppError(404, "not_found", "That Google profile isn't one the connected account manages.");
+          if (!linked) throw new AppError(404, "not_found", "That Google Business Profile isn't one the connected account manages.");
           const l = await getLocation(ctx, caller.orgId, params.locationId);
           await syncProfileMetrics(ctx, l).catch(() => undefined);
           return { linked };
@@ -616,7 +633,7 @@ export function seoRoutes(ctx: AppContext) {
         {
           params: loc,
           body: t.Object({ name: t.Optional(t.Nullable(t.String())) }),
-          detail: { summary: "Link a Location to its Google profile (by name, or matched by place), or unlink it (null)" },
+          detail: { summary: "Link a Location to its Google Business Profile (by name, or matched by place), or unlink it (null)" },
         },
       ),
   );

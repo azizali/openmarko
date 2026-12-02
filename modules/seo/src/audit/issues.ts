@@ -56,8 +56,8 @@ export const issues = {
     group: "local",
     severity: "error",
     helps: ["maps"],
-    title: "Phone number differs from the Google profile",
-    todo: () => "Use your Google profile's phone number on your site",
+    title: "Phone number differs from the Google Business Profile",
+    todo: () => "Use your Google Business Profile's phone number on your site",
     itemsLabel: "On your home page",
     why: "Google trusts a business more when its name, address and phone match everywhere. A different number on your own site works against you on the map.",
     per: "site",
@@ -68,7 +68,7 @@ export const issues = {
     helps: ["maps"],
     title: "No phone number on the home page",
     todo: () => "Put your phone number on your home page",
-    why: "Your phone number on the home page, matching your Google profile, is one of the signals Google uses to tie your site to your business.",
+    why: "Your phone number on the home page, matching your Google Business Profile, is one of the signals Google uses to tie your site to your business.",
     per: "site",
   },
   service_without_page: {
@@ -203,7 +203,7 @@ export const severityOrder: Severity[] = ["error", "warning", "notice"];
 
 /** What the audit knows of the business, to compare the site with. */
 export type BusinessFacts = {
-  /** The phone on its Google profile, as written there. */
+  /** The phone on its Google Business Profile, as written there. */
   phone: string | null;
   /** What it offers, as tracked: each should have a page. */
   services: string[];

@@ -3,7 +3,7 @@
 //                      when keywords or questions are added (scoped to just those)
 //   seo.collect        gathers one check's results: after posting, and on the provider's pingback
 //   seo.collect-due    every minute: anything still waiting (the fallback, and how development works)
-//   seo.profile-sync   daily: calls, clicks, views and searches from each linked Google profile
+//   seo.profile-sync   daily: calls, clicks, views and searches from each linked Google Business Profile
 //   seo.prune          daily: drops raw results older than 30 days
 // Every job checks the feature is on for the Organization before doing work.
 
