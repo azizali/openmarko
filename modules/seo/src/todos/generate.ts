@@ -346,18 +346,15 @@ async function postRule(ctx: AppContext, c: Context): Promise<Draft<"post">[]> {
  * Reviews with no reply, among the newest the profile lists. One to-do per Location while any is left: it takes the
  * latest counts while open (its fingerprint stays), and once every one has a reply it expires, so the next unanswered
  * review starts a new one. A new to-do is named for the newest unanswered review, so dismissing it stays dismissed
- * until a review newer than that one comes in. Null when the reviews couldn't be read: nothing is added or expired.
+ * until a review newer than that one comes in.
  */
-async function reviewRule(ctx: AppContext, c: Context): Promise<Draft<"review_replies">[] | null> {
-  if (!c.profile) return null;
-  const view = await listReviews(ctx, c.l).catch(() => null);
-  if (!view?.linked) return null;
+async function reviewRule(ctx: AppContext, l: LocationRow, view: LinkedReviews): Promise<Draft<"review_replies">[]> {
   const open = view.reviews.filter((r) => !r.reply);
   if (!open.length) return [];
   const [existing] = await ctx.db
     .select({ fingerprint: todos.fingerprint })
     .from(todos)
-    .where(and(eq(todos.locationId, c.l.id), eq(todos.kind, "review_replies"), eq(todos.status, "open")));
+    .where(and(eq(todos.locationId, l.id), eq(todos.kind, "review_replies"), eq(todos.status, "open")));
   // Google's times are ISO strings, which sort as they read.
   const newest = open.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0]!;
   const oldest = open.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))[0]!;
@@ -379,6 +376,29 @@ async function reviewRule(ctx: AppContext, c: Context): Promise<Draft<"review_re
       score: 50 + Math.min(15, n * 2) + (low ? 10 : 0),
     },
   ];
+}
+
+type LinkedReviews = Extract<Awaited<ReturnType<typeof listReviews>>, { linked: true }>;
+
+/**
+ * Brings the reviews to-do up to date: written or refreshed while reviews wait, expired when every one has a reply. Run
+ * after each check cycle, with the daily profile sync, and whenever the Reviews page has just read the reviews (`view`),
+ * so it's there without waiting for the next cycle. Nothing changes when Google can't be read.
+ */
+export async function refreshReviewReplies(
+  ctx: AppContext,
+  l: LocationRow,
+  view?: Awaited<ReturnType<typeof listReviews>>,
+): Promise<number> {
+  const read = view ?? (await listReviews(ctx, l).catch(() => null));
+  if (!read?.linked) return 0;
+  const drafts = await reviewRule(ctx, l, read);
+  if (!drafts.length)
+    await ctx.db
+      .update(todos)
+      .set({ status: "expired", decidedAt: new Date() })
+      .where(and(eq(todos.locationId, l.id), eq(todos.kind, "review_replies"), eq(todos.status, "open")));
+  return store(ctx, l.organizationId, l.id, drafts);
 }
 
 /** The latest site audit's errors and warnings, one to-do per kind of issue. Notices stay on the audit page. */
@@ -507,7 +527,6 @@ async function expireFixed(ctx: AppContext, locationId: string): Promise<void> {
 /** Runs every rule for a Location and stores what's new. Returns how many were added. */
 export async function generateTodos(ctx: AppContext, orgId: string, locationId: string, runId: string | null = null): Promise<number> {
   const c = await gather(ctx, orgId, locationId);
-  const reviews = await reviewRule(ctx, c);
   const drafts: Draft[] = [
     ...categoriesRule(c),
     ...(await listingRule(ctx, c)),
@@ -518,16 +537,11 @@ export async function generateTodos(ctx: AppContext, orgId: string, locationId: 
     ...(await postRule(ctx, c)),
     ...(await siteRule(ctx, c)),
     ...(await linkRule(ctx, c.l)),
-    ...(reviews ?? []),
   ];
   await expireFixed(ctx, locationId);
   // Every review answered: the to-do is done, whoever answered them.
-  if (reviews && !reviews.length)
-    await ctx.db
-      .update(todos)
-      .set({ status: "expired", decidedAt: new Date() })
-      .where(and(eq(todos.locationId, locationId), eq(todos.kind, "review_replies"), eq(todos.status, "open")));
-  return store(ctx, orgId, locationId, drafts);
+  const reviews = c.profile ? await refreshReviewReplies(ctx, c.l) : 0;
+  return reviews + (await store(ctx, orgId, locationId, drafts));
 }
 
 /** Stores new to-dos, refreshes ones still open, and applies the new ones Auto-apply is On for. Returns how many were added. */

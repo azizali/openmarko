@@ -709,3 +709,23 @@ export const profileSearchTerms = seo.table(
   },
   (t) => [primaryKey({ columns: [t.locationId, t.month, t.term] })],
 );
+
+/**
+ * A drafted reply to a Google review, kept until it is sent or discarded, so replies drafted for many reviews survive
+ * a reload. `review_id` is Google's id for the review (the last part of its address). Nothing is sent from here.
+ */
+export const reviewDrafts = seo.table(
+  "review_drafts",
+  {
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => locations.id, { onDelete: "cascade" }),
+    reviewId: text("review_id").notNull(),
+    organizationId: org(),
+    body: text("body").notNull(),
+    /** 'model' | 'template' */
+    by: text("by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.locationId, t.reviewId] })],
+);

@@ -726,6 +726,61 @@ describe("todos", () => {
     for (const id of waiting) await call("DELETE", `${reviews}/${id}/reply`, { headers: owner.headers });
   });
 
+  test("replies are drafted for many reviews at once, kept, read, and sent together; reading the page writes the to-do", async () => {
+    const url = `${base(owner)}/locations/${locationId}/reviews`;
+    const read = async () => (await call("GET", url, { headers: owner.headers })).body;
+
+    // The to-do is written by reading the reviews, without waiting for a check cycle.
+    await t.ctx.db.delete(todos).where(and(eq(todos.locationId, locationId), eq(todos.kind, "review_replies")));
+    const before = await read();
+    const listed = (await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers })).body.open;
+    expect(listed.filter((x: { kind: string }) => x.kind === "review_replies")).toHaveLength(1);
+    expect(before.drafted).toBe(0);
+
+    const all = await call("POST", `${url}/draft-all`, { headers: owner.headers, body: {} });
+    expect(all.body).toEqual({ drafted: 6, plain: 6, remaining: 0 }); // no model here: plain wording, and it says so
+    const kept = await read();
+    expect(kept.drafted).toBe(6);
+    const waiting = kept.reviews.filter((r: { reply: unknown }) => !r.reply);
+    expect(
+      waiting.every((r: { draft: { text: string; by: string } | null }) => r.draft?.by === "template" && r.draft.text.length > 20),
+    ).toBe(true);
+    expect((await call("POST", `${url}/draft-all`, { headers: owner.headers, body: {} })).body.drafted).toBe(0); // none left to draft
+
+    // One is thrown away, the rest are sent as kept; an unknown id is ignored.
+    const [gone, ...rest] = waiting.map((r: { id: string }) => r.id);
+    expect((await call("DELETE", `${url}/${gone}/draft`, { headers: owner.headers })).status).toBe(200);
+    expect((await read()).drafted).toBe(5);
+    const sent = await call("POST", `${url}/send-drafts`, { headers: owner.headers, body: { ids: [...rest, "stub_999"] } });
+    expect(sent.body).toEqual({ sent: 5, failed: [] });
+    const after = await read();
+    expect(after).toMatchObject({ unanswered: 1, drafted: 0 });
+    expect(after.reviews.filter((r: { reply: unknown }) => r.reply)).toHaveLength(7);
+    expect((await call("POST", `${url}/send-drafts`, { headers: owner.headers, body: { ids: rest } })).body).toEqual({
+      sent: 0,
+      failed: [],
+    });
+
+    // Only the ones named are drafted when ids are given; a model, when there is one, writes them.
+    t.ctx.textModel = { complete: async () => "Hi there, we're sorry about the wait. Please call us. The team" };
+    try {
+      expect((await call("POST", `${url}/draft-all`, { headers: owner.headers, body: { ids: [gone] } })).body).toEqual({
+        drafted: 1,
+        plain: 0,
+        remaining: 0,
+      });
+    } finally {
+      t.ctx.textModel = undefined;
+    }
+    for (const id of [gone, ...rest]) await call("DELETE", `${url}/${id}/reply`, { headers: owner.headers });
+    await call("DELETE", `${url}/${gone}/draft`, { headers: owner.headers });
+    const log = await t.ctx.db
+      .select({ summary: activity.summary })
+      .from(activity)
+      .where(and(eq(activity.organizationId, owner.orgId), sql`${activity.summary} like '%from drafts%'`));
+    expect(log.map((r) => r.summary)).toEqual([expect.stringContaining("Replied to 5 reviews")]);
+  });
+
   test("the plays say how many to-dos each made", async () => {
     const res = await call("GET", `${base(owner)}/locations/${locationId}/plays`, { headers: owner.headers });
     expect(res.status).toBe(200);
@@ -736,7 +791,7 @@ describe("todos", () => {
     expect(byId["service-list"].doneTodos).toHaveLength(byId["service-list"].done);
     expect(byId["service-list"].blocked).toBeNull();
     expect(byId["review-replies"]).toMatchObject({ status: "partial", done: 0 });
-    expect(byId["review-replies"].open).toBe(0); // answered in the test above, so the to-do has left
+    expect(byId["review-replies"].open).toBe(1); // the sample reviews are waiting again, and the play carries their to-do
   });
 
   test("dismissed to-dos don't come back", async () => {

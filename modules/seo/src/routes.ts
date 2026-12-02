@@ -35,7 +35,7 @@ import {
   syncProfileMetrics,
 } from "./profile/service";
 import { suggestDescription, suggestServices } from "./profile/suggest";
-import { draftReply, listReviews, removeReply, replyToReview } from "./reviews/service";
+import { discardDraft, draftMany, draftReply, listReviews, removeReply, replyToReview, SEND_BATCH, sendDrafts } from "./reviews/service";
 import { aiPage } from "./results/ai";
 import { competitorsPage } from "./results/competitors";
 import { competitorGaps, topCompetitors } from "./results/gaps";
@@ -46,7 +46,7 @@ import { placeInsight } from "./results/place";
 import { auditIssue, auditPage } from "./audit/results";
 import { declineKeyPage, keyPagesView, removeKeyPage, setKeyPage } from "./key-pages/service";
 import { plays } from "./plays";
-import { refreshLinksToAdd } from "./todos/generate";
+import { refreshLinksToAdd, refreshReviewReplies } from "./todos/generate";
 import { actionFor, applyTodo, dismissTodo, listTodos, playsFor, undoTodo } from "./todos/service";
 import {
   addKeywords,
@@ -691,12 +691,52 @@ export function seoRoutes(ctx: AppContext) {
         "/locations/:locationId/reviews",
         async ({ caller, params }) => {
           await gate(caller, "view");
-          return listReviews(ctx, await getLocation(ctx, caller.orgId, params.locationId));
+          const l = await getLocation(ctx, caller.orgId, params.locationId);
+          const view = await listReviews(ctx, l);
+          // What was just read is also what the to-do list should say, so it's there without waiting for the next cycle.
+          await refreshReviewReplies(ctx, l, view).catch((err) => console.error("seo.reviews to-do:", err));
+          return view;
         },
         {
           params: loc,
           detail: { summary: "The newest Google reviews of the linked profile with the business's replies, read from Google" },
         },
+      )
+      .post(
+        "/locations/:locationId/reviews/draft-all",
+        async ({ caller, params, body }) => {
+          await gate(caller, "publish");
+          return draftMany(ctx, await getLocation(ctx, caller.orgId, params.locationId), body?.ids);
+        },
+        {
+          params: loc,
+          body: t.Optional(t.Object({ ids: t.Optional(t.Array(t.String({ pattern: "^[A-Za-z0-9_-]{1,200}$" }), { maxItems: 500 })) })),
+          detail: {
+            summary:
+              "Draft replies for reviews with no reply and no draft yet, a batch at a time (nothing is sent); says how many are left",
+          },
+        },
+      )
+      .post(
+        "/locations/:locationId/reviews/send-drafts",
+        async ({ caller, params, body }) => {
+          await gate(caller, "publish");
+          return sendDrafts(ctx, await getLocation(ctx, caller.orgId, params.locationId), caller.userId, body.ids);
+        },
+        {
+          params: loc,
+          body: t.Object({ ids: t.Array(t.String({ pattern: "^[A-Za-z0-9_-]{1,200}$" }), { minItems: 1, maxItems: SEND_BATCH }) }),
+          detail: { summary: "Send the kept drafts for these reviews to Google, as they are kept; those that can't be sent are reported" },
+        },
+      )
+      .delete(
+        "/locations/:locationId/reviews/:reviewId/draft",
+        async ({ caller, params }) => {
+          await gate(caller, "publish");
+          await discardDraft(ctx, await getLocation(ctx, caller.orgId, params.locationId), params.reviewId);
+          return { ok: true };
+        },
+        { params: reviewParams, detail: { summary: "Throw away the kept draft reply to a review" } },
       )
       .post(
         "/locations/:locationId/reviews/:reviewId/draft",

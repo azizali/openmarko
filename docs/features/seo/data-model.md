@@ -504,6 +504,7 @@ erDiagram
 erDiagram
     locations ||--o{ profile_metrics : "daily"
     locations ||--o{ profile_search_terms : "monthly"
+    locations ||--o{ review_drafts : "one per review"
 
     profile_metrics {
         uuid location_id PK,FK
@@ -522,11 +523,20 @@ erDiagram
         text organization_id FK
         int impressions
     }
+    review_drafts {
+        uuid location_id PK,FK
+        text review_id PK
+        text organization_id FK
+        text body
+        text by
+        timestamptz created_at
+    }
 ```
 
 From the Business Profile APIs, only for a connected Location. `profile_metrics` is the **results** card on the
 overview (are rankings turning into calls?); `profile_search_terms` are real searches that showed the profile and
-seed keyword suggestions. Reviews (and replying to them) are not in v1.
+seed keyword suggestions. Reviews are read from Google each time and not stored; `review_drafts` keeps a drafted reply
+(`by` is `model` or `template`) until it is posted or discarded, one per review.
 
 ## Volume and growth
 

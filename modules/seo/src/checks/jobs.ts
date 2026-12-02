@@ -3,7 +3,7 @@
 //                      when keywords or questions are added (scoped to just those)
 //   seo.collect        gathers one check's results: after posting, and on the provider's pingback
 //   seo.collect-due    every minute: anything still waiting (the fallback, and how development works)
-//   seo.profile-sync   daily: calls, clicks, views and searches from each linked Google Business Profile
+//   seo.profile-sync   daily: calls, clicks, views and searches from each linked Google Business Profile, and the reviews to-do
 //   seo.prune          daily: drops raw results older than 30 days
 // Every job checks the feature is on for the Organization before doing work.
 
@@ -14,6 +14,7 @@ import { featureOn } from "@app/features";
 import { FEATURE } from "../access";
 import { syncProfileMetrics } from "../profile/service";
 import { locations } from "../schema";
+import { refreshReviewReplies } from "../todos/generate";
 import { CHECK_JOB } from "../locations/service";
 import { collectCheck, dueChecks, pruneRaw } from "./collect";
 import { COLLECT_JOB, startCycle, type CycleScope } from "./cycle";
@@ -86,6 +87,8 @@ export const profileSyncJob = (ctx: AppContext): JobDefinition => ({
     for (const l of linked) {
       if (!(await featureOn(ctx, l.organizationId, FEATURE))) continue;
       await syncProfileMetrics(ctx, l).catch((err) => console.error(`seo.profile-sync ${l.id}:`, err));
+      // New reviews with no reply make (or refresh) the to-do, between check cycles.
+      await refreshReviewReplies(ctx, l).catch((err) => console.error(`seo.profile-sync reviews ${l.id}:`, err));
     }
   },
 });

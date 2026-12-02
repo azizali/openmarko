@@ -364,12 +364,19 @@ a chat message). It is given the business (category, city, services, description
 already posted, to match its voice, and the review itself as data, not instructions, and is told to answer what this
 customer said and not to open with "Thank you for your feedback". Without a model, or when its answer is unusable,
 `reviews/draft.ts` writes plain wording from the review: by stars, and by what it mentions first (the wait, the price,
-the staff, parking and so on), with the note added. It never promises a refund. A draft only fills the box. Replies are up to 3,000 characters (`reviews/reply.ts`). Google's
+the staff, parking and so on), with the note added. It never promises a refund. A draft is kept (`seo.review_drafts`) until it is posted or discarded, so it is still there after a reload. **Draft N
+replies** writes one for every shown review that has none, 25 at a time with progress (`POST …/reviews/draft-all`; the
+filters choose which, and it asks first because each draft counts against the AI allowance); a draft shows under its
+review as "Draft ready", with Post this reply, Edit and Discard. **Post N drafted replies** (`POST …/reviews/send-drafts`,
+25 at a time) sends the drafts shown, as kept, after a confirmation; one that can't go (the review already has a reply,
+or Google refuses) is reported and left, and Activity records the batch once. Nothing is posted without a person
+pressing a button. Replies are up to 3,000 characters (`reviews/reply.ts`). Google's
 address for a review never reaches the page: the server builds it from the Location's own profile and the review's id,
 so a reply can only go to a review of this Location. Activity records each reply, change and removal. Not linked: the page
 says so, offers the link, and still shows the review link and code.
 
-**The reviews to-do.** With the profile linked, each cycle reads the newest reviews, and while some have no reply the
+**The reviews to-do.** With the profile linked, the newest reviews are read after each check cycle, with the daily profile
+sync, and whenever the Reviews page is opened (so the to-do is there at once), and while some have no reply the
 To-do list has one to-do, "Reply to 6 Google reviews" (`review_replies`, rule `reviewRule`): how many of the newest are
 waiting, how many are 1 or 2 stars, how long the oldest has waited. Its button opens Reviews, because each reply is
 written by a person; Auto-apply never touches it (it is done by hand, like a site fix). While open it takes the latest

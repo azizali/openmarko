@@ -38,8 +38,8 @@ function ReplyBox({ review, onClose, onSaved }: { review: Review; onClose: () =>
   const { orgId, location } = useSeo();
   const toast = useToast();
   const fb = useFeedback(true);
-  const [text, setText] = useState(review.reply?.comment ?? "");
-  const [by, setBy] = useState<"model" | "template" | null>(null);
+  const [text, setText] = useState(review.reply?.comment ?? review.draft?.text ?? "");
+  const [by, setBy] = useState<"model" | "template" | null>(review.reply ? null : (review.draft?.by ?? null));
   // What the draft should say that the review alone doesn't tell it ("offer a free re-check").
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<"draft" | "post" | null>(null);
@@ -108,12 +108,120 @@ function ReplyBox({ review, onClose, onSaved }: { review: Review; onClose: () =>
   );
 }
 
+/** The batch asked of the reviews now shown: AI drafts for those without one, and posting the drafts that are ready. */
+function BulkReplies({ shown, onChanged }: { shown: Review[]; onChanged: () => Promise<void> }) {
+  const { orgId, location } = useSeo();
+  const toast = useToast();
+  const fb = useFeedback();
+  const [busy, setBusy] = useState<"draft" | "send" | null>(null);
+  const [progress, setProgress] = useState("");
+  const toDraft = shown.filter((r) => !r.reply && !r.draft);
+  const ready = shown.filter((r) => !r.reply && r.draft);
+  const api = () => locationApi(orgId, location.id).reviews;
+
+  const draftAll = async () => {
+    const n = toDraft.length;
+    if (
+      !confirm(
+        `Write ${n} ${n === 1 ? "draft" : "drafts"}? Each one counts against your AI allowance. Nothing is posted: you read them first.`,
+      )
+    )
+      return;
+    setBusy("draft");
+    fb.clear();
+    const ids = toDraft.map((r) => r.id);
+    let done = 0;
+    let plain = 0;
+    for (;;) {
+      setProgress(`Drafting… ${done} of ${n}`);
+      const r = await api()["draft-all"].post({ ids });
+      if (r.error) {
+        fb.fail(messageOf(r.error), "Could not draft");
+        break;
+      }
+      done += r.data.drafted;
+      plain += r.data.plain;
+      if (!r.data.remaining || !r.data.drafted) break;
+    }
+    setBusy(null);
+    setProgress("");
+    await onChanged();
+    if (done)
+      toast.success(
+        `${done} ${done === 1 ? "draft" : "drafts"} ready`,
+        plain ? `${plain} used plain wording because no AI model answered. Read them before posting.` : "Read them, then post.",
+      );
+  };
+
+  const sendAll = async () => {
+    const n = ready.length;
+    if (
+      !confirm(
+        `Post ${n} ${n === 1 ? "reply" : "replies"} to Google under your business's name, as drafted? You can still edit or remove one afterwards.`,
+      )
+    )
+      return;
+    setBusy("send");
+    fb.clear();
+    const ids = ready.map((r) => r.id);
+    let sent = 0;
+    let failed = 0;
+    for (let i = 0; i < ids.length; i += 25) {
+      setProgress(`Posting… ${sent} of ${n}`);
+      const r = await api()["send-drafts"].post({ ids: ids.slice(i, i + 25) });
+      if (r.error) {
+        fb.fail(messageOf(r.error), "Could not post");
+        break;
+      }
+      sent += r.data.sent;
+      failed += r.data.failed.length;
+    }
+    setBusy(null);
+    setProgress("");
+    await onChanged();
+    if (sent) toast.success(`${sent} ${sent === 1 ? "reply" : "replies"} posted on Google`);
+    if (failed) fb.fail(`${failed} could not be posted (it already had a reply, or Google refused). The rest went out.`, "Some were left");
+  };
+
+  if (!toDraft.length && !ready.length && !fb.props.message) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+      {toDraft.length > 0 && (
+        <Button size="sm" icon={<Sparkles size={13} />} disabled={!!busy} onClick={() => void draftAll()}>
+          {busy === "draft" ? progress : `Draft ${toDraft.length} ${toDraft.length === 1 ? "reply" : "replies"}`}
+        </Button>
+      )}
+      {ready.length > 0 && (
+        <Button size="sm" variant="primary" disabled={!!busy} onClick={() => void sendAll()}>
+          {busy === "send" ? progress : `Post ${ready.length} drafted ${ready.length === 1 ? "reply" : "replies"}`}
+        </Button>
+      )}
+      <Feedback {...fb.props} />
+    </div>
+  );
+}
+
 function ReviewRow({ review, canReply, onSaved }: { review: Review; canReply: boolean; onSaved: () => Promise<void> }) {
   const { orgId, location } = useSeo();
   const toast = useToast();
   const [writing, setWriting] = useState(false);
   const done = async () => {
     setWriting(false);
+    await onSaved();
+  };
+  const one = () => locationApi(orgId, location.id).reviews({ reviewId: review.id });
+  const [sending, setSending] = useState(false);
+  const sendDraft = async () => {
+    setSending(true);
+    const r = await one().reply.put({ comment: review.draft!.text });
+    setSending(false);
+    if (r.error) return void toast.error(messageOf(r.error), "Could not post");
+    toast.success("Reply posted on Google");
+    await onSaved();
+  };
+  const discard = async () => {
+    const r = await one().draft.delete();
+    if (r.error) return void toast.error(messageOf(r.error), "Could not discard");
     await onSaved();
   };
   const take = async () => {
@@ -138,6 +246,7 @@ function ReviewRow({ review, canReply, onSaved }: { review: Review; canReply: bo
         <span className="text-[12.5px] text-muted">{day(review.createdAt)}</span>
         {!review.reply && review.stars <= 2 && <Badge tone="bad">Needs a reply</Badge>}
         {!review.reply && review.stars > 2 && <Badge tone="warn">No reply yet</Badge>}
+        {!review.reply && review.draft && <Badge tone="info">Draft ready</Badge>}
       </div>
       <p className="mt-1.5 max-w-[72ch] text-[13.5px] whitespace-pre-line">
         {review.comment ?? <span className="text-muted">Left stars only, no text.</span>}
@@ -158,10 +267,32 @@ function ReviewRow({ review, canReply, onSaved }: { review: Review; canReply: bo
           )}
         </div>
       )}
+      {!review.reply && review.draft && !writing && (
+        <div className="mt-3 max-w-[72ch] rounded-lg border border-dashed border-line px-3.5 py-3">
+          <p className="text-[12px] font-medium text-muted">
+            Draft reply · {review.draft.by === "model" ? "written by AI" : "plain wording"}. Not sent yet.
+          </p>
+          <p className="mt-1 text-[13.5px] whitespace-pre-line">{review.draft.text}</p>
+          {canReply && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <Button variant="primary" size="sm" disabled={sending} onClick={() => void sendDraft()}>
+                {sending ? "Posting…" : "Post this reply"}
+              </Button>
+              <Button size="sm" onClick={() => setWriting(true)}>
+                Edit
+              </Button>
+              <Button size="sm" variant="ghost" disabled={sending} onClick={() => void discard()}>
+                Discard
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
       {writing ? (
         <ReplyBox review={review} onClose={() => setWriting(false)} onSaved={done} />
       ) : (
         !review.reply &&
+        !review.draft &&
         canReply && (
           <Button className="mt-3" size="sm" onClick={() => setWriting(true)}>
             Reply
@@ -339,6 +470,7 @@ export default function Reviews() {
                       {shown.length} of {linked.shown}
                     </span>
                   </div>
+                  {can("publish") && <BulkReplies shown={shown} onChanged={data.reload} />}
                 </div>
               )}
               {shown.length === 0 ? (
