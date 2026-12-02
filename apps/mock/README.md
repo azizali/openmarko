@@ -12,6 +12,17 @@ npm run build
 
 Words follow [GLOSSARY.md](../../docs/GLOSSARY.md). An **Organization** is the top: it has **Locations** (each with at most one Google profile), **Websites** (each serving one or more Locations, with Search Console, Analytics and WordPress attached) and **Accounts** (its profiles on each Platform, the things a Post goes to; an Account speaks for every Location unless it's tagged to one). Agency Members belong to many Organizations and switch between them; there's no level above. The sidebar switcher shows the Organization and the Scope (all Locations or one), with the Organization's settings beside it and **Add organization** in its menu. Settings are per Organization except the **You** group (profile, appearance, notifications, plan), which follows the person; Settings → Organization has Locations, Websites and Accounts pages. SEO pages follow the Scope. **Location pages** (Business Profile, Reviews, Rankings, Citations, Competitors, AI answers) show one Location; **Website pages** (Site health, Articles, Backlinks) show the Website serving the scoped Location. With **All locations** they show a comparison table, one row per Location or Website, with **Open**. A bar under each page title switches the Scope in place (hidden with one Location and one Website). Mueller (`loc_2`) has its own Website and its own sample data (`mock/scoped.ts`). Website addresses anywhere in the app are links that open in a new tab (`ExternalUrl` in `components/Scope.tsx`). Code still says `business` in places where it means the Organization.
 
+## The Search rethink (`#/next`)
+
+A separate clickable proposal for Search, in `src/next`, with its own layout (it doesn't use the mock's sidebar):
+
+- `#/next/start`: onboarding. Find the business by website or Google name; it fills in services, areas, competitors and what to track for you to change; optional Google connections; Autopilot defaults. `?site=` pre-fills the field.
+- `#/next`: Insights. Four figures, a slim prompt for missing Google connections, then what competitors have that you don't, each with its fix drafted, done by Autopilot, or left to you.
+- `#/next/competitors/:id`, `#/next/content`, `#/next/autopilot`, `#/next/connections`.
+- The chat stays open on the right on desktop and is the **Ask** tab on a phone. Its suggested questions answer with widgets (`src/next/chat.ts`).
+
+State lives in `localStorage`; opening `#/next/start` resets it.
+
 ## Nothing is required
 
 Every feature checks only what it reads (`lib/setup.ts`); a page that needs something missing shows a **Connect** message instead of its tools (`components/Needs.tsx`), and everything else keeps working.

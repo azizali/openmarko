@@ -45,6 +45,10 @@
   --map-road: #ffffff;
   --map-water: #dde6ee;
   --map-park: #e3ece0;
+  --check-maps: #0f766e;
+  --check-search: #2563eb;
+  --check-ai: #7c3aed;
+  --check-rivals: #c2410c;
   color-scheme: light;
 }
 
@@ -78,6 +82,10 @@
   --map-road: #27272a;
   --map-water: #172029;
   --map-park: #18241b;
+  --check-maps: #5eead4;
+  --check-search: #93b4fb;
+  --check-ai: #c4b5fd;
+  --check-rivals: #fdba74;
   color-scheme: dark;
 }
 

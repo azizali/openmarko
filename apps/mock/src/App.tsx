@@ -32,6 +32,13 @@ import Campaigns from "./pages/Campaigns";
 import Workflows from "./pages/Workflows";
 import Seo from "./pages/seo/Seo";
 import { useWhitelabel } from "./lib/whitelabel";
+import NextShell from "./next/Shell";
+import NextStart from "./next/Start";
+import NextInsights from "./next/Insights";
+import NextCompetitors from "./next/Competitors";
+import NextContent from "./next/Content";
+import NextAutopilot from "./next/Autopilot";
+import NextConnections from "./next/Connections";
 
 // Rank pack now lives inside Rankings (Map pack view); keep old links working.
 function GridRedirect() {
@@ -64,6 +71,15 @@ export default function App() {
     <HashRouter>
       <Routes>
         <Route path="/onboarding" element={<Onboarding />} />
+        {/* The Search rethink: onboarding, insights and an always-open chat (src/next). */}
+        <Route path="/next/start" element={<NextStart />} />
+        <Route path="/next" element={<NextShell />}>
+          <Route index element={<NextInsights />} />
+          <Route path="competitors/:id?" element={<NextCompetitors />} />
+          <Route path="content" element={<NextContent />} />
+          <Route path="autopilot" element={<NextAutopilot />} />
+          <Route path="connections" element={<NextConnections />} />
+        </Route>
         {/* Shared audit links open on their own, without the app around them. */}
         <Route path="/a/:token" element={<PublicAudit />} />
         <Route element={<Layout />}>
