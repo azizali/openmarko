@@ -401,7 +401,7 @@ function BusinessDrawer({ open, onClose }: { open: boolean; onClose: () => void 
         <Field label="Website" hint="Google search positions are read for this site.">
           <Input value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="example.com" />
         </Field>
-        <CategoriesField orgId={orgId} value={form.categories} onChange={(categories) => setForm({ ...form, categories })} />
+        <CategoriesField orgId={orgId} max={10} value={form.categories} onChange={(categories) => setForm({ ...form, categories })} />
         <CitiesField orgId={orgId} locationId={location.id} value={form.cities} onChange={(cities) => setForm({ ...form, cities })} />
         <Field label="Services" hint="Keyword and question ideas, and to-dos, come from these.">
           <ServicesField value={form.services} onChange={(services) => setForm({ ...form, services })} />

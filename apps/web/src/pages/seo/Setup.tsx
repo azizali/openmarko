@@ -646,6 +646,7 @@ function ReviewStep({ locationId, onNext, onRestart }: { locationId: string; onN
                 orgId={org.id}
                 label="Categories"
                 hint={null}
+                max={10}
                 value={form.categories}
                 onChange={(categories) => setForm({ ...form, categories })}
                 suggestions={[...(details?.categories ?? []), ...(details?.related ?? [])]}

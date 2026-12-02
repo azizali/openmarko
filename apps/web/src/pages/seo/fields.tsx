@@ -2,8 +2,8 @@
 // plus connecting Google and a sentence saying what the checks cover.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Plus, X } from "lucide-react";
-import { Button, Checkbox, Field, Input, Segmented, StatusMark } from "../../components/ui";
+import { Check, ChevronDown, Plus, X } from "lucide-react";
+import { Button, Checkbox, Field, Input, Segmented, StatusMark, cn, fieldClass } from "../../components/ui";
 import { Feedback, useFeedback } from "../../components/Feedback";
 import { api, messageOf } from "../../lib/api";
 import { engineNames, locationApi, seoApi, type Engine, type Limits } from "./api";
@@ -155,6 +155,198 @@ export function ServicesField({
   );
 }
 
+/**
+ * Choosing from a fixed list (Google's categories, its cities): a button that opens a panel with a search box and a
+ * checkbox beside every name. What's chosen stays on show as removable chips. `lookup` finds what matches the typed text
+ * (null when the list isn't available: then typed text can be added as it is); `suggestions` are listed before anything
+ * is typed. With `single`, picking a name replaces the choice and closes the panel.
+ */
+export function ListPicker({
+  value,
+  onChange,
+  noun,
+  nouns = `${noun}s`,
+  suggestions = [],
+  lookup,
+  max,
+  single = false,
+}: {
+  value: string[];
+  onChange: (v: string[]) => void;
+  noun: string;
+  nouns?: string;
+  suggestions?: string[];
+  lookup: (typed: string) => Promise<string[] | null>;
+  /** The most that can be chosen; the rest are shown but can't be ticked. */
+  max?: number;
+  single?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [found, setFound] = useState<string[] | null | undefined>(undefined);
+  const root = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const has = (v: string) => value.some((s) => s.toLowerCase() === v.toLowerCase());
+  const full = !single && max !== undefined && value.length >= max;
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), setOpen(false));
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc, true);
+    search.current?.focus();
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !typed.trim()) return setFound(undefined);
+    let current = true;
+    const timer = setTimeout(() => void lookup(typed).then((m) => current && setFound(m)), 200);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [typed, lookup, open]);
+
+  const toggle = (name: string) => {
+    if (single) {
+      onChange([name]);
+      setOpen(false);
+      setTyped("");
+    } else onChange(has(name) ? value.filter((x) => x.toLowerCase() !== name.toLowerCase()) : [...value, name]);
+  };
+
+  // Chosen names first, then (before anything is typed) the suggestions, or what the list says matches the typed text.
+  const searching = !!typed.trim();
+  const listUnavailable = searching && found === null;
+  const matches = searching ? (found ?? []) : suggestions.filter((x) => !has(x));
+  const rows = [
+    ...value.filter((v) => !searching || v.toLowerCase().includes(typed.trim().toLowerCase())),
+    ...matches.filter((x) => !has(x)),
+  ].slice(0, 40);
+  const asTyped = listUnavailable && !has(typed.trim()) ? typed.trim() : null;
+  const summary = value.length === 0 ? `Choose ${single ? `a ${noun}` : nouns}` : single ? value[0]! : `${value.length} chosen`;
+
+  return (
+    <div ref={root} className="relative">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={cn(
+          fieldClass("sm"),
+          "flex w-full cursor-pointer items-center justify-between gap-2 text-left",
+          value.length === 0 && "text-muted",
+        )}
+      >
+        <span className="truncate">{summary}</span>
+        <ChevronDown size={14} aria-hidden className={cn("shrink-0 text-muted transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="absolute z-30 mt-1 w-full rounded-lg border border-line bg-surface shadow-lg">
+          <div className="border-b border-line p-2">
+            <Input
+              ref={search}
+              size="sm"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                if (asTyped) toggle(asTyped);
+              }}
+              placeholder={`Search ${nouns}`}
+              aria-label={`Search ${nouns}`}
+            />
+          </div>
+          <ul role="listbox" aria-multiselectable={!single} aria-label={nouns} className="max-h-64 overflow-y-auto p-1">
+            {!searching && matches.length > 0 && value.length === 0 && (
+              <li role="presentation" className="px-2 pt-1 pb-0.5 text-[11.5px] font-medium tracking-wide text-muted uppercase">
+                Suggested
+              </li>
+            )}
+            {rows.map((name) => {
+              const on = has(name);
+              const blocked = full && !on;
+              return (
+                <li key={name} role="option" aria-selected={on} aria-disabled={blocked}>
+                  <label
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13.5px]",
+                      blocked ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-hover",
+                    )}
+                  >
+                    {single ? (
+                      <span className="grid size-4 shrink-0 place-items-center">{on && <Check size={14} aria-hidden />}</span>
+                    ) : (
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        disabled={blocked}
+                        onChange={() => toggle(name)}
+                        className="size-4 shrink-0 cursor-pointer rounded border-line-strong accent-[var(--ink)]"
+                      />
+                    )}
+                    {single && <input type="radio" checked={on} onChange={() => toggle(name)} className="sr-only" />}
+                    <span>{name}</span>
+                  </label>
+                </li>
+              );
+            })}
+            {asTyped && (
+              <li role="presentation">
+                <button
+                  type="button"
+                  onClick={() => (toggle(asTyped), setTyped(""))}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13.5px] hover:bg-hover"
+                >
+                  <Plus size={14} aria-hidden /> Add “{asTyped}”
+                </button>
+              </li>
+            )}
+            {rows.length === 0 && !asTyped && (
+              <li role="presentation" className="px-2 py-3 text-[13px] text-muted">
+                {searching
+                  ? found === undefined
+                    ? "Searching…"
+                    : `No ${nouns} match “${typed.trim()}”.`
+                  : `Type to search Google's ${nouns}.`}
+              </li>
+            )}
+          </ul>
+          {full && (
+            <p className="border-t border-line px-3 py-2 text-[12px] text-muted">
+              Up to {max} {nouns}. Untick one to choose another.
+            </p>
+          )}
+        </div>
+      )}
+      {!single && value.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={`Chosen ${nouns}`}>
+          {value.map((s) => (
+            <li key={s} className="inline-flex items-center gap-1 rounded-full border border-line py-0.5 pr-1 pl-2.5 text-[13px]">
+              {s}
+              <button
+                type="button"
+                onClick={() => onChange(value.filter((x) => x !== s))}
+                aria-label={`Remove ${s}`}
+                className="grid size-5 place-items-center rounded-full text-muted hover:bg-hover hover:text-fg"
+              >
+                <X size={12} aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export type Checks = { gridSize: number; gridRadiusM: number; checkEvery: Every; engines: Engine[] };
 
 /**
@@ -277,8 +469,8 @@ export function checkSummary(c: Checks, counts: { maps: number; organic: number;
 }
 
 /**
- * The categories to track, from Google's own list: typing searches it and only a name in it is accepted (any text,
- * when the list can't be read). `suggestions` are offered as one-click additions; `note` says why fewer are offered.
+ * The categories to track, from Google's own list: a searchable dropdown with a checkbox per name, so only a name in it
+ * can be chosen (any text, when the list can't be read). `suggestions` are offered as one-click additions; `note` says why fewer are offered.
  */
 export function CategoriesField({
   orgId,
@@ -287,7 +479,9 @@ export function CategoriesField({
   suggestions,
   note,
   label = "Categories to track",
-  hint = "Google files every business under categories from a fixed list. Type to find yours; keywords are built from each one kept here.",
+  hint = "Google files every business under categories from a fixed list. Search it and tick yours; keywords are built from each one kept here.",
+  max,
+  single,
 }: {
   orgId: string;
   value: string[];
@@ -296,6 +490,8 @@ export function CategoriesField({
   note?: string | null;
   label?: string;
   hint?: string | null;
+  max?: number;
+  single?: boolean;
 }) {
   const lookup = useCallback(
     async (q: string) => {
@@ -306,7 +502,16 @@ export function CategoriesField({
   );
   return (
     <Field label={label} hint={hint}>
-      <ServicesField noun="category" nouns="categories" value={value} onChange={onChange} suggestions={suggestions} lookup={lookup} />
+      <ListPicker
+        noun="category"
+        nouns="categories"
+        value={value}
+        onChange={onChange}
+        suggestions={suggestions}
+        lookup={lookup}
+        max={max}
+        single={single}
+      />
       {/* Not a failure: a note, by the field it's about, on why fewer categories are offered. */}
       {note && (
         <p className="mt-2 flex gap-1.5 text-[12.5px] text-warn">
@@ -329,7 +534,7 @@ export function CitiesField({
   onChange,
   suggestions,
   label = "Cities and towns to track",
-  hint = "Where your customers are. Type a name; each comes with its state, like Springfield, IL.",
+  hint = "Where your customers are. Search a name and tick it; each comes with its state, like Springfield, IL.",
 }: {
   orgId: string;
   locationId: string;
@@ -348,7 +553,7 @@ export function CitiesField({
   );
   return (
     <Field label={label} hint={hint}>
-      <ServicesField noun="city" nouns="cities and towns" value={value} onChange={onChange} suggestions={suggestions} lookup={lookup} />
+      <ListPicker noun="city" nouns="cities and towns" value={value} onChange={onChange} suggestions={suggestions} lookup={lookup} />
     </Field>
   );
 }

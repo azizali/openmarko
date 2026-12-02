@@ -170,9 +170,10 @@ function MainCategory({ profile, onClose, onSaved }: P) {
       <CategoriesField
         orgId={orgId}
         label="Main category"
-        hint="The one that best describes what the business is. Pick the new one from the list; it replaces the current one."
+        hint="The one that best describes what the business is. Choose the new one from the list; it replaces the current one."
         value={value ? [value] : []}
         onChange={(v) => setValue(v.at(-1) ?? "")}
+        single
       />
       <Callout>
         Changing the main category can change which searches you show for and where you rank, so only change it if it's wrong. Google may
@@ -204,6 +205,7 @@ function MoreCategories({ profile, onClose, onSaved }: P) {
         hint={`Other things the business is, up to ${MAX.moreCategories}. They let it show for related searches its main category doesn't cover.`}
         value={value}
         onChange={setValue}
+        max={MAX.moreCategories}
       />
     </Shell>
   );
