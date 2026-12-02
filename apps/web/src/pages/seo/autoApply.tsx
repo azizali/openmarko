@@ -1,5 +1,5 @@
 // What Marko may do on its own for Search, per action its to-dos use. The levels belong to Automation (one
-// Organization setting, `GET/PUT /auto-apply`); Search shows its own two actions: at setup's Auto-apply step, and in
+// Organization setting, `GET/PUT /auto-apply`); Search shows its own two actions: at setup's Approvals step, and in
 // Search settings. Ones done by hand (listings, website fixes, links) are never applied on their own.
 import { useState } from "react";
 import { Segmented } from "../../components/ui";

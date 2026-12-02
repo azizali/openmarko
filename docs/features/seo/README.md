@@ -41,7 +41,7 @@ changes what checks cost and links the Google Business Profile.
      are built from them; changing categories, areas or services offers **Update ideas**. **How it's checked** is
      folded to one line. **Looks right** saves the business and its checks; the picks are kept for the browser tab.
   3. **Connect**: optionally the Google Business Profile.
-  4. **Auto-apply**: what Marko may do on its own, per action: tracking new keywords and questions (`seo.track`,
+  4. **Approvals**: what Marko may do on its own, per action: tracking new keywords and questions (`seo.track`,
      Auto-apply by default) and changing the Google Business Profile and posting (`seo.publish`, Draft for me by default), each
      Auto-apply, Draft for me or Off (`PUT /autoApply`). Only members with Auto-apply's Edit change them. **Start first
      check** switches at once to "Starting your first check": it saves the levels, keywords, questions and kept

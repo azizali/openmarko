@@ -3,7 +3,7 @@
 //   Review     a scan reads its Google Business Profile, the businesses nearest to it, and what people search, then shows it all
 //              on one screen to change: the business, its categories, areas and services, competitors, what to track
 //   Connect    optionally link its Google Business Profile
-//   Auto-apply  what Marko may do on its own, then the first check starts
+//   Approvals   what Marko may do on its own, then the first check starts
 //   Launch     the first check's progress, and a first look
 // The draft Location and the step are in the address (?location=…&step=…), so a reload or the round trip through
 // Google's sign-in carries on where it was. What was picked on Review is kept for the tab until launch.
@@ -43,7 +43,7 @@ const steps: { id: Exclude<Step, "launch">; name: string }[] = [
   { id: "start", name: "Find" },
   { id: "review", name: "Review" },
   { id: "connect", name: "Connect" },
-  { id: "autopilot", name: "Auto-apply" },
+  { id: "autopilot", name: "Approvals" },
 ];
 /** Links from before the steps were merged still land on the right one. */
 const renamed: Record<string, Step> = { found: "review", track: "review" };
