@@ -1,11 +1,11 @@
 // Pieces every SEO page shares: the map grid's thumbnail and legend (the map itself is GridMap.tsx), a change over 30 days, the one-line
-// "Data source" note, a rank's tone, and a bar in a leaderboard. Then the pieces that make a page read at a glance,
+// "Data source" note, a rank's tone, and a bar in a leaderboard; the scorecard each Rankings page opens with. Then the pieces that make a page read at a glance,
 // drawn the way the marketing site pictures these pages: an assistant's mark, three number tiles, a bar a week,
 // your profile's facts against a competitor's as paired bars, and your name highlighted in an AI answer. Grids come from the API as the order of businesses
 // at each spot, so any business's map can be drawn from the same data.
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp, Info, MapPin, Search, Sparkles, Users, type LucideIcon } from "lucide-react";
-import { Card, LineChart, cn } from "../../components/ui";
+import { Card, cn } from "../../components/ui";
 import { engineNames } from "./api";
 
 // ---------- Each check's mark ----------
@@ -13,11 +13,31 @@ import { engineNames } from "./api";
 export type CheckId = "maps" | "keywords" | "ai" | "competitors";
 
 /** Each check's icon and its own colour (tokens `--check-*` in index.css), written out so Tailwind keeps the classes. */
-const checkMarks: Record<CheckId, { icon: LucideIcon; solid: string; ink: string }> = {
-  maps: { icon: MapPin, solid: "bg-check-maps", ink: "text-check-maps" },
-  keywords: { icon: Search, solid: "bg-check-search", ink: "text-check-search" },
-  ai: { icon: Sparkles, solid: "bg-check-ai", ink: "text-check-ai" },
-  competitors: { icon: Users, solid: "bg-check-rivals", ink: "text-check-rivals" },
+const checkMarks: Record<CheckId, { icon: LucideIcon; solid: string; faint: string; ink: string }> = {
+  maps: {
+    icon: MapPin,
+    solid: "bg-check-maps",
+    faint: "bg-check-maps/25",
+    ink: "text-check-maps",
+  },
+  keywords: {
+    icon: Search,
+    solid: "bg-check-search",
+    faint: "bg-check-search/25",
+    ink: "text-check-search",
+  },
+  ai: {
+    icon: Sparkles,
+    solid: "bg-check-ai",
+    faint: "bg-check-ai/25",
+    ink: "text-check-ai",
+  },
+  competitors: {
+    icon: Users,
+    solid: "bg-check-rivals",
+    faint: "bg-check-rivals/25",
+    ink: "text-check-rivals",
+  },
 };
 
 /**
@@ -266,42 +286,99 @@ export function Figure({ value, tail }: { value: ReactNode; tail?: ReactNode }) 
   );
 }
 
-/** The one number a check page leads with, its change over 30 days, and the last 90 days beside it. */
-export function Headline({
+// ---------- A check page's scorecard ----------
+
+/**
+ * The top of a Rankings page: the dashboard's figure for this check, the same number, words, mark and change, so the
+ * page reads as that figure opened up; then its last 13 weeks, and what the number is made of (`children`).
+ */
+export function Scorecard({
+  check,
   label,
-  value,
-  of,
+  figure,
+  tail,
   change,
-  unit,
-  history,
+  trend,
+  children,
 }: {
+  check: CheckId;
   label: string;
-  value: number;
-  of: number;
-  change: number | null;
-  unit: string;
-  history: { labels: string[]; values: (number | null)[] };
+  figure: ReactNode;
+  tail: string;
+  change: ReactNode;
+  trend: {
+    labels: string[];
+    values: (number | null)[];
+    label: string;
+    max?: number;
+    format?: (v: number) => string;
+  };
+  /** What the figure is made of: rank bands, or each assistant. */
+  children: ReactNode;
 }) {
   return (
-    <Card className="grid items-center gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <div>
-        <p className="text-[13px] text-muted">{label}</p>
-        <p className="num mt-1.5 font-serif text-[44px] leading-none tracking-tight">
-          {value}
-          <span className="text-[24px] text-muted"> of {of}</span>
-        </p>
-        <p className="mt-2">
-          <Change by={change} unit={unit} />
-        </p>
+    <Card
+      pad={false}
+      className="mb-6 grid divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_minmax(0,5fr)] lg:divide-x"
+    >
+      <div className="flex flex-col p-5">
+        <span className="flex items-center gap-2 text-[13px] text-muted">
+          <CheckIcon check={check} size={16} look="duotone" />
+          {label}
+        </span>
+        <span className="num mt-3 font-serif text-[44px] leading-none tracking-[-0.02em]">{figure}</span>
+        <span className="mt-2 text-[13px] text-muted">{tail}</span>
+        <span className="mt-auto pt-4">{change}</span>
       </div>
-      <LineChart
-        height={120}
-        labels={history.labels}
-        yMax={Math.max(1, of)}
-        series={[{ name: label, color: "var(--accent)", values: history.values }]}
-        area
-      />
+      <div className="p-5 md:border-l md:border-line lg:border-l-0">
+        <p className="mb-3 text-[12.5px] text-muted">Last {trend.labels.length} weeks</p>
+        <WeekBars
+          labels={trend.labels}
+          values={trend.values}
+          label={trend.label}
+          check={check}
+          max={trend.max}
+          format={trend.format}
+          className="h-20"
+        />
+      </div>
+      <div className="p-5 md:col-span-2 md:border-t md:border-line lg:col-span-1 lg:border-t-0">{children}</div>
     </Card>
+  );
+}
+
+/** Rank bands' colours, the map grid's: green top 3, amber the rest of the first ten, red below, grey not found. */
+export const bandColors = ["var(--good)", "var(--warn)", "var(--bad)", "var(--subtle)"] as const;
+
+/**
+ * Where everything counted sits, as one bar split by rank band with a legend of counts: every grid spot of every Maps
+ * keyword, or every search keyword. A band with nothing in it stays in the legend, so the four always read the same.
+ */
+export function Bands({ title, parts, label }: { title: string; parts: { name: string; value: number }[]; label: string }) {
+  const total = parts.reduce((n, p) => n + p.value, 0);
+  return (
+    <div>
+      <p className="mb-3 text-[12.5px] text-muted">{title}</p>
+      <span
+        className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-hover"
+        role="img"
+        aria-label={`${label}: ${parts.map((p) => `${p.value} ${p.name}`).join(", ")}`}
+      >
+        {total > 0 &&
+          parts.map(
+            (p, i) => p.value > 0 && <span key={p.name} className="h-full" style={{ flexGrow: p.value, background: bandColors[i] }} />,
+          )}
+      </span>
+      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12.5px]" aria-hidden>
+        {parts.map((p, i) => (
+          <li key={p.name} className="flex items-center gap-2">
+            <span className="size-2 shrink-0 rounded-full" style={{ background: bandColors[i] }} />
+            <span className="truncate text-muted">{p.name}</span>
+            <span className="num ml-auto text-fg">{p.value}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -360,27 +437,48 @@ export function WeekBars({
   values,
   label,
   empty = "Shows after two weeks of checks.",
+  check,
+  max: top,
+  format = String,
+  className,
 }: {
   labels: string[];
   values: (number | null)[];
   /** What the bars count, read out in place of the picture. */
   label: string;
   empty?: string;
+  /** Draws the bars in this check's colour (a scorecard) rather than the accent. */
+  check?: CheckId;
+  /** The top of the scale, where there is one (100%, every keyword); else the highest week. */
+  max?: number;
+  /** A week's value in words, for its title and the read-out. */
+  format?: (v: number) => string;
+  /** The bars' height; `h-24` by default. */
+  className?: string;
 }) {
   const known = values.filter((v): v is number => v !== null);
   if (!known.length) return <p className="text-[13px] text-muted">{empty}</p>;
-  const max = Math.max(1, ...known);
+  const max = Math.max(1, top ?? 0, ...known);
   const last = values.findLastIndex((v) => v !== null);
+  const [now, then] = check ? [checkMarks[check].solid, checkMarks[check].faint] : ["bg-accent", "bg-accent/25"];
   return (
     <div>
-      <div className="flex h-24 items-end gap-1" role="img" aria-label={`${label}, week by week: ${known.join(", ")}`}>
+      <div
+        className={cn("flex h-24 items-end gap-1", className)}
+        role="img"
+        aria-label={`${label}, week by week: ${known.map(format).join(", ")}`}
+      >
         {values.map((v, i) => (
-          <div key={labels[i]} className="flex h-full flex-1 flex-col justify-end" title={`Week of ${labels[i]}: ${v ?? "no check"}`}>
+          <div
+            key={labels[i]}
+            className="flex h-full flex-1 flex-col justify-end"
+            title={`Week of ${labels[i]}: ${v === null ? "no check" : format(v)}`}
+          >
             {v === null ? (
               <div className="h-px bg-line" />
             ) : (
               <div
-                className={cn("rounded-sm", !v ? "bg-line-strong" : i === last ? "bg-accent" : "bg-accent/25")}
+                className={cn("rounded-sm", !v ? "bg-line-strong" : i === last ? now : then)}
                 style={{ height: v ? `${Math.max(6, (v / max) * 100)}%` : 2 }}
               />
             )}

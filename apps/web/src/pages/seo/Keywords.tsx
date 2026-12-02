@@ -1,4 +1,5 @@
-// Keywords (/seo/keywords): where the website ranks on Google for each keyword, as one table: its searches, position,
+// Keywords (/seo/keywords): where the website ranks on Google. A scorecard first, with the dashboard's figure (keywords on
+// the first page), its last 13 weeks and every keyword by position; then one table: each keyword's searches, position,
 // change and who's first. What else the results page showed (a map pack, an AI Overview and whether it cites you) is on
 // the keyword's page only, so the list doesn't read like the Google Maps and AI answers sections; every row still
 // carries it (hasMapPack, hasAiOverview, aiOverviewCitesYou), so a column for it is a <th> and a <td> away. A row opens the keyword's own page (/seo/keywords/<id>): its facts, its position over 90 days and
@@ -13,7 +14,7 @@ import { messageOf } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, seoApi, type SearchPage } from "./api";
 import { AddKeywords } from "./AddDrawers";
-import { Change, Source, rankTone, stack } from "./parts";
+import { Bands, Change, Scorecard, Source, rankTone, stack } from "./parts";
 import { kindsOf, useAfterCheck, useReloadWhilePending } from "./checks";
 import { SeoHeader, useSeo, useSeoHref } from "./Seo";
 
@@ -90,33 +91,16 @@ function KeywordList() {
   const navigate = useNavigate();
 
   const data = page.data;
-  const ready = data?.keywords.filter((k) => !k.pending).length ?? 0;
-  const change = data && data.firstPageBefore !== null ? data.firstPage - data.firstPageBefore : null;
   return (
     <>
       <SeoHeader
         tab="keywords"
         suggestions="keywords"
-        sub={
-          data && ready ? (
-            <>
-              <span className="text-fg">
-                {data.firstPage} of {ready} on Google's first page
-              </span>
-              {change !== null && (
-                <>
-                  {" · "}
-                  <Change by={change} unit="more" none="no change in 30 days" />
-                </>
-              )}
-            </>
-          ) : (
-            "Where your website ranks on Google."
-          )
-        }
+        sub="Where your website ranks on Google, searched from your address."
         actions={can("track") && <NewButton onClick={() => setAdding(true)}>Add keywords</NewButton>}
       />
       <LoadError what="keywords">{page.error}</LoadError>
+      {data && <SearchScorecard data={data} />}
       {data && (
         <Card pad={false} className="overflow-x-auto">
           <table role="table" className={stack.table}>
@@ -188,6 +172,50 @@ function KeywordList() {
         onAdded={() => void page.reload()}
       />
     </>
+  );
+}
+
+/**
+ * The dashboard's Google search figure (keywords on the first page, of all of them, and its change), its last 13 weeks,
+ * and every keyword by where it ranks. Nothing until a keyword's first check is in.
+ */
+function SearchScorecard({ data }: { data: SearchPage }) {
+  const ready = data.keywords.filter((k) => !k.pending);
+  if (!ready.length) return null;
+  const total = data.keywords.length;
+  const count = (test: (p: number) => boolean) => ready.filter((k) => k.position !== null && test(k.position)).length;
+  return (
+    <Scorecard
+      check="keywords"
+      label="Google search"
+      figure={
+        <>
+          {data.firstPage}
+          <span className="text-[24px] text-muted"> of {total}</span>
+        </>
+      }
+      tail="on the first page"
+      change={<Change by={data.firstPageBefore === null ? null : data.firstPage - data.firstPageBefore} unit="more" />}
+      trend={{
+        ...data.history,
+        label: "Keywords on the first page",
+        max: total,
+      }}
+    >
+      <Bands
+        title={`All ${total} keywords, by your position`}
+        label="Keywords by your position"
+        parts={[
+          { name: "Top 3", value: count((p) => p <= 3) },
+          { name: "4–10", value: count((p) => p > 3 && p <= 10) },
+          { name: "11–100", value: count((p) => p > 10) },
+          {
+            name: "Not in top 100",
+            value: ready.filter((k) => k.position === null).length,
+          },
+        ]}
+      />
+    </Scorecard>
   );
 }
 
@@ -286,7 +314,13 @@ function KeywordPage({ id }: { id: string }) {
                 invert
                 yMax={Math.max(10, ...known) + 1}
                 labels={row.history.labels}
-                series={[{ name: "Your position", color: "var(--accent)", values: row.history.values }]}
+                series={[
+                  {
+                    name: "Your position",
+                    color: "var(--accent)",
+                    values: row.history.values,
+                  },
+                ]}
               />
               <p className="mt-1 text-[12.5px] text-muted">Higher is better. A gap means not in the top 100 that week.</p>
             </>

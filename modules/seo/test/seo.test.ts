@@ -128,6 +128,15 @@ describe("setting up a Location (onboarding)", () => {
     expect(d.body.questions.length).toBeGreaterThan(0);
   });
 
+  test("offers the nearest businesses in its category as competitors, never itself", async () => {
+    const me = await call("GET", `${base(owner)}/locations/${locationId}`, { headers: owner.headers });
+    const r = await call("GET", `${base(owner)}/locations/${locationId}/competitors/nearby`, { headers: owner.headers });
+    expect(r.status).toBe(200);
+    expect(r.body.length).toBeGreaterThan(0);
+    expect(r.body.length).toBeLessThanOrEqual(5);
+    expect(r.body.some((p: { name: string }) => p.name === me.body.name)).toBe(false);
+  });
+
   test("offers Google's categories: related ones to add, and a lookup that only knows real ones", async () => {
     const d = await call("GET", `${base(owner)}/locations/${locationId}/details`, { headers: owner.headers });
     // Close by a shared word, and never one the business already lists.
@@ -353,6 +362,9 @@ describe("the pages", () => {
     const m = await call("GET", `${base(owner)}/locations/${locationId}/results/maps`, { headers: owner.headers });
     expect(m.body.keywords).toHaveLength(3);
     expect(m.body.totals.spots).toBe(75);
+    // The area's share in the top 3, week by week: this week's is the share now.
+    expect(m.body.history.labels).toHaveLength(13);
+    expect(m.body.history.values.at(-1)).toBe(Math.round((m.body.totals.top3 / m.body.totals.spots) * 100));
     const one = await call("GET", `${base(owner)}/locations/${locationId}/results/maps/${m.body.keywords[0].id}`, {
       headers: owner.headers,
     });
@@ -401,6 +413,22 @@ describe("the pages", () => {
       expect(r.body.rows.length).toBeGreaterThan(0);
     }
   });
+
+  test("competitors: the few ahead most across channels, each with its gaps", async () => {
+    const top = await call("GET", `${base(owner)}/locations/${locationId}/results/competitors/top`, { headers: owner.headers });
+    expect(top.status).toBe(200);
+    expect(top.body.competitors.length).toBeGreaterThan(0);
+    expect(top.body.competitors.length).toBeLessThanOrEqual(5);
+    const first = top.body.competitors[0];
+    expect(first.ahead.maps + first.ahead.google + first.ahead.ai).toBeGreaterThan(0);
+    expect(first.id).not.toMatch(/^(domain|name):/);
+    const one = await call("GET", `${base(owner)}/locations/${locationId}/results/competitors/${first.id}/gaps`, {
+      headers: owner.headers,
+    });
+    expect(one.status).toBe(200);
+    expect(one.body.compared).toBe(top.body.compared);
+    if (one.body.compared) expect(one.body.facts.map((f: { key: string }) => f.key)).toContain("reviews");
+  });
 });
 
 describe("suggestions", () => {
@@ -434,7 +462,7 @@ describe("suggestions", () => {
     expect(back.body.open.map((x: { id: string }) => x.id)).toContain(q.id);
   });
 
-  test("a profile change needs the Google profile linked; once linked it applies and undoes", async () => {
+  test("a profile change needs the Google Business Profile linked; once linked it applies and undoes", async () => {
     const s = await call("GET", `${base(owner)}/locations/${locationId}/suggestions`, { headers: owner.headers });
     const change = s.body.open.find((x: { kind: string }) => x.kind === "profile_change");
     const refused = await call("POST", `${base(owner)}/suggestions/${change.id}/apply`, { headers: owner.headers, body: {} });

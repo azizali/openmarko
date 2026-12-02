@@ -1,5 +1,5 @@
 // The Google Maps ranking page: for every keyword its newest grid, spots in the top 3 now and a month ago, average and who leads; and for
-// one keyword the whole grid now and a month ago, every business's standing with its Google profile numbers, and
+// one keyword the whole grid now and a month ago, every business's standing with its Google Business Profile numbers, and
 // the last 90 days against the leader. Grids are sent as the order at each spot, so the page can draw anyone's map.
 
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
@@ -23,7 +23,11 @@ export async function mapsSummary(ctx: AppContext, orgId: string, locationId: st
   );
   const points = now.length
     ? await ctx.db
-        .select({ scanId: mapPoints.scanId, idx: mapPoints.idx, yourRank: mapPoints.yourRank })
+        .select({
+          scanId: mapPoints.scanId,
+          idx: mapPoints.idx,
+          yourRank: mapPoints.yourRank,
+        })
         .from(mapPoints)
         .where(
           inArray(
@@ -38,9 +42,15 @@ export async function mapsSummary(ctx: AppContext, orgId: string, locationId: st
     const others = standings.filter((s) => s.scanId === scan.id && s.placeId !== l.placeId).sort((a, b) => b.top3Spots - a.top3Spots);
     const leader =
       others[0] && others[0].top3Spots > scan.yourTop3Spots
-        ? { placeId: others[0].placeId, name: others[0].name, top3: others[0].top3Spots }
+        ? {
+            placeId: others[0].placeId,
+            name: others[0].name,
+            top3: others[0].top3Spots,
+          }
         : null;
-    const grid = Array.from<number | null>({ length: scan.gridSize * scan.gridSize }).fill(null);
+    const grid = Array.from<number | null>({
+      length: scan.gridSize * scan.gridSize,
+    }).fill(null);
     for (const p of points) if (p.scanId === scan.id) grid[p.idx] = p.yourRank;
     const then = before.find((s) => s.keywordId === k.id);
     return {
@@ -71,8 +81,46 @@ export async function mapsSummary(ctx: AppContext, orgId: string, locationId: st
     (s) => s.keywordId,
     (s) => s.yourAvgPosition,
   );
+  // The share of the area in the top 3, week by week across the active keywords: the spots in the top 3 over the spots
+  // searched, each keyword's newest scan in the week (carried forward like any reading).
+  const scans = !kws.length
+    ? []
+    : await ctx.db
+        .select({
+          at: mapScans.checkedAt,
+          key: mapScans.keywordId,
+          top3: mapScans.yourTop3Spots,
+          size: mapScans.gridSize,
+        })
+        .from(mapScans)
+        .where(
+          and(
+            eq(mapScans.locationId, l.id),
+            gte(mapScans.checkedAt, sql`now() - interval '100 days'`),
+            inArray(
+              mapScans.keywordId,
+              kws.map((k) => k.id),
+            ),
+          ),
+        );
+  const top3ByWeek = weekly(
+    scans.map((s) => ({ at: s.at, key: s.key, value: s.top3 })),
+    sum,
+  );
+  const spotsByWeek = weekly(
+    scans.map((s) => ({ at: s.at, key: s.key, value: s.size * s.size })),
+    sum,
+  );
   return {
     keywords: rows,
+    /** The percentage of the area in the top 3, a value a week for the last 13 weeks (null before the first scan). */
+    history: {
+      labels: top3ByWeek.labels,
+      values: top3ByWeek.values.map((t, i) => {
+        const all = spotsByWeek.values[i];
+        return t === null || !all ? null : Math.round((t / all) * 100);
+      }),
+    },
     totals: {
       top3: sum(now.map((s) => s.yourTop3Spots)),
       spots: spots(now),
@@ -87,11 +135,21 @@ export async function mapsSummary(ctx: AppContext, orgId: string, locationId: st
 async function gridOf(ctx: AppContext, scan: ScanRow | undefined) {
   if (!scan) return null;
   const pts = await ctx.db
-    .select({ idx: mapPoints.idx, lat: mapPoints.lat, lng: mapPoints.lng, ranking: mapPoints.ranking })
+    .select({
+      idx: mapPoints.idx,
+      lat: mapPoints.lat,
+      lng: mapPoints.lng,
+      ranking: mapPoints.ranking,
+    })
     .from(mapPoints)
     .where(eq(mapPoints.scanId, scan.id))
     .orderBy(mapPoints.idx);
-  return { checkedAt: scan.checkedAt, size: scan.gridSize, radiusM: scan.radiusM, points: pts };
+  return {
+    checkedAt: scan.checkedAt,
+    size: scan.gridSize,
+    radiusM: scan.radiusM,
+    points: pts,
+  };
 }
 
 /** Straight-line miles between two points, to one decimal (69 miles to a degree of latitude). */
@@ -124,7 +182,12 @@ export async function mapsKeyword(ctx: AppContext, orgId: string, locationId: st
   ];
   const named = ids.length
     ? await ctx.db
-        .select({ id: places.id, name: places.name, lat: places.lat, lng: places.lng })
+        .select({
+          id: places.id,
+          name: places.name,
+          lat: places.lat,
+          lng: places.lng,
+        })
         .from(places)
         .where(inArray(places.id, ids))
     : [];
@@ -161,7 +224,11 @@ export async function mapsKeyword(ctx: AppContext, orgId: string, locationId: st
   const leader = board.find((b) => !b.isYou);
   const series = scans.length
     ? await ctx.db
-        .select({ scanId: mapStandings.scanId, placeId: mapStandings.placeId, top3: mapStandings.top3Spots })
+        .select({
+          scanId: mapStandings.scanId,
+          placeId: mapStandings.placeId,
+          top3: mapStandings.top3Spots,
+        })
         .from(mapStandings)
         .where(
           and(
@@ -194,6 +261,10 @@ export async function mapsKeyword(ctx: AppContext, orgId: string, locationId: st
     places: Object.fromEntries(named.map((p) => [p.id, { name: p.name, isYou: p.id === l.placeId }])),
     youPlaceId: l.placeId,
     board,
-    history: { labels: you.labels, you: you.values, leader: leader && them ? { name: leader.name, values: them.values } : null },
+    history: {
+      labels: you.labels,
+      you: you.values,
+      leader: leader && them ? { name: leader.name, values: them.values } : null,
+    },
   };
 }

@@ -1,17 +1,18 @@
-// Google Maps ranking (/seo/maps): the share of the area that sees you in the top 3 as the header's line, then one table
+// Google Maps ranking (/seo/maps): a scorecard with the dashboard's figure (the share of the area that sees you in the top 3),
+// its last 13 weeks and every spot by rank band, then one table
 // of every Maps keyword with that share (its grid beside it, and the change in 30 days), your rank at the business
 // itself, average rank and who leads the area, sortable by column, and a totals row for all of them together. Deeper pages, read from the rest of the path: a keyword
 // (/seo/maps/<keywordId>, MapsKeyword.tsx) and a business (/seo/maps/places/<placeId>, Place.tsx).
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown, Loader2 } from "lucide-react";
-import { Badge, Card, NewButton, cn } from "../../components/ui";
+import { Badge, Card, NewButton, cn, fmt } from "../../components/ui";
 import { LoadError } from "../../components/Feedback";
 import { InfoTip } from "../../components/InfoTip";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, seoApi, type MapsSummary } from "./api";
 import { AddKeywords } from "./AddDrawers";
-import { Change, GridLegend, GridThumb, rankTone, stack } from "./parts";
+import { Bands, Change, GridLegend, GridThumb, Scorecard, rankTone, stack } from "./parts";
 import { kindsOf, useAfterCheck, useReloadWhilePending } from "./checks";
 import { SeoHeader, useSeo, useSeoHref } from "./Seo";
 import { miles } from "./distance";
@@ -75,7 +76,7 @@ function MapsList() {
     <>
       <SeoHeader
         tab="maps"
-        sub={<Headline data={data} />}
+        sub={`Your rank from ${location.gridSize * location.gridSize} spots within ${miles(location.gridRadiusM)}, as a customer searching there sees it.`}
         suggestions="maps"
         actions={can("track") && <NewButton onClick={() => setAdding(true)}>Add keywords</NewButton>}
       />
@@ -84,6 +85,7 @@ function MapsList() {
       ) : (
         data && (
           <>
+            <MapsScorecard data={data} />
             <Card pad={false} className="overflow-x-auto">
               <table role="table" className={stack.table}>
                 <thead role="rowgroup" className={stack.head}>
@@ -221,24 +223,44 @@ const toneText = {
   neutral: "",
 } as const;
 
-/** The page's answer first: how much of the area sees you in the top 3 and how that moved, then what was measured (when is beside it, in the check status). */
-function Headline({ data }: { data: MapsSummary | null | undefined }) {
-  const { location } = useSeo();
-  const grid = `${location.gridSize * location.gridSize} spots within ${miles(location.gridRadiusM)}`;
-  const { totals } = data ?? {};
-  if (!totals?.spots) return <>Your rank from {grid}.</>;
+/**
+ * The dashboard's Google Maps figure (the share of the area in the top 3, and its change), its last 13 weeks, and every
+ * spot of every keyword by rank band, in the grid's colours. Nothing until a keyword's first scan is in.
+ */
+function MapsScorecard({ data }: { data: MapsSummary }) {
+  const { totals, keywords, history } = data;
+  if (!totals.spots) return null;
+  const ranks = keywords.flatMap((k) => (k.pending ? [] : k.grid));
+  const count = (test: (r: number) => boolean) => ranks.filter((r) => r !== null && test(r)).length;
   const now = share(totals.top3, totals.spots);
   return (
-    <>
-      <span className="text-fg">Top 3 in {now}% of your area</span>
-      {totals.top3Before !== null && (
-        <>
-          {" · "}
-          <Change by={now - share(totals.top3Before, totals.spots)} unit="points" none="no change in 30 days" />
-        </>
-      )}
-      {` · ${grid}`}
-    </>
+    <Scorecard
+      check="maps"
+      label="Google Maps"
+      figure={`${now}%`}
+      tail="top 3 in your area"
+      change={<Change by={totals.top3Before === null ? null : now - share(totals.top3Before, totals.spots)} unit="pts" />}
+      trend={{
+        ...history,
+        label: "Share of your area in the top 3",
+        max: 100,
+        format: (v) => `${v}%`,
+      }}
+    >
+      <Bands
+        title={`All ${fmt(ranks.length)} spots, every keyword`}
+        label="Spots by your rank"
+        parts={[
+          { name: "Top 3", value: count((r) => r <= 3) },
+          { name: "4–10", value: count((r) => r > 3 && r <= 10) },
+          { name: "11–20", value: count((r) => r > 10) },
+          {
+            name: "Not in top 20",
+            value: ranks.filter((r) => r === null).length,
+          },
+        ]}
+      />
+    </Scorecard>
   );
 }
 

@@ -1,5 +1,6 @@
-// AI answers (/seo/ai): whether the AI assistants recommend the business. One table of question × assistant, and the
-// sites the answers lean on. A question opens its own page (/seo/ai/<questionId>): every assistant's answer in full,
+// AI answers (/seo/ai): whether the AI assistants recommend the business. A scorecard with the dashboard's figure (answers
+// that name you), its last 13 weeks and each assistant's share; then one table of question × assistant, and the sites
+// the answers lean on. A question opens its own page (/seo/ai/<questionId>): every assistant's answer in full,
 // who it named in order, and what it cited, with breadcrumbs back up.
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -10,7 +11,7 @@ import { messageOf } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
 import { engineNames, locationApi, seoApi, type AiPage } from "./api";
 import { AddQuestions } from "./AddDrawers";
-import { Change, EngineName, Marked, Source, stack } from "./parts";
+import { Change, EngineName, Marked, Meter, Scorecard, Source, stack } from "./parts";
 import { kindsOf, useAfterCheck, useReloadWhilePending } from "./checks";
 import { SeoHeader, useSeo, useSeoHref } from "./Seo";
 
@@ -62,28 +63,13 @@ function QuestionList() {
       <SeoHeader
         tab="ai"
         suggestions="ai"
-        sub={
-          data && data.total ? (
-            <>
-              <span className="text-fg">
-                {data.named} of {data.total} answers name you
-              </span>
-              {data.namedBefore !== null && (
-                <>
-                  {" · "}
-                  <Change by={data.named - data.namedBefore} unit="more" none="no change in 30 days" />
-                </>
-              )}
-            </>
-          ) : (
-            "Whether ChatGPT, Google AI and Perplexity recommend you."
-          )
-        }
+        sub="Whether ChatGPT, Google AI and Perplexity recommend you, asked as a customer near you would."
         actions={can("track") && <NewButton onClick={() => setAdding(true)}>Add questions</NewButton>}
       />
       <LoadError what="AI answers">{page.error}</LoadError>
       {data && (
         <div className="space-y-6">
+          <AiScorecard data={data} />
           <Card pad={false} className="overflow-x-auto">
             <table role="table" className={stack.table}>
               <thead role="rowgroup" className={stack.head}>
@@ -194,6 +180,53 @@ function QuestionList() {
         onAdded={() => void page.reload()}
       />
     </>
+  );
+}
+
+/**
+ * The dashboard's AI answers figure (answers that name you, of every answer, and its change), its last 13 weeks, and
+ * each assistant's share. Nothing until the first answers are in.
+ */
+function AiScorecard({ data }: { data: AiPage }) {
+  if (!data.total) return null;
+  return (
+    <Scorecard
+      check="ai"
+      label="AI answers"
+      figure={
+        <>
+          {data.named}
+          <span className="text-[24px] text-muted"> of {data.total}</span>
+        </>
+      }
+      tail="name you"
+      change={<Change by={data.namedBefore === null ? null : data.named - data.namedBefore} unit="more" />}
+      trend={{
+        ...data.history,
+        label: "Answers that name you",
+        max: data.total,
+      }}
+    >
+      <p className="mb-3 text-[12.5px] text-muted">Each assistant</p>
+      <ul className="space-y-3">
+        {data.byEngine.map((e) => (
+          <li key={e.engine}>
+            <div className="mb-1.5 flex items-center justify-between gap-3 text-[13px]">
+              <EngineName engine={e.engine} size={14} className="text-fg" />
+              <span className="num text-muted">
+                <span className="text-fg">{e.named}</span> of {e.total}
+              </span>
+            </div>
+            <Meter
+              check="ai"
+              part={e.named}
+              whole={e.total}
+              label={`${engineNames[e.engine] ?? e.engine}: ${e.named} of ${e.total} name you`}
+            />
+          </li>
+        ))}
+      </ul>
+    </Scorecard>
   );
 }
 

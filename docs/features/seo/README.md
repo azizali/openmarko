@@ -15,7 +15,8 @@ related: [data-model.md, ../../decisions/0033-seo-module.md, ../../decisions/003
 Where a local business shows up on Google Maps, on Google search and in AI answers (ChatGPT, Google's AI Overview,
 Perplexity), who beats it keyword by keyword, and what to do next.
 
-In the sidebar it's **Search**, four rows (ADR 0037): Overview; **Rankings**, where you stand and who beats you
+Where the business stands overall is the app's **Dashboard** (`/`); `/seo` opens it. In the sidebar Search is three
+rows (ADR 0037): **Rankings**, where you stand and who beats you
 (Google Maps, Google search, AI answers, Competitors as tabs); **Actions**, what to change to move them (the **Action
 plan**, one queue of every suggestion from every source, and the **Site audit** that feeds it, with
 its **Key pages**, as tabs); and Search settings. Built from the mock at `apps/mock/src/pages/seo`.
@@ -23,39 +24,64 @@ its **Key pages**, as tabs); and Search settings. Built from the mock at `apps/m
 ## Who uses it
 
 A business owner, or a Partner's team working for a Client. Members with the View level see everything; Edit tracks
-keywords, questions and competitors; Publish applies changes and posts to the Google profile; Full adds Locations,
-changes what checks cost and links the Google profile.
+keywords, questions and competitors; Publish applies changes and posts to the Google Business Profile; Full adds Locations,
+changes what checks cost and links the Google Business Profile.
 
 ## What it can do
 
-- **Setup** (`/seo/setup`): find the business on Google, confirm it, its services and the **categories and cities to
-  track** (offered from its full Google profile; add your own), optionally connect its Google
-  Business Profile, pick **what to track** in three lists, because each is searched differently: **Google Maps**
-  keywords (short, no place: the grid says where), **Google search** keywords (naming the place, or asked in full), and
-  **questions for the AI assistants**. About six of each, the most searched, are picked and shown as a summary;
-  **Change** opens a part's every idea to tick, and a row to add one's own. **How it's checked** is folded to one line
-  (how often, how far the map reaches, how many assistants) and opens to the grid (size up to the Plan's
-  `seo_grid_size`, reach 0.5 to 10 miles, drawn on a map of where it will search) and the rest. What one check covers,
-  what it uses of the Plan and "about 5 minutes" are said once, in a bar kept in view beside **Start first check**,
-  which launches (**Cancel setup** at the top
-  leaves for good: a draft is removed). Setup is a full screen without the app menu. The first check runs on the
-  priority queue and the screen follows it to a first look; **Leave, we'll keep going** goes to SEO while it runs.
+- **Setup** (`/seo/setup`), a full screen without the app menu, with the steps as a numbered rail beside the content (on a phone, "Step 2 of 4 · Review" above it):
+  1. **Find**: the business by its website or Google name (the website typed on the marketing site starts the search);
+     picking it makes a draft Location.
+  2. **Review**: a scan ticks off each part as it arrives (the Google Business Profile, competitors nearby, keywords, AI
+     questions), then everything is on one screen to change: name, website and categories; areas served; services;
+     **competitors** (the nearest businesses in its main category, `GET …/competitors/nearby`, one Maps search, four
+     kept by default; remove one, add another nearby, or find one by name); and **what to track**, one tab each for
+     Google Maps, Google search and AI questions, about six of each ticked within the Plan, with a row to add your own.
+     A first visit saves the profile's first three categories and its own city as the starting point, and the ideas
+     are built from them; changing categories, areas or services offers **Update ideas**. **How it's checked** is
+     folded to one line. **Looks right** saves the business and its checks; the picks are kept for the browser tab.
+  3. **Connect**: optionally the Google Business Profile.
+  4. **Autopilot**: what Marko may do on its own, per action: tracking new keywords and questions (`seo.track`,
+     Autopilot by default) and changing the Google Business Profile and posting (`seo.publish`, Draft for me by default), each
+     Autopilot, Draft for me or Off (`PUT /autopilot`). Only members with Autopilot's Edit change them. **Start first
+     check** switches at once to "Starting your first check": it saves the levels, keywords, questions and kept
+     competitors together, then launches.
+  Then the first check runs on the priority queue and the screen follows it to a first look, with **Open the
+  dashboard**; **Leave, we'll keep going** leaves while it runs. **Cancel** at the top leaves for good: a draft is
+  removed. Links to the old steps (`step=found`, `step=track`) open Review.
+- **Dashboard** (`/`, the app's first page, `pages/seo/Dashboard.tsx`): one Location's five figures, each opening its
+  page: Google Maps (share of the area in the top 3), Google search (keywords on the first page), AI answers (answers
+  that name you), Google Business Profile (calls, website clicks and direction requests in 28 days, opening its
+  results further down) and Website audit (site health), each with its change in 30 days. A figure with nothing to show
+  offers the step that fills it instead: Add keywords, Add questions, **Connect** (the Google Business Profile), Audit
+  now, or Add your website. While the profile isn't linked, a row says "Connect Google to see clicks, calls and
+  visits." with a **Google Business Profile** button; connecting signs in to Google if needed and opens Search
+  settings with the profile to pick (`?link=profile`). Under them, **What to do next** (the Action plan's first three,
+  with "All 12 actions" and the site's health in its line) and **Done this week** (what you or Autopilot did from the
+  Action plan in the last seven days, each with Undo), beside **Behind the numbers** (a section per check, titled
+  and with its columns named: the first keywords on Maps and search, each assistant, who leads each channel; then the
+  Google Business Profile's results: calls, website clicks, direction requests, views, and the searches that showed
+  it). The header has the Location switcher (with several) and Check now. While the first check runs, a card above
+  the figures shows it kind by kind (how many results are in, then the suggestions being written), and each figure
+  still waiting for its first results says "Checking…" rather than offering a step. With none launched, it offers setup.
+  Google's own marks (`components/GoogleMarks.tsx`) stand beside Google Business Profile wherever it's named, and are
+  ready for Search Console and Analytics, which aren't connected yet.
 - **Google Maps ranking, Google search ranking and AI answers** end their header line with how many open suggestions would move
-  that check ("· 3 suggestions"), linking to them on the overview; there's no link when there are none.
+  that check ("· 3 suggestions"), linking to them on the Action plan; there's no link when there are none. Each opens
+  with a **scorecard** (`Scorecard` in `parts.tsx`): the dashboard's figure for that check, the same number, words,
+  mark, colour and change in 30 days, so the page reads as that figure opened up; beside it the last 13 weeks as a bar
+  a week in the check's colour (the `history` its results route returns), then what the figure is made of: every grid
+  spot of every Maps keyword, or every search keyword, split into rank bands in the grid's colours (top 3, 4–10, below,
+  not found), and for AI answers each assistant's share. It shows once the first results are in.
 - **Every page's header** says, under Check now at its top right, when its data was last checked and, while a check runs, which kind and since when, with
   a link to its status (each kind's results in so far). **Check now** checks what the page shows (Google Maps,
-  Google search or AI answers; everything on the overview and competitors) and offers the other kinds in the same
+  Google search or AI answers; everything on the dashboard and competitors) and offers the other kinds in the same
   drawer. A kind already running is skipped, never run twice.
-- **Overview** (`/seo/overview`): a row of four figures, one per check with its icon and a small picture of its data in that check's colour (a bar for the share of the area, a square per keyword or answer, competitors split by channel), each with
-  its change over 30 days and opening its page; then **What to do next**, with **Behind the numbers** beside it (a
-  section per check, titled and with its columns named: the first keywords on Maps and search, each assistant, who
-  leads each channel, and the Google profile's results: calls, website clicks, direction requests,
-  views, and the searches that showed it). On a phone the figures sit two by two and the suggestions come straight after.
 - **Pages are a list, then deep pages.** A section page is its header (one short line) and one table with everything
   known per row; a row opens a full page for that item, with breadcrumbs back up (SEO › section › item). No drawers
   or view switches hide detail: a deep page shows all of it, top to bottom.
-- **Google Maps ranking** (`/seo/maps`): the header line leads with how much of the area sees you in the top 3 across all
-  keywords and its change in 30 days. Then one table of every keyword with that share as a percentage beside its grid
+- **Google Maps ranking** (`/seo/maps`): the header line says what was measured (the grid's spots and radius); the
+  scorecard leads with how much of the area sees you in the top 3 across all keywords and its change in 30 days. Then one table of every keyword with that share as a percentage beside its grid
   (the count of spots on hover, the change in 30 days in points), your rank at the business itself (the grid's middle
   spot), average rank, and who leads the area with their share (opening their business page). Columns sort by keyword,
   top 3, rank at the business and average rank, keywords on their first scan staying last; each column header has an (i)
@@ -85,24 +111,32 @@ changes what checks cost and links the Google profile.
   a last row with each assistant's total, and the sites answers lean on most. A question (`/seo/ai/:questionId`) shows
   a card per assistant with its mark: whether it names you and where, its answer with your name highlighted, who else
   it named, and what it cited.
-- **Competitors** (`/seo/competitors`): per channel (a filter above the table), who's ahead of you on how many keywords
-  and where they beat you most, the ones ahead first and the rest saying "Not ahead", with a totals row; add one by
-  hand, or hide or unhide one. A competitor (`/seo/competitors/:id`) is one card with a section per channel they show
-  up in, their result beside yours for every keyword or question (the ones they win first, marked), each linking to
-  that keyword's page (on Maps, drawn for them); the channels they don't show up in are named in one line under it,
-  and their Google profile is linked beside the badges when they have one.
-- **Settings** (`/seo/settings`): one card of sections (business details; checks within the Plan, with the grid's shape and each assistant's mark; the Google profile link; pause; remove), each with its one action, and the grid size and reach edited with the same map preview as setup. With two or more Locations, a list beside the settings picks which one you're viewing, and
+- **Competitors** (`/seo/competitors`): the few that matter, not everyone. The businesses ahead of you most across all
+  three channels together, up to five, plus any added by hand (`results/gaps.ts`); each row says how often it's ahead
+  per channel and how many gaps it has on you. A link under it opens the full list (`?channel=`): per channel (a
+  filter above the table), who's ahead of you on how many keywords and where they beat you most, the ones ahead first
+  and the rest saying "Not ahead", with a totals row; add one by hand, or hide or unhide one. A competitor
+  (`/seo/competitors/:id`) opens on a tile per channel (how often they're ahead, in the channel's colour), then **They
+  have, you don't**: their Google Business Profile beside yours (reviews, new
+  reviews a month, rating, categories, a website, a claimed profile; a fact either side lacks is left out), each gap
+  with what to do about it and, for categories, the Action plan's fix when there is one; then **Where you're ahead**.
+  Counts are drawn as a pair of bars, them in the competitors' colour and you in the brand's. Under those, one card
+  with a section per channel they show up in, their result beside yours for every keyword or question (the ones they
+  win first, marked), each linking to that keyword's page (on Maps, drawn for them); their Google Business Profile is
+  linked beside the badges when they have one. The comparison uses only what's already gathered; their service pages, posts and
+  directory listings aren't compared, since that would need requests per competitor.
+- **Settings** (`/seo/settings`): one card of sections (business details; checks within the Plan, with the grid's shape and each assistant's mark; the Google Business Profile link; Autopilot, the same two choices as setup's step, saved as each is changed and applying to every Location; pause; remove), each with its one action, and the grid size and reach edited with the same map preview as setup. With two or more Locations, a list beside the settings picks which one you're viewing, and
   Select pauses, resumes or removes several together.
 - **Action plan** (`/seo/plan`): every open suggestion, most useful first, from every source: the site audit, key
-  pages, the Google profile (categories, description, posts), what to track, and where to get listed. Two filters: the check it should
+  pages, the Google Business Profile (categories, description, posts), what to track, and where to get listed. Two filters: the check it should
   move (`?helps=maps|keywords|ai`, where each Rankings page's "· 3 actions" link lands; a site fix moving two checks
   shows under both) and where it came from (`?from=audit|key_pages|profile|tracking|listings`). Done in the last 30 days is
-  listed under it, with Undo. The overview shows the first three, with "All 12 actions" and the site's health in its line.
+  listed under it, with Undo. The dashboard shows the first three.
 - **Site audit** (`/seo/site-audit`): one table of each kind of issue the latest audit of the Location's website found,
   worst first: severity, how many pages (or services, or AI crawlers) it's on, the change since the audit before, the
   checks it holds back, and where its fix stands in the Action plan. The header's line is the site's health (0 to
   100). An issue (`/seo/site-audit/:code`) shows why it matters, how to fix it with what to paste (local business
-  markup built from the Location and its Google profile, robots.txt lines, an llms.txt), since when it's been found,
+  markup built from the Location and its Google Business Profile, robots.txt lines, an llms.txt), since when it's been found,
   and every page it's on, with Mark as done. **Audit now** in the header crawls the site; scheduled cycles audit it
   once a week at most. A Location with no website has nothing to audit and says so.
 - **Key pages** (Site audit → Key pages, `/seo/site-audit?view=key-pages`): the pages of the website the Location most
@@ -128,7 +162,7 @@ numbers as the pages, for members whose Role has SEO's View (ADR 0036, `modules/
 | Tool | Answers |
 |---|---|
 | `seo.list_locations` | the businesses tracked, where checks run and how often |
-| `seo.overview` | where a business stands on each channel, with changes over 30 days, and its Google profile's results |
+| `seo.overview` | where a business stands on each channel, with changes over 30 days, and its Google Business Profile's results |
 | `seo.maps_rankings` | each Maps keyword: top-3 spots on the grid, average position, change, who is first |
 | `seo.maps_keyword` | one Maps keyword's board: who ranks, with rating, reviews and categories |
 | `seo.search_rankings` | each search keyword: searches a month, position, change, who is first, map pack and AI Overview |
@@ -150,7 +184,7 @@ the Action plan), and it can be undone.
 |---|---|
 | `seo.track_keyword` | tracking a keyword on Google Maps and Google search (refused when it's tracked already) |
 | `seo.track_question` | asking the AI assistants a question (refused when it's asked already) |
-| `seo.apply_suggestion` | applying a suggestion by its id; a Google profile change or post also needs Publish |
+| `seo.apply_suggestion` | applying a suggestion by its id; a Google Business Profile change or post also needs Publish |
 
 Website fixes, links to add and listings are done by hand, so the assistant can't apply them: it gives the steps and says to mark
 it done on the Action plan. However a suggestion's Task is applied or undone (the Action plan, Automation, the chat),
@@ -251,7 +285,7 @@ Run with its cost, one provider task, collection by pingback or the every-minute
    usual problems, and links its pages the way a small site does.
 2. **Issues** (`modules/seo/src/audit/issues.ts`, pure): the facts become issues in five groups (local signals, AI
    readiness, crawl and index, on-page, speed), each with a severity and the checks it holds back. Local signals
-   compare the site with the business: its phone against the Google profile's, and a page for each tracked service.
+   compare the site with the business: its phone against the Google Business Profile's, and a page for each tracked service.
    **Health** is 100 less 10 per kind of error, 4 per warning and 1 per notice, however many pages each is on.
 3. **Fixes** (`audit/fixes.ts`, pure): steps per issue, and what to paste where the business's facts are enough.
 4. **Filing** (`checks/file-audit.ts`): `site_audits` (the audit and its health), `audit_pages` (each page and its
