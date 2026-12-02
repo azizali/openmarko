@@ -700,12 +700,13 @@ export function seoRoutes(ctx: AppContext) {
       )
       .post(
         "/locations/:locationId/reviews/:reviewId/draft",
-        async ({ caller, params }) => {
+        async ({ caller, params, body }) => {
           await gate(caller, "publish");
-          return draftReply(ctx, await getLocation(ctx, caller.orgId, params.locationId), params.reviewId);
+          return draftReply(ctx, await getLocation(ctx, caller.orgId, params.locationId), params.reviewId, body?.note);
         },
         {
           params: reviewParams,
+          body: t.Optional(t.Object({ note: t.Optional(t.String({ maxLength: 500 })) })),
           detail: { summary: "A draft reply to one review, written by a model when one is set up (nothing is sent)" },
         },
       )

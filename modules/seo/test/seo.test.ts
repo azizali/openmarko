@@ -641,6 +641,13 @@ describe("todos", () => {
     const plain = await call("POST", `${url}/${poor.id}/draft`, { headers: owner.headers });
     expect(plain.body.by).toBe("template");
     expect(plain.body.text).toContain("Hi Marcus,");
+    expect(plain.body.text).toContain("Keeping you waiting"); // it answers what the review is about
+    const praised = before.reviews.find((r: { comment: string | null }) => r.comment?.includes("Friendly team"));
+    const warm = (await call("POST", `${url}/${praised.id}/draft`, { headers: owner.headers })).body.text;
+    expect(warm).toContain("kind words");
+    expect(warm).not.toContain("Keeping you waiting");
+    const noted = await call("POST", `${url}/${poor.id}/draft`, { headers: owner.headers, body: { note: "Offer a free re-check." } });
+    expect(noted.body.text).toContain("Offer a free re-check.");
     let prompt = "";
     t.ctx.textModel = {
       complete: async (q) => {
@@ -652,6 +659,8 @@ describe("todos", () => {
       const drafted = await call("POST", `${url}/${poor.id}/draft`, { headers: owner.headers });
       expect(drafted.body).toMatchObject({ by: "model" });
       expect(prompt).toContain("Waited well past my appointment");
+      expect(prompt).toContain("We're glad to see you again"); // how the business has replied before, to match its voice
+      expect(prompt).toContain("Business: ");
       t.ctx.textModel = { complete: async () => "" };
       expect((await call("POST", `${url}/${poor.id}/draft`, { headers: owner.headers })).body.by).toBe("template");
     } finally {

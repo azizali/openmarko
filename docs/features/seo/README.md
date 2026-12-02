@@ -352,14 +352,19 @@ with no Google call. The code is drawn in the browser (`pages/seo/qr.ts`, the `u
 is sent anywhere. Asking customers by text or email is planned.
 
 **Reviews (Improve → Reviews, `/seo/reviews`).** With the profile linked, the newest reviews (up to 200, read from
-Google each time through the v4 reviews API; nothing is stored) with the profile's average and total, filtered to those
-with no reply, those replied to, or all. Someone who may publish replies in the page: **Reply** opens a box, **Draft
-with AI** (`POST …/reviews/:id/draft`) fills it from the review, and **Post reply** (`PUT …/reviews/:id/reply`) sends it
+Google each time through the v4 reviews API; nothing is stored) with the profile's average and total. They can be
+filtered by reply (no reply, replied, all), by stars (any of 1 to 5, each with its count), by time (7, 30, 90 days, a
+year) and by words in the name, review or reply, and ordered newest, oldest, lowest or highest first; the filters work on
+the reviews read, in the browser. Someone who may publish replies in the page: **Reply** opens a box, **Draft
+with AI** (`POST …/reviews/:id/draft`) fills it from the review, an optional note from the person replying ("offer a free
+re-check") and what it knows of the business, and **Post reply** (`PUT …/reviews/:id/reply`) sends it
 under the business's name at once; a reply can be changed (the same call) or removed (`DELETE`, with Undo, which
 posts it again). A model writes the draft when the ai module has one set up (the kernel's `textModelOf`, metered like
-a chat message; the review text is passed as data, not instructions); without one, or when its answer is unusable,
-`reviews/draft.ts` writes plain wording by stars: thanks for four and five, an invitation to talk for three and below,
-never a promise of a refund. A draft only fills the box. Replies are up to 3,000 characters (`reviews/reply.ts`). Google's
+a chat message). It is given the business (category, city, services, description), up to three replies the business has
+already posted, to match its voice, and the review itself as data, not instructions, and is told to answer what this
+customer said and not to open with "Thank you for your feedback". Without a model, or when its answer is unusable,
+`reviews/draft.ts` writes plain wording from the review: by stars, and by what it mentions first (the wait, the price,
+the staff, parking and so on), with the note added. It never promises a refund. A draft only fills the box. Replies are up to 3,000 characters (`reviews/reply.ts`). Google's
 address for a review never reaches the page: the server builds it from the Location's own profile and the review's id,
 so a reply can only go to a review of this Location. Activity records each reply, change and removal. Not linked: the page
 says so, offers the link, and still shows the review link and code.

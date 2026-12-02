@@ -80,11 +80,31 @@ const log = (ctx: AppContext, l: LocationRow, by: string | null, summary: string
     }),
   );
 
-/** A draft reply to one review (nothing is sent), and who wrote it. */
-export async function draftReply(ctx: AppContext, l: LocationRow, id: string) {
-  const review = await reviewOf(ctx, l, id);
+/**
+ * A draft reply to one review (nothing is sent), and who wrote it. It draws on the business (what it is, where, what it
+ * offers), on how it has replied to other reviews, and on a note from the person replying.
+ */
+export async function draftReply(ctx: AppContext, l: LocationRow, id: string, note?: string) {
+  const page = await readReviews(ctx, l);
+  const review = page.reviews.find((r) => idOf(r.name) === id);
+  if (!review) throw notFound("That review");
   const profile = await readProfile(ctx, l);
-  return suggestReply(ctx, l.organizationId, { name: l.name, phone: profile?.phone ?? null }, review);
+  const voice = page.reviews.flatMap((r) => (r.reply && r !== review ? [r.reply.comment] : [])).slice(0, 3);
+  return suggestReply(
+    ctx,
+    l.organizationId,
+    {
+      name: l.name,
+      phone: profile?.phone ?? null,
+      category: profile?.primaryCategory ?? null,
+      city: l.city,
+      services: [...new Set([...l.services, ...(profile?.services.map((s) => s.label) ?? [])])],
+      about: profile?.description ?? null,
+      voice,
+    },
+    review,
+    { note },
+  );
 }
 
 /** Posts the reply, or replaces the one the review has. */

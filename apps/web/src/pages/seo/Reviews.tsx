@@ -4,7 +4,7 @@
 // and QR code for asking customers to review. Linking the profile is in Search settings.
 import { useState } from "react";
 import { Sparkles, Star } from "lucide-react";
-import { Badge, Button, Callout, Card, Empty, Segmented, Textarea } from "../../components/ui";
+import { Badge, Button, Callout, Card, Empty, Input, SearchInput, Segmented, Select, Textarea, cn } from "../../components/ui";
 import { Feedback, LoadError, useFeedback, useToast } from "../../components/Feedback";
 import { messageOf } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
@@ -38,12 +38,14 @@ function ReplyBox({ review, onClose, onSaved }: { review: Review; onClose: () =>
   const fb = useFeedback(true);
   const [text, setText] = useState(review.reply?.comment ?? "");
   const [by, setBy] = useState<"model" | "template" | null>(null);
+  // What the draft should say that the review alone doesn't tell it ("offer a free re-check").
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState<"draft" | "post" | null>(null);
   const one = () => locationApi(orgId, location.id).reviews({ reviewId: review.id });
 
   const draft = async () => {
     setBusy("draft");
-    const r = await one().draft.post();
+    const r = await one().draft.post({ note: note.trim() || undefined });
     setBusy(null);
     if (r.error) return void fb.fail(messageOf(r.error), "Could not draft");
     setText(r.data.text);
@@ -68,6 +70,14 @@ function ReplyBox({ review, onClose, onSaved }: { review: Review; onClose: () =>
         aria-label={`Reply to ${review.reviewer}'s review`}
         placeholder="Thank them, or say how you'll put it right."
         className="w-full"
+      />
+      <Input
+        size="sm"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        maxLength={500}
+        placeholder="Optional: something the draft should say, like “offer a free re-check”"
+        aria-label="What the draft should say"
       />
       {by && (
         <Callout>
@@ -161,15 +171,75 @@ function ReviewRow({ review, canReply, onSaved }: { review: Review; canReply: bo
 }
 
 type Show = "open" | "replied" | "all";
+type When = "all" | "7" | "30" | "90" | "365";
+type Sort = "newest" | "oldest" | "lowest" | "highest";
+
+const whenLabels: Record<When, string> = {
+  all: "Any time",
+  "7": "Last 7 days",
+  "30": "Last 30 days",
+  "90": "Last 90 days",
+  "365": "Last year",
+};
+const sortLabels: Record<Sort, string> = {
+  newest: "Newest first",
+  oldest: "Oldest first",
+  lowest: "Lowest rating first",
+  highest: "Highest rating first",
+};
+
+/** The reviews that pass every filter, in the order asked for. */
+function filtered(
+  reviews: Review[],
+  f: { show: Show; stars: Set<number>; when: When; sort: Sort; text: string },
+  now = Date.now(),
+): Review[] {
+  const since = f.when === "all" ? 0 : now - Number(f.when) * 86_400_000;
+  const text = f.text.trim().toLowerCase();
+  return reviews
+    .filter(
+      (r) =>
+        (f.show === "all" || (f.show === "open" ? !r.reply : !!r.reply)) &&
+        (f.stars.size === 0 || f.stars.has(r.stars)) &&
+        new Date(r.createdAt).getTime() >= since &&
+        (!text || `${r.reviewer} ${r.comment ?? ""} ${r.reply?.comment ?? ""}`.toLowerCase().includes(text)),
+    )
+    .toSorted((a, b) =>
+      f.sort === "oldest"
+        ? a.createdAt.localeCompare(b.createdAt)
+        : f.sort === "lowest"
+          ? a.stars - b.stars || b.createdAt.localeCompare(a.createdAt)
+          : f.sort === "highest"
+            ? b.stars - a.stars || b.createdAt.localeCompare(a.createdAt)
+            : b.createdAt.localeCompare(a.createdAt),
+    );
+}
+
+/** Whether anything besides the reply tab narrows the list. */
+const narrowedBeyondReply = (stars: Set<number>, when: When, text: string) => stars.size > 0 || when !== "all" || !!text.trim();
 
 export default function Reviews() {
   const { orgId, location, can } = useSeo();
   const go = useSeoNavigate();
   const data = useLoad(() => locationApi(orgId, location.id).reviews.get(), [orgId, location.id, location.profileName]);
   const [show, setShow] = useState<Show>("open");
+  const [stars, setStars] = useState<Set<number>>(new Set());
+  const [when, setWhen] = useState<When>("all");
+  const [sort, setSort] = useState<Sort>("newest");
+  const [text, setText] = useState("");
   const v = data.data;
   const linked = v?.linked ? v : null;
-  const shown = linked?.reviews.filter((r) => (show === "all" ? true : show === "open" ? !r.reply : !!r.reply)) ?? [];
+  const shown = linked ? filtered(linked.reviews, { show, stars, when, sort, text }) : [];
+  const narrowed = show !== "open" || stars.size > 0 || when !== "all" || sort !== "newest" || !!text.trim();
+  const clear = () => {
+    setShow("open");
+    setStars(new Set());
+    setWhen("all");
+    setSort("newest");
+    setText("");
+  };
+  const starCount = (n: number) => linked?.reviews.filter((r) => r.stars === n).length ?? 0;
+  const toggleStar = (n: number) => setStars((s) => (s.has(n) ? new Set([...s].filter((x) => x !== n)) : new Set([...s, n])));
   return (
     <>
       <SeoHeader
@@ -198,25 +268,91 @@ export default function Reviews() {
                   </div>
                   <p className="mt-1 text-[12.5px] text-muted">{linked.total.toLocaleString("en-US")} reviews on Google</p>
                 </div>
-                <Segmented<Show>
-                  label="Which reviews"
-                  value={show}
-                  onChange={setShow}
-                  options={[
-                    { id: "open", label: `No reply (${linked.unanswered})` },
-                    { id: "replied", label: `Replied (${linked.shown - linked.unanswered})` },
-                    { id: "all", label: `All (${linked.shown})` },
-                  ]}
-                />
               </div>
+              {linked.shown > 0 && (
+                <div className="space-y-3 border-b border-line px-4 py-3 sm:px-5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Segmented<Show>
+                      label="Which reviews"
+                      value={show}
+                      onChange={setShow}
+                      options={[
+                        { id: "open", label: `No reply (${linked.unanswered})` },
+                        { id: "replied", label: `Replied (${linked.shown - linked.unanswered})` },
+                        { id: "all", label: `All (${linked.shown})` },
+                      ]}
+                    />
+                    <div role="group" aria-label="Stars" className="flex gap-1">
+                      {[5, 4, 3, 2, 1].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          aria-pressed={stars.has(n)}
+                          disabled={starCount(n) === 0 && !stars.has(n)}
+                          onClick={() => toggleStar(n)}
+                          className={cn(
+                            "inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[13px] transition-colors disabled:opacity-40 pointer-coarse:h-9",
+                            stars.has(n) ? "border-fg bg-fg text-bg" : "border-line text-muted hover:bg-hover hover:text-fg",
+                          )}
+                        >
+                          {n}
+                          <Star size={12} aria-hidden className={stars.has(n) ? "fill-current" : "fill-warn text-warn"} />
+                          <span className="num text-[12px] opacity-70">{starCount(n)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SearchInput
+                      size="sm"
+                      value={text}
+                      onChange={(e) => setText(e.target.value)}
+                      placeholder="Search names and words"
+                      aria-label="Search reviews"
+                      className="w-56 max-w-full"
+                    />
+                    <Select size="sm" value={when} onChange={(e) => setWhen(e.target.value as When)} aria-label="When">
+                      {(Object.keys(whenLabels) as When[]).map((k) => (
+                        <option key={k} value={k}>
+                          {whenLabels[k]}
+                        </option>
+                      ))}
+                    </Select>
+                    <Select size="sm" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Order">
+                      {(Object.keys(sortLabels) as Sort[]).map((k) => (
+                        <option key={k} value={k}>
+                          {sortLabels[k]}
+                        </option>
+                      ))}
+                    </Select>
+                    {narrowed && (
+                      <Button size="sm" variant="ghost" onClick={clear}>
+                        Clear filters
+                      </Button>
+                    )}
+                    <span className="num ml-auto text-[12.5px] text-muted" aria-live="polite">
+                      {shown.length} of {linked.shown}
+                    </span>
+                  </div>
+                </div>
+              )}
               {shown.length === 0 ? (
                 <Empty
                   icon={<Star size={28} aria-hidden />}
-                  title={linked.shown === 0 ? "No reviews yet" : show === "open" ? "Every review has a reply" : "Nothing here"}
+                  title={linked.shown === 0 ? "No reviews yet" : "No reviews match"}
                   sub={
                     linked.shown === 0
                       ? "Ask a few happy customers with the link or code below."
-                      : "Reviews you reply to, and ones you haven't, show under their own tabs."
+                      : show === "open" && !narrowedBeyondReply(stars, when, text)
+                        ? "Every review has a reply."
+                        : "Try fewer filters."
+                  }
+                  action={
+                    linked.shown > 0 && narrowed ? (
+                      <Button size="sm" onClick={clear}>
+                        Clear filters
+                      </Button>
+                    ) : undefined
                   }
                 />
               ) : (
