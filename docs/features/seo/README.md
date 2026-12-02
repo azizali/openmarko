@@ -38,7 +38,9 @@ changes what checks cost and links the Google Business Profile.
      kept by default; remove one, add another nearby, or find one by name); and **what to track**, one tab each for
      Google Maps, Google search and AI questions, about six of each ticked within the Plan, with a row to add your own.
      A first visit saves the profile's first three categories and its own city as the starting point, and the ideas
-     are built from them; changing categories, areas or services offers **Update ideas**. **How it's checked** is
+     are built from them; changing categories, areas or services offers **Update ideas**. The provider's ideas leave out
+     searches for the business's own name (and typos of it), and on Google search keep only those that name a place or
+     read as a full question. **How it's checked** is
      folded to one line. **Looks right** saves the business and its checks; the picks are kept for the browser tab.
   3. **Connect**: optionally the Google Business Profile.
   4. **Approvals**: what Marko may do on its own, per action: tracking new keywords and questions (`seo.track`,
@@ -209,7 +211,8 @@ unlimited: any phrase a customer might search. A category is where a keyword ide
 3. The person picks the **categories** and **cities** to track (defaults: the first three categories its profile lists, and its city;
    the rest are offered as one-click additions). Both are picked from Google's own lists, kept in the public catalog
    (`modules/seo/src/catalog/`) and refreshed monthly through `places.details`; only a name in a list is accepted,
-   and without a list any text is.
+   and without a list any text is. A list a stub provider made up is marked `stub` and fetched again as soon as a live
+   provider answers, so connecting live never leaves the stub's market behind.
    - **Categories** (`seo.place_categories`, with how many businesses list each): typing searches it, most listed first.
      Only Google Business categories are offered, never Google Places type names, and catch-alls Google lists
      ("Services", "Store") are left out. Categories sharing a word with the business's own are offered as "related".

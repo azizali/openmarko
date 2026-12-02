@@ -50,19 +50,24 @@ export function rowsFor(countryCode: string, locations: PlaceLocation[]): Row[] 
 export async function cityCatalog(ctx: AppContext, orgId: string, countryCode: string): Promise<City[]> {
   const where = eq(placeCities.countryCode, countryCode);
   const [row] = await ctx.db
-    .select({ n: sql<number>`count(*)::int`, newest: sql<Date | null>`max(${placeCities.fetchedAt})` })
+    .select({
+      n: sql<number>`count(*)::int`,
+      newest: sql<Date | null>`max(${placeCities.fetchedAt})`,
+      stub: sql<boolean>`coalesce(bool_or(${placeCities.stub}), false)`,
+    })
     .from(placeCities)
     .where(where);
   await refreshStale(
-    { n: row?.n ?? 0, newest: row?.newest ?? null },
+    { n: row?.n ?? 0, newest: row?.newest ?? null, stub: row?.stub ?? false },
     async () => {
       const asked = await invoke<{ locations: PlaceLocation[] }>(ctx, orgId, "places.details", { op: "locations", countryCode });
-      return rowsFor(countryCode, asked.output.locations);
+      return { rows: rowsFor(countryCode, asked.output.locations), stub: asked.mode === "stub" };
     },
-    (rows) =>
+    (rows, stub) =>
       ctx.db.transaction(async (tx) => {
         await tx.delete(placeCities).where(where);
-        for (let i = 0; i < rows.length; i += 1000) await tx.insert(placeCities).values(rows.slice(i, i + 1000));
+        for (let i = 0; i < rows.length; i += 1000)
+          await tx.insert(placeCities).values(rows.slice(i, i + 1000).map((r) => ({ ...r, stub })));
       }),
   );
   return ctx.db.select().from(placeCities).where(where);

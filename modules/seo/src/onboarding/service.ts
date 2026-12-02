@@ -21,7 +21,7 @@ import { linkLocationProfile, profileConnection } from "../profile/service";
 import { normalizeTerm } from "../lib/text";
 import { categoryCatalog, exactCategory, matchCategories, relatedCategories } from "../catalog/categories";
 import { cityCatalog, matchCities, resolveCity, searchName, type City } from "../catalog/cities";
-import { isRelevant, keywordSeeds, mapsTerms, meaningless, organicTerms, questionsFor, withoutPlace } from "./ideas";
+import { brandWords, isBranded, isRelevant, keywordSeeds, mapsTerms, meaningless, organicTerms, questionsFor, withoutPlace } from "./ideas";
 import { metricsFor, type Metric } from "../catalog/keywords";
 import { regionOfAddress } from "../catalog/regions";
 
@@ -191,7 +191,8 @@ export async function ideasFor(ctx: AppContext, orgId: string, locationId: strin
     // None picked: the business's own Google category when the list knows it, else a generic search.
     const catalog = await categoryCatalog(ctx, orgId).catch(() => []);
     const own = [place?.primaryCategory, ...(place?.categories ?? [])].map((c) => (c ? exactCategory(catalog, c) : null)).find(Boolean);
-    categories.push((own ?? "business").toLowerCase());
+    // Google's own wording for the business, even when the list lacks it, before a bare "business".
+    categories.push((own ?? place?.primaryCategory ?? place?.categories?.[0] ?? "business").toLowerCase());
   }
   if (!cities.length && l.city) cities.push(l.city.toLowerCase());
   const city = cities[0] ?? "";
@@ -209,9 +210,11 @@ export async function ideasFor(ctx: AppContext, orgId: string, locationId: strin
     return null;
   });
   const fromProvider = new Map<string, KeywordIdea>();
+  // The site ranks for its own name ("jj fish", "jnj"): those are searches for the business, not keywords to win.
+  const brand = brandWords([l.name, place?.name ?? "", site?.domain ?? ""], picked);
   for (const i of asked?.output.ideas ?? []) {
     const term = normalizeTerm(i.term);
-    if (term && isRelevant(term, picked)) fromProvider.set(term, { ...i, term });
+    if (term && isRelevant(term, picked) && !isBranded(term, brand)) fromProvider.set(term, { ...i, term });
   }
 
   // The places to take out of a term to say what it's about: the chosen cities, and the business's own town, state

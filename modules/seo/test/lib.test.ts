@@ -111,3 +111,21 @@ describe("plays", () => {
     }
   });
 });
+
+describe("reference lists made up by a stub", () => {
+  test("a stored stub list is fetched again, a stored live one is kept for the month", async () => {
+    const { refreshStale } = await import("../src/catalog/fresh");
+    const now = new Date();
+    const get = async (stub: boolean) => {
+      let saved = null as { rows: string[]; stub: boolean } | null;
+      await refreshStale(
+        { n: 3, newest: now, stub },
+        async () => ({ rows: ["a"], stub: false }),
+        async (rows, s) => void (saved = { rows, stub: s }),
+      );
+      return saved;
+    };
+    expect(await get(true)).toEqual({ rows: ["a"], stub: false });
+    expect(await get(false)).toBeNull();
+  });
+});

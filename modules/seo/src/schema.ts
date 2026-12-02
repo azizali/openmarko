@@ -47,6 +47,8 @@ export const placeCategories = seo.table("place_categories", {
   name: text("name").primaryKey(),
   /** How many businesses Google lists under it: the order categories are offered in. */
   businesses: integer("businesses").notNull().default(0),
+  /** True when a stub provider made this row up: a list like that is fetched again as soon as a live provider is there. */
+  stub: boolean("stub").notNull().default(false),
   fetchedAt: at("fetched_at")
     .notNull()
     .default(sql`now()`),
@@ -67,6 +69,8 @@ export const placeCities = seo.table(
     /** The state or region the place is in (full name), for ranking places near the business first. */
     region: text("region"),
     type: text("type").notNull(),
+    /** True when a stub provider made this row up (see placeCategories). */
+    stub: boolean("stub").notNull().default(false),
     fetchedAt: at("fetched_at")
       .notNull()
       .default(sql`now()`),

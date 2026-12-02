@@ -86,6 +86,37 @@ export function questionsFor({ categories, cities, services }: Focus, where: str
   ];
 }
 
+/** Edit distance up to 1: "jnj" and "jjs" are both one step from "jj". */
+const nearly = (a: string, b: string) => {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  const [long, short] = a.length > b.length ? [a, b] : [b, a];
+  return long.slice(i + 1) === short.slice(i);
+};
+
+/**
+ * The words that are the business's own name ("jj"; "fish" is not, it says what it sells), from its name and domain, less
+ * any word that is also about what it does. A search with one of them, or a typo of one, is a search for the business.
+ */
+export function brandWords(names: string[], { categories, services }: Focus): Set<string> {
+  const about = new Set([...categories, ...services].flatMap(wordsOf));
+  const words = names.flatMap((n) =>
+    n
+      .toLowerCase()
+      .replace(/\.(com|net|org|co|us|biz)\b.*/, "")
+      .split(/[^a-z0-9]+/),
+  );
+  return new Set(
+    words.filter((w) => w.length >= 2 && !filler.has(w) && !about.has(w) && !(w.length > 3 && about.has(w.replace(/s$/, "")))),
+  );
+}
+
+/** Whether a term is a search for the business itself ("jj fish", "jnj", "jjs chicken"): never worth tracking as a keyword. */
+export const isBranded = (term: string, brand: Set<string>) =>
+  term.split(/[^a-z0-9]+/).some((w) => w.length >= 2 && [...brand].some((b) => w === b || (b.length <= 4 && nearly(w, b))));
+
 /** A term with the places in it taken out: "exterminator austin tx" is "exterminator". */
 export function withoutPlace(term: string, geo: Set<string>): string {
   return term
@@ -111,12 +142,14 @@ export function mapsTerms({ categories, services }: Focus, ideas: string[], geo:
  * mice in walls"). Every category and service in every city, "best … in …", and the provider's ideas about the business.
  */
 export function organicTerms({ categories, cities, services }: Focus, ideas: string[]): string[] {
+  // A provider idea is kept when it names a place, or is long enough to be a question; "chicken wings" ranks nowhere local.
+  const local = (t: string) => t.includes("near me") || cities.some((c) => t.includes(c)) || t.split(" ").length >= 4;
   const own = [...categories, ...services.slice(0, 6)];
   return [
     ...new Set([
       ...cities.flatMap((city) => own.map((x) => `${x} ${city}`)),
       ...cities.slice(0, 2).flatMap((city) => categories.slice(0, 2).map((c) => `best ${c} in ${city}`)),
-      ...ideas,
+      ...ideas.filter(local),
     ]),
   ].filter((t) => !meaningless(withoutCities(t, cities)));
 }

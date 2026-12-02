@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { isRelevant, keywordSeeds, mapsTerms, meaningless, organicTerms, questionsFor, withoutPlace } from "../src/onboarding/ideas";
+import {
+  brandWords,
+  isBranded,
+  isRelevant,
+  keywordSeeds,
+  mapsTerms,
+  meaningless,
+  organicTerms,
+  questionsFor,
+  withoutPlace,
+} from "../src/onboarding/ideas";
 
 const pest = {
   categories: ["pest control service", "exterminator"],
@@ -66,5 +76,23 @@ describe("what Setup suggests", () => {
     const withVague = { ...pest, services: ["services", ...pest.services] };
     expect(mapsTerms(withVague, ["services austin tx", "services near me"], geo)).not.toContain("services");
     expect(organicTerms(withVague, ["services austin"]).filter((t) => /^services( |$)/.test(t))).toEqual([]);
+  });
+
+  test("searches for the business's own name are not keywords, typos of it included", () => {
+    const fish = { categories: ["fish and chips restaurant"], cities: ["bolingbrook"], services: ["chicken wings"] };
+    const brand = brandWords(["JJ Fish & Chicken", "", "jjfish.com"], fish);
+    expect(brand.has("jj")).toBe(true);
+    expect(brand.has("chicken")).toBe(false);
+    for (const t of ["jj fish", "jnj", "jjs", "jjs chicken bolingbrook"]) expect(isBranded(t, brand)).toBe(true);
+    for (const t of ["fish and chips bolingbrook", "wings near me", "chicken wings"]) expect(isBranded(t, brand)).toBe(false);
+  });
+
+  test("Google search keeps provider ideas that name a place or are a full question, not bare generic terms", () => {
+    const fish = { categories: ["fish restaurant"], cities: ["bolingbrook"], services: [] };
+    const organic = organicTerms(fish, ["chicken wings", "fried fish bolingbrook", "where to get fried fish near me", "wings"]);
+    expect(organic).toContain("fried fish bolingbrook");
+    expect(organic).toContain("where to get fried fish near me");
+    expect(organic).not.toContain("chicken wings");
+    expect(organic).not.toContain("wings");
   });
 });

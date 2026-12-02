@@ -33,21 +33,29 @@ const catchAll = new Set([
 /** Every category, most listed first, fetching the list first when it's missing or a month old. */
 export async function categoryCatalog(ctx: AppContext, orgId: string): Promise<string[]> {
   const [row] = await ctx.db
-    .select({ n: sql<number>`count(*)::int`, newest: sql<Date | null>`max(${placeCategories.fetchedAt})` })
+    .select({
+      n: sql<number>`count(*)::int`,
+      newest: sql<Date | null>`max(${placeCategories.fetchedAt})`,
+      stub: sql<boolean>`coalesce(bool_or(${placeCategories.stub}), false)`,
+    })
     .from(placeCategories);
   await refreshStale(
-    { n: row?.n ?? 0, newest: row?.newest ?? null },
+    { n: row?.n ?? 0, newest: row?.newest ?? null, stub: row?.stub ?? false },
     async () => {
       const asked = await invoke<{ categories: { name: string; businesses: number }[] }>(ctx, orgId, "places.details", {
         op: "categories",
       });
       const unique = new Map(asked.output.categories.map((c) => [c.name.trim(), c.businesses]));
-      return [...unique].filter(([name]) => name).map(([name, businesses]) => ({ name, businesses }));
+      return {
+        rows: [...unique].filter(([name]) => name).map(([name, businesses]) => ({ name, businesses })),
+        stub: asked.mode === "stub",
+      };
     },
-    (rows) =>
+    (rows, stub) =>
       ctx.db.transaction(async (tx) => {
         await tx.delete(placeCategories);
-        for (let i = 0; i < rows.length; i += 1000) await tx.insert(placeCategories).values(rows.slice(i, i + 1000));
+        for (let i = 0; i < rows.length; i += 1000)
+          await tx.insert(placeCategories).values(rows.slice(i, i + 1000).map((r) => ({ ...r, stub })));
       }),
   );
   const all = await ctx.db.select({ name: placeCategories.name }).from(placeCategories).orderBy(desc(placeCategories.businesses));
