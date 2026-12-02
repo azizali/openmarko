@@ -8,6 +8,7 @@
 //   services     services you offer that your profile doesn't list, each with a description      → profile_change
 //   question     Google's "People also ask" for your keywords                                  → track_question
 //   post         you haven't posted on the profile in a month (profile linked)                 → post
+//   reviews      some of your newest Google reviews have no reply (profile linked)             → review_replies
 //   site         the latest site audit's errors and warnings, one per kind of issue            → site_fix
 //   link         pages about a key page's keywords that don't link to it                     → add_link
 // When the Organization's Auto-apply is On for a to-do's action, it's applied straight away, unless it's done by
@@ -23,6 +24,7 @@ import { autoApplyFor } from "@app/automation";
 import { invoke, type KeywordIdea, type Profile } from "@app/integrations";
 import { getLocation, type LocationRow } from "../locations/service";
 import { readProfile } from "../profile/service";
+import { listReviews } from "../reviews/service";
 import {
   activeKeywords,
   activeQuestions,
@@ -340,6 +342,45 @@ async function postRule(ctx: AppContext, c: Context): Promise<Draft<"post">[]> {
   ];
 }
 
+/**
+ * Reviews with no reply, among the newest the profile lists. One to-do per Location while any is left: it takes the
+ * latest counts while open (its fingerprint stays), and once every one has a reply it expires, so the next unanswered
+ * review starts a new one. A new to-do is named for the newest unanswered review, so dismissing it stays dismissed
+ * until a review newer than that one comes in. Null when the reviews couldn't be read: nothing is added or expired.
+ */
+async function reviewRule(ctx: AppContext, c: Context): Promise<Draft<"review_replies">[] | null> {
+  if (!c.profile) return null;
+  const view = await listReviews(ctx, c.l).catch(() => null);
+  if (!view?.linked) return null;
+  const open = view.reviews.filter((r) => !r.reply);
+  if (!open.length) return [];
+  const [existing] = await ctx.db
+    .select({ fingerprint: todos.fingerprint })
+    .from(todos)
+    .where(and(eq(todos.locationId, c.l.id), eq(todos.kind, "review_replies"), eq(todos.status, "open")));
+  // Google's times are ISO strings, which sort as they read.
+  const newest = open.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0]!;
+  const oldest = open.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))[0]!;
+  const low = open.filter((r) => r.stars <= 2).length;
+  const oldestDays = Math.max(0, Math.floor((Date.now() - new Date(oldest.createdAt).getTime()) / 86_400_000));
+  const n = open.length;
+  return [
+    {
+      kind: "review_replies",
+      title: `Reply to ${n} Google ${n === 1 ? "review" : "reviews"}`,
+      why: "A reply is the part of a review the business controls. People reading your reviews see whether you answer, and the unhappy ones most of all.",
+      evidence: [
+        `${n} of your newest ${view.shown} reviews ${n === 1 ? "has" : "have"} no reply.`,
+        ...(low ? [`${low} ${low === 1 ? "is" : "are"} 1 or 2 stars.`] : []),
+        `The oldest has waited ${oldestDays === 0 ? "less than a day" : `${oldestDays} ${oldestDays === 1 ? "day" : "days"}`}.`,
+      ],
+      payload: { unanswered: n, shown: view.shown, low, oldestDays },
+      fingerprint: existing?.fingerprint ?? `review_replies:${newest.id}`,
+      score: 50 + Math.min(15, n * 2) + (low ? 10 : 0),
+    },
+  ];
+}
+
 /** The latest site audit's errors and warnings, one to-do per kind of issue. Notices stay on the audit page. */
 async function siteRule(ctx: AppContext, c: Context): Promise<Draft<"site_fix">[]> {
   const audits = await latestAudits(ctx.db, c.l.id);
@@ -466,6 +507,7 @@ async function expireFixed(ctx: AppContext, locationId: string): Promise<void> {
 /** Runs every rule for a Location and stores what's new. Returns how many were added. */
 export async function generateTodos(ctx: AppContext, orgId: string, locationId: string, runId: string | null = null): Promise<number> {
   const c = await gather(ctx, orgId, locationId);
+  const reviews = await reviewRule(ctx, c);
   const drafts: Draft[] = [
     ...categoriesRule(c),
     ...(await listingRule(ctx, c)),
@@ -476,8 +518,15 @@ export async function generateTodos(ctx: AppContext, orgId: string, locationId: 
     ...(await postRule(ctx, c)),
     ...(await siteRule(ctx, c)),
     ...(await linkRule(ctx, c.l)),
+    ...(reviews ?? []),
   ];
   await expireFixed(ctx, locationId);
+  // Every review answered: the to-do is done, whoever answered them.
+  if (reviews && !reviews.length)
+    await ctx.db
+      .update(todos)
+      .set({ status: "expired", decidedAt: new Date() })
+      .where(and(eq(todos.locationId, locationId), eq(todos.kind, "review_replies"), eq(todos.status, "open")));
   return store(ctx, orgId, locationId, drafts);
 }
 
@@ -507,8 +556,8 @@ async function store(ctx: AppContext, orgId: string, locationId: string, drafts:
       .onConflictDoNothing()
       .returning({ id: todos.id });
     if (!row) {
-      // Still found: an open site fix takes the latest counts, pages and fix; a link to add, the latest pages.
-      if (d.kind === "site_fix" || d.kind === "add_link")
+      // Still found: an open site fix takes the latest counts, pages and fix; a link to add, the latest pages; reviews to reply to, the latest counts.
+      if (d.kind === "site_fix" || d.kind === "add_link" || d.kind === "review_replies")
         await ctx.db
           .update(todos)
           .set({ title: d.title, evidence: d.evidence, payload, score: d.score, checkId: d.checkId ?? null })

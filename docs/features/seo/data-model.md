@@ -469,7 +469,7 @@ erDiagram
         uuid id PK
         text organization_id FK
         uuid location_id FK
-        text kind "track_keyword | track_question | profile_change | post | listing | site_fix | add_link"
+        text kind "track_keyword | track_question | profile_change | post | listing | site_fix | add_link | review_replies"
         text helps "maps | keywords | ai: the check it moves most"
         text title
         text why
@@ -488,11 +488,12 @@ erDiagram
 
 - `payload` is a union checked by a zod schema per `kind`: a term to track; a profile field before and after; a
   post's text; a directory to get listed on; a site audit issue with its count, sample pages, every check it holds
-  back (`helps`), the steps and what to paste; links to add: a key page's URL, the words to link with and the pages to link from.
+  back (`helps`), the steps and what to paste; links to add: a key page's URL, the words to link with and the pages to link from; reviews to reply to: how many of the newest have none, how many are 1 or 2 stars and how long the oldest has waited.
 - `fingerprint` (kind plus its subject, such as `track_keyword:emergency dentist austin`) stops a dismissed or
   applied to-do coming back each week. A site fix's is `site_fix:<code>:<audit check id>`, the audit where the
   issue's current run began, so an issue that's fixed and then comes back is a new to-do. A link to add's is
-  `add_link:<key page's path>:<words to link with>`.
+  `add_link:<key page's path>:<words to link with>`. The reviews to-do's is `review_replies:<id of the newest unanswered review>`, kept while it's open and so
+  refreshed with the latest counts.
 - Apply and Undo go through an automation Task executor, which keeps the revert data, writes Activity and lets
   Auto-apply act (Q4). `listing` and profile gaps (a `profile_change` with an empty before) come from the
   improvements (Q12); question ideas from "People also ask" are `track_question` to-dos.

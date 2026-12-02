@@ -70,6 +70,13 @@ const kinds: Record<string, { label: string; action: string; done: string; needs
     done: "Marked as done. The next site audit finds the links.",
     needs: "track",
   },
+  // Replies are written on the Reviews page, so its button goes there; the to-do leaves by itself once none is left.
+  review_replies: {
+    label: "Reply to your Google reviews",
+    action: "Reply to reviews",
+    done: "Marked as done.",
+    needs: "publish",
+  },
 };
 export const kindOf = (s: Todo) => kinds[s.kind] ?? kinds.listing!;
 
@@ -231,7 +238,7 @@ function TodoCard({
             {allowed && !blocked && (
               <Button
                 variant="primary"
-                onClick={() => (mustReview ? setDetails(true) : void act("apply"))}
+                onClick={() => (s.kind === "review_replies" ? go("/seo/reviews") : mustReview ? setDetails(true) : void act("apply"))}
                 disabled={busy || (draft !== null && details && text.trim().length < 20)}
               >
                 {mustReview ? "Review the post" : k.action}

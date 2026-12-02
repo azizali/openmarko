@@ -45,7 +45,7 @@ Status: **built** works end to end, **partial** works but leaves out part of it,
 | List every service, with a description | Maps | partial | `servicesRule`: services you entered that the profile's Services lacks, each with a description naming the service and city. Left: draft from the top competitor's services. |
 | Say what you offer in the profile description | Maps | built | `descriptionRule`. |
 | Post on your profile | Maps | partial | `postRule`: a post when none went out in 28 days. Left: a photo from a real job, one named area, case-study posts. |
-| Reply to every review | Maps | planned | A review To-do with a drafted reply, read and sent through the profile. Needs Google's reviews scope and adapter calls. |
+| Reply to every review | Maps | partial | `reviewRule`: one to-do while any of the newest reviews has no reply, which opens the Reviews page, where each reply is drafted (by AI when a model is set up) and sent by a person. It leaves when none is left. Left: sending drafted replies in a batch after approval, and asking customers for reviews by message. |
 | Show up for emergency searches | Google search | planned | A rule over the profile's search terms and tracked keywords with an average position above 10, and a check that the site and profile say emergency or same day. |
 | Link pages that get visitors to the pages that earn | Google search | partial | `linkRule` from the Key pages and the crawl. Left: choose the linking pages by Search Console clicks. |
 | Fill the gaps your competitors left | Google search | planned | An assistant Tool that compares the top three pages with yours, then interviews the owner for what they missed. |

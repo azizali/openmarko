@@ -4,7 +4,16 @@
 import { z } from "zod";
 import type { SeoAction } from "../access";
 
-export const todoKinds = ["track_keyword", "track_question", "profile_change", "post", "listing", "site_fix", "add_link"] as const;
+export const todoKinds = [
+  "track_keyword",
+  "track_question",
+  "profile_change",
+  "post",
+  "listing",
+  "site_fix",
+  "add_link",
+  "review_replies",
+] as const;
 export type TodoKind = (typeof todoKinds)[number];
 
 /** The check a to-do should move. */
@@ -44,6 +53,15 @@ export const payloadSchemas = {
     to: z.string(),
     from: z.array(z.object({ url: z.string(), title: z.string().nullable() })).min(1),
   }),
+  // Reviews with no reply, among the newest ones read (reviews/service.ts). It refreshes while open and leaves once none is left.
+  review_replies: z.object({
+    unanswered: z.number().int().min(1),
+    shown: z.number().int().min(1),
+    /** How many of the unanswered are 1 or 2 stars. */
+    low: z.number().int().min(0),
+    /** Days the oldest unanswered review has waited. */
+    oldestDays: z.number().int().min(0),
+  }),
 } satisfies Record<TodoKind, z.ZodType>;
 
 export type Payload<K extends TodoKind> = z.infer<(typeof payloadSchemas)[K]>;
@@ -67,4 +85,6 @@ export const kindInfo: Record<
   site_fix: { helps: "keywords", source: "audit", action: "track", task: "seo.site_fix", needsProfile: false, byHand: true },
   // A link to a key page is added on the customer's site, by hand like a fix; the next crawl finds it and it expires.
   add_link: { helps: "keywords", source: "key_pages", action: "track", task: "seo.add_link", needsProfile: false, byHand: true },
+  // Replies are written on the Reviews page, each by a person; the to-do only points there and leaves when none is left.
+  review_replies: { helps: "maps", source: "profile", action: "publish", task: "seo.review_replies", needsProfile: true, byHand: true },
 };

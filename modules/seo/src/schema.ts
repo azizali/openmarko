@@ -654,7 +654,7 @@ export const todos = seo.table(
     locationId: uuid("location_id")
       .notNull()
       .references(() => locations.id, { onDelete: "cascade" }),
-    kind: text("kind").notNull(), // 'track_keyword' | 'track_question' | 'profile_change' | 'post' | 'listing' | 'site_fix' | 'add_link'
+    kind: text("kind").notNull(), // 'track_keyword' | 'track_question' | 'profile_change' | 'post' | 'listing' | 'site_fix' | 'add_link' | 'review_replies'
     /** The check it should move most. A site fix may move others too (its payload's `helps`). */
     helps: text("helps").notNull(), // 'maps' | 'keywords' | 'ai'
     title: text("title").notNull(),

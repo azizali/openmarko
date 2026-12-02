@@ -95,16 +95,18 @@ export const plays: Play[] = [
   {
     id: "review-replies",
     title: "Reply to every review",
-    summary: "Draft a reply to each review, the bad ones too, and send it with one click.",
+    summary:
+      "Answer each review, the bad ones too: a to-do says how many are waiting, and the Reviews page drafts each reply for you to send.",
     helps: "maps",
     via: "todo",
-    kind: null,
-    rule: null,
-    status: "planned",
-    remaining: "A to-do that says how many reviews have no reply. Reading and replying are on the Reviews page.",
-    needs: null,
-    applies: "none",
-    idle: null,
+    kind: "review_replies",
+    rule: "reviewRule",
+    status: "partial",
+    remaining:
+      "Replies are sent one at a time, by a person; sending ones the app drafted for approval in a batch, and asking customers for reviews by message, are left.",
+    needs: "profile",
+    applies: "google",
+    idle: "Every one of your newest reviews has a reply.",
   },
   {
     id: "emergency-keywords",
@@ -215,6 +217,7 @@ export const plays: Play[] = [
 export function playOf(kind: string, payload: unknown): string | null {
   if (kind === "post") return "google-posts";
   if (kind === "add_link") return "internal-links";
+  if (kind === "review_replies") return "review-replies";
   if (kind !== "profile_change") return null;
   const field = (payload as { field?: string } | null)?.field;
   if (field === "categories") return "steal-categories";

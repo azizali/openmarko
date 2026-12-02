@@ -691,6 +691,41 @@ describe("todos", () => {
     ]);
   });
 
+  test("reviews with no reply make one to-do that follows the count and leaves when every review has a reply", async () => {
+    const reviews = `${base(owner)}/locations/${locationId}/reviews`;
+    const open = async () =>
+      (await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers })).body.open.filter(
+        (x: { kind: string }) => x.kind === "review_replies",
+      );
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    const [first, ...others] = await open();
+    expect(others).toHaveLength(0);
+    expect(first).toMatchObject({
+      title: "Reply to 6 Google reviews",
+      needsProfile: true,
+      payload: { unanswered: 6, shown: 8, low: 2 },
+    });
+    expect(first.evidence[1]).toBe("2 are 1 or 2 stars.");
+
+    // Replying to one: the same to-do, with the new count.
+    const list = (await call("GET", reviews, { headers: owner.headers })).body.reviews as { id: string; reply: unknown }[];
+    const waiting = list.filter((r) => !r.reply).map((r) => r.id);
+    const reply = (id: string) => call("PUT", `${reviews}/${id}/reply`, { headers: owner.headers, body: { comment: "Thank you." } });
+    await reply(waiting[0]!);
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    const [again] = await open();
+    expect(again.id).toBe(first.id);
+    expect(again.title).toBe("Reply to 5 Google reviews");
+
+    // Replying to the rest: it leaves, whoever answered them.
+    for (const id of waiting.slice(1)) await reply(id);
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    expect(await open()).toHaveLength(0);
+
+    // Put the sample reviews back as they were.
+    for (const id of waiting) await call("DELETE", `${reviews}/${id}/reply`, { headers: owner.headers });
+  });
+
   test("the plays say how many to-dos each made", async () => {
     const res = await call("GET", `${base(owner)}/locations/${locationId}/plays`, { headers: owner.headers });
     expect(res.status).toBe(200);
@@ -700,7 +735,8 @@ describe("todos", () => {
     expect(byId["service-list"].openTodos).toHaveLength(byId["service-list"].open);
     expect(byId["service-list"].doneTodos).toHaveLength(byId["service-list"].done);
     expect(byId["service-list"].blocked).toBeNull();
-    expect(byId["review-replies"]).toMatchObject({ status: "planned", open: 0, done: 0 });
+    expect(byId["review-replies"]).toMatchObject({ status: "partial", done: 0 });
+    expect(byId["review-replies"].open).toBe(0); // answered in the test above, so the to-do has left
   });
 
   test("dismissed to-dos don't come back", async () => {

@@ -369,6 +369,14 @@ address for a review never reaches the page: the server builds it from the Locat
 so a reply can only go to a review of this Location. Activity records each reply, change and removal. Not linked: the page
 says so, offers the link, and still shows the review link and code.
 
+**The reviews to-do.** With the profile linked, each cycle reads the newest reviews, and while some have no reply the
+To-do list has one to-do, "Reply to 6 Google reviews" (`review_replies`, rule `reviewRule`): how many of the newest are
+waiting, how many are 1 or 2 stars, how long the oldest has waited. Its button opens Reviews, because each reply is
+written by a person; Auto-apply never touches it (it is done by hand, like a site fix). While open it takes the latest
+counts; once every review has a reply, whoever answered, it expires. Dismissing it holds until a review newer than the
+one it was made for comes in. If Google can't be read that cycle, it is left as it was. It is the "Reply to every
+review" play.
+
 ## Connecting Google Business Profile for real
 
 1. In the Google Cloud project that has Business Profile API access, switch on these APIs: My Business Account
@@ -401,6 +409,6 @@ and check one real response of each kind against the parsers in `modules/integra
 
 ## Later
 
-Search Console and Analytics (clicks and calls behind each keyword), a to-do for reviews with no reply and a message to ask customers for one, articles, drafts written by
+Search Console and Analytics (clicks and calls behind each keyword), a message to ask customers for a review, articles, drafts written by
 a model rather than templates, and a real map under the grid. The other Actions tools from ADR 0037: Backlinks (the link gap against competitors), and Content (pages to write or refresh, drafted
 through `llm.complete`). Applying a site fix to a connected site (WordPress, Webflow) instead of marking it done.
