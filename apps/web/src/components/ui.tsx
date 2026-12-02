@@ -30,24 +30,39 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon?: ReactNode;
 };
 
+/** How a button looks: shared by `Button` and `ButtonLink`, so a link that reads as a button is the same button. */
+const buttonLook = (variant: NonNullable<BtnProps["variant"]>, size: NonNullable<BtnProps["size"]>) =>
+  cn(
+    "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-[background-color,border-color,color,opacity,transform] duration-150 not-disabled:active:scale-[0.97] disabled:opacity-50",
+    size === "sm" ? "h-7 rounded-md px-2.5 text-[13px] pointer-coarse:h-9" : "h-9 px-3.5 text-[13.5px] pointer-coarse:h-10",
+    variant === "primary" && "bg-ink text-on-ink shadow-control hover:opacity-85",
+    variant === "accent" && "bg-accent text-white hover:opacity-90",
+    variant === "secondary" && "border border-line bg-surface text-fg shadow-control hover:border-line-strong hover:bg-hover",
+    variant === "ghost" && "text-muted hover:bg-hover hover:text-fg",
+    variant === "danger" && "border border-line bg-surface text-bad hover:bg-bad-soft",
+  );
+
 export function Button({ variant = "secondary", size = "md", icon, className, children, ...rest }: BtnProps) {
   return (
-    <button
-      {...rest}
-      className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-[background-color,border-color,color,opacity,transform] duration-150 not-disabled:active:scale-[0.97] disabled:opacity-50",
-        size === "sm" ? "h-7 rounded-md px-2.5 text-[13px] pointer-coarse:h-9" : "h-9 px-3.5 text-[13.5px] pointer-coarse:h-10",
-        variant === "primary" && "bg-ink text-on-ink shadow-control hover:opacity-85",
-        variant === "accent" && "bg-accent text-white hover:opacity-90",
-        variant === "secondary" && "border border-line bg-surface text-fg shadow-control hover:border-line-strong hover:bg-hover",
-        variant === "ghost" && "text-muted hover:bg-hover hover:text-fg",
-        variant === "danger" && "border border-line bg-surface text-bad hover:bg-bad-soft",
-        className,
-      )}
-    >
+    <button {...rest} className={cn(buttonLook(variant, size), className)}>
       {icon}
       {children}
     </button>
+  );
+}
+
+/** A button that goes somewhere: a link, looking like `Button`. For "Open reviews", not for something done in place. */
+export function ButtonLink({
+  to,
+  variant = "secondary",
+  size = "md",
+  className,
+  children,
+}: Pick<BtnProps, "variant" | "size" | "className" | "children"> & { to: string }) {
+  return (
+    <Link to={to} className={cn(buttonLook(variant, size), className)}>
+      {children}
+    </Link>
   );
 }
 

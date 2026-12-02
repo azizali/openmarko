@@ -132,6 +132,22 @@ export async function mapsSummary(ctx: AppContext, orgId: string, locationId: st
   };
 }
 
+/**
+ * A keyword's grid about a month ago, as the order at each spot: the dashboard draws it beside today's. Null in the
+ * first month, or when the grid's size has changed since (the two wouldn't compare).
+ */
+export async function gridBefore(ctx: AppContext, locationId: string, keywordId: string, size: number): Promise<(number | null)[] | null> {
+  const then = (await latestScans(ctx.db, locationId, true)).find((s) => s.keywordId === keywordId);
+  if (!then || then.gridSize !== size) return null;
+  const pts = await ctx.db
+    .select({ idx: mapPoints.idx, yourRank: mapPoints.yourRank })
+    .from(mapPoints)
+    .where(eq(mapPoints.scanId, then.id));
+  const grid = Array.from<number | null>({ length: size * size }).fill(null);
+  for (const p of pts) grid[p.idx] = p.yourRank;
+  return grid;
+}
+
 async function gridOf(ctx: AppContext, scan: ScanRow | undefined) {
   if (!scan) return null;
   const pts = await ctx.db

@@ -1,4 +1,5 @@
-// The dashboard's Google Business Profile results (Dashboard.tsx, under the figures), in one card. Across its top, a
+// The dashboard's Google Business Profile results (Dashboard.tsx, under the figures), in one card with its name and the
+// period inside it. Across its top, a
 // column each for calls, website clicks and direction requests (and messages and bookings, for a profile that has ever
 // had any): the total for the chosen period, its change against the period before, and a small line over time (a
 // point a day for 28 days, a point a week for longer). Under them, how people found the profile (views as a Google
@@ -130,18 +131,18 @@ export function ProfileResults({ profile }: { profile: Profile }) {
 
   return (
     <section aria-labelledby="from-profile">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-        <div>
-          <h2 id="from-profile" className="flex scroll-mt-6 items-center gap-2 text-[15px] font-medium">
-            <GoogleIcon product="business_profile" size={16} />
-            Google Business Profile
-          </h2>
-          <p className="mt-0.5 text-[13px] text-muted">{sub}</p>
-        </div>
-        <Segmented options={ranges.map((r) => ({ id: r.id, label: r.label }))} value={rangeId} onChange={setRangeId} label="Period" />
-      </div>
       {/* One card: its cells sit a pixel apart on the line colour, which draws the rules between them however they wrap. */}
       <div className="flex flex-col gap-px overflow-hidden rounded-xl border border-line bg-line shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-surface px-4 pt-4 pb-3 sm:px-5">
+          <div>
+            <h2 id="from-profile" className="flex scroll-mt-6 items-center gap-2 text-[14px] font-medium">
+              <GoogleIcon product="business_profile" size={16} />
+              From your Google profile
+            </h2>
+            <p className="mt-0.5 text-[13px] text-muted">{sub}</p>
+          </div>
+          <Segmented options={ranges.map((r) => ({ id: r.id, label: r.label }))} value={rangeId} onChange={setRangeId} label="Period" />
+        </div>
         <div className={cn("grid gap-px", columns[shown.length] ?? columns[3])}>
           {shown.map((m) => (
             <div key={m.id} className="min-w-0 bg-surface p-4">

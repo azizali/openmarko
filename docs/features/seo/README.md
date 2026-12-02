@@ -58,20 +58,33 @@ changes what checks cost and links the Google Business Profile.
   Then the first check runs on the priority queue and the screen follows it to a first look, with **Open the
   dashboard**; **Leave, we'll keep going** leaves while it runs. **Cancel** at the top leaves for good: a draft is
   removed. Links to the old steps (`step=found`, `step=track`) open Review.
-- **Dashboard** (`/`, the app's first page, `pages/seo/Dashboard.tsx`): one Location's four figures, each opening its
-  page: Google Maps (share of the area in the top 3), Google search (keywords on the first page), AI answers (answers
-  that name you) and Website audit (site health), each with its change in 30 days. A figure with nothing to show
-  offers the step that fills it instead: Add keywords, Add questions, Audit now, or Add your website. While the profile isn't linked, a row says "Connect Google to see clicks, calls and
-  visits." with a **Google Business Profile** button; connecting signs in to Google if needed and opens Search
-  settings with the profile to pick (`?link=profile`). Under them, with the profile linked, **Google Business
-  Profile** (`ProfileResults.tsx`), one card: across its top, a column each for calls, website clicks and
-  direction requests (and messages and bookings, for a profile that has ever had any), with the total for the chosen
-  period (28 days, 3 months or 6 months), its change against the period before, and a small line over time (a point a
-  day for 28 days, a point a week for longer); under them, **How people found you** (views as a Google search line and
-  a Google Maps line, then each on phones and computers) beside the searches that showed the profile. Then **What to do next** (the To-do list's first three,
-  with "All 12 actions" and the site's health in its line) and **Done this week** (what you or Auto-apply did from the
-  To-do list in the last seven days, each with Undo), beside **Behind the numbers** (a section per check, titled
-  and with its columns named: the first keywords on Maps and search, each assistant, who leads each channel). The header has the Location switcher (with several) and Check now. While the first check runs, a card above
+- **Dashboard** (`/`, the app's first page, `pages/seo/Dashboard.tsx`), a stack of cards, each titled inside:
+  1. **The map.** The page's one large figure: the share of the area in Google Maps' top 3 with its change in 30 days.
+     Beside it one keyword's grid about a month ago and today (the keyword that gained the most spots, `maps.moved` in
+     the overview; today's alone in the first month), linked to that keyword. Under the figure, what was done in the
+     last 30 days in a sentence ("12 review replies, 4 Google posts and 3 website fixes": `work` in the overview,
+     `results/work.ts`), so the work is seen with the result; with nothing done it offers the open to-dos. A button
+     opens every keyword (`/seo/maps`), or offers Add keywords when there are none. The map side is one link to that
+     keyword's own page (its full map, who is ahead, the last 90 days).
+  2. While the profile isn't linked, a row says "Connect Google to see clicks, calls and visits." with a **Google
+     Business Profile** button; connecting signs in to Google if needed and opens Search settings with the profile to
+     pick (`?link=profile`).
+  3. **How you're doing**: Google search (keywords on the first page), AI answers (answers that name you) and Website
+     audit (site health), each beside a ring filled to it, with its change in 30 days, and opening its page. A figure with nothing to show offers
+     the step that fills it instead: Add keywords, Add questions, Audit now, or Add your website.
+  4. With the profile linked, **From your Google profile** (`ProfileResults.tsx`): a column each for calls, website
+     clicks and direction requests (and messages and bookings, for a profile that has ever had any), with the total
+     for the chosen period (28 days, 3 months or 6 months), its change against the period before, and a small line over
+     time (a point a day for 28 days, a point a week for longer). Under them, always shown, **How people found you** (views as
+     a Google search line and a Google Maps line, then each on phones and computers) beside the searches that showed
+     the profile.
+  5. **Needs your attention** (the To-do list's first three, a line each with one button: applied in place with Undo
+     in a toast when the title says the whole change, else opening Reviews or the To-do list) beside **Done this
+     week** (the first three applied in the last seven days). Both link to the To-do list, where the reasons, the rest
+     and Undo are.
+
+  What's behind each figure (keyword by keyword, each assistant, who leads) is on its own page, not here.
+  The header has the Location switcher (with several) and Check now. While the first check runs, a card above
   the figures shows it kind by kind (how many results are in, then the to-dos being written), and each figure
   still waiting for its first results says "Checking…" rather than offering a step. With none launched, it offers setup.
   Google's own marks (`components/GoogleMarks.tsx`) stand beside Google Business Profile wherever it's named, and are

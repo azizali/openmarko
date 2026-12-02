@@ -178,17 +178,19 @@ export function GridThumb({
   size,
   ranks,
   gap = 6,
+  pad = 4,
   label,
   empty = "var(--border-strong)",
 }: {
   size: number;
   ranks: (number | null)[];
   gap?: number;
+  /** The room around the spots: more for a large grid, whose spots are larger too. */
+  pad?: number;
   label?: string;
   /** The colour of a spot without a rank. */
   empty?: string;
 }) {
-  const pad = 4;
   const px = pad * 2 + gap * (size - 1);
   const top3 = ranks.filter((r) => r !== null && r <= 3).length;
   return (

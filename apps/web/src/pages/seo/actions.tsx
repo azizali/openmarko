@@ -1,11 +1,11 @@
 // Actions: the to-dos every play writes, as cards to act on. The To-do list (/seo/plan) lists them all
-// with filters; the overview shows the first few. Each card says what to do, why, which checks it should move and
+// with filters; the dashboard lists the first few, a line each (`TodoRow`). Each card says what to do, why, which checks it should move and
 // where it came from, and is applied with its button right on the card. One done by hand (a listing, a site fix, links) is
 // marked done instead. An applied one stays in place saying so, with Undo, and is listed under Done from the next visit.
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Check, ChevronRight, Copy } from "lucide-react";
-import { Badge, Button, Card, StatusMark, Textarea, cn } from "../../components/ui";
+import { Badge, Button, ButtonLink, Card, StatusMark, Textarea, cn } from "../../components/ui";
 import { Feedback, useFeedback, useToast } from "../../components/Feedback";
 import { fmtDate, messageOf } from "../../lib/api";
 import { seoApi, type Todo } from "./api";
@@ -110,6 +110,58 @@ export function ActionList({ open, onChange, empty }: { open: Todo[]; onChange: 
       ))}
       {shown.length === 0 && <Card className="text-center">{empty}</Card>}
     </div>
+  );
+}
+
+/** The kinds whose title says all of the change, so a short list can apply one without opening it. */
+const appliedInPlace = new Set(["track_keyword", "track_question", "profile_change"]);
+
+/**
+ * A to-do in one line, for a short list (the dashboard): its title and the one button that moves it on. One whose
+ * title says the whole change is applied in place, and says so in a toast with Undo, since its row then leaves. One to
+ * read first (a post, steps to follow on the website, reviews to answer) opens where that's done.
+ */
+export function TodoRow({ s, onChange }: { s: Todo; onChange: () => Promise<void> }) {
+  const { orgId, location, can } = useSeo();
+  const href = useSeoHref();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const k = kindOf(s);
+  const one = seoApi(orgId).todos({ todoId: s.id });
+  const inPlace = appliedInPlace.has(s.kind) && can(k.needs) && !(s.needsProfile && !location.profileLinked);
+
+  const undo = async () => {
+    const r = await one.undo.post();
+    if (r.error) return toast.error(messageOf(r.error), "Could not undo");
+    announceCountsChanged();
+    await onChange();
+  };
+  const apply = async () => {
+    setBusy(true);
+    const r = await one.apply.post({});
+    setBusy(false);
+    if (r.error) return toast.error(messageOf(r.error), "Could not apply");
+    announceCountsChanged();
+    toast.success(k.done, s.title, { label: "Undo", run: () => void undo() });
+    await onChange();
+  };
+  const elsewhere =
+    s.kind === "review_replies"
+      ? { to: href("/seo/reviews"), label: "Open reviews" }
+      : { to: href(`/seo/plan?from=${s.source}`), label: s.kind === "post" ? "Review the post" : s.byHand ? "See steps" : "Open" };
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+      <span className="min-w-0 flex-1 basis-56 text-[14px] text-balance">{s.title}</span>
+      {inPlace ? (
+        <Button size="sm" onClick={() => void apply()} disabled={busy}>
+          {k.action}
+        </Button>
+      ) : (
+        <ButtonLink size="sm" to={elsewhere.to}>
+          {elsewhere.label}
+        </ButtonLink>
+      )}
+    </li>
   );
 }
 

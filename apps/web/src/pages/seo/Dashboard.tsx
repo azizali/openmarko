@@ -1,26 +1,26 @@
-// The dashboard (/) when SEO is in the build (Home.tsx loads it): where one Location stands, and what to do next.
-// Its four figures (Google Maps, Google search, AI answers, its website's audit) each open
-// their page, or, with nothing to show yet, offer the step that fills them. A row offers to connect the Google Business
-// Profile while it isn't linked. Under them: the profile's results as a chart each (ProfileResults.tsx), then the
-// first few actions and what was done this week, beside what's behind the numbers (Breakdown.tsx). The
-// Location is Search's own (`?location=`, else the one last opened, else the first), with a switcher when there are
-// several; with none launched, the dashboard offers setup.
+// The dashboard (/) when SEO is in the build (Home.tsx loads it): where one Location stands, then what needs someone.
+// First the map: the share of the area in Google Maps' top 3 with its change, one keyword's grid a month ago beside
+// today's, and what was done in the last 30 days, so the work is seen with the result. A row offers to connect the
+// Google Business Profile while it isn't linked. Then "How you're doing" (Google search, AI answers and the website's
+// audit, each opening its page or, with nothing to show yet, offering the step that fills it) and the profile's
+// results (ProfileResults.tsx). Last, the first few to-dos, each a line with its one button, beside what was done this
+// week; both open the To-do list for the rest. The Location is Search's own (`?location=`, else the one last opened,
+// else the first), with a switcher when there are several; with none launched, the dashboard offers setup.
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { ChevronRight, Globe, Loader2, Plug } from "lucide-react";
-import { Button, Card, PageHeader, Progress, StatusMark, cn } from "../../components/ui";
+import { ArrowRight, Check, ChevronRight, Globe, Loader2, Plug } from "lucide-react";
+import { Button, ButtonLink, Card, PageHeader, Progress, StatusMark, cn } from "../../components/ui";
 import { LoadError, useToast } from "../../components/Feedback";
 import { GoogleIcon } from "../../components/GoogleMarks";
 import { useLoad } from "../../lib/useLoad";
 import { useSession } from "../../lib/session";
-import { locationApi, seoApi, type Overview } from "./api";
-import { Change, CheckIcon, type CheckId } from "./parts";
+import { locationApi, seoApi, type Overview, type Todo, type Todos } from "./api";
+import { Change, CheckIcon, GridThumb, type CheckId } from "./parts";
 import { connectGoogle } from "./fields";
 import { CheckLine, CheckNowButton, kindsOf, useAfterCheck, useCheckStatus, type CheckKind } from "./checks";
-import { Breakdown, NextSteps } from "./Breakdown";
 import { ProfileResults } from "./ProfileResults";
-import { DoneList } from "./actions";
-import { LocationSwitcher, SeoScope, useSeo, useSeoLocation } from "./Seo";
+import { TodoRow } from "./actions";
+import { LocationSwitcher, SeoScope, useSeo, useSeoHref, useSeoLocation } from "./Seo";
 
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
 /** Done in the last seven days. */
@@ -94,34 +94,21 @@ function Standing() {
       {overview.error ? (
         <LoadError what="where you stand">{overview.error}</LoadError>
       ) : (
-        <div className="space-y-8">
-          <div className="space-y-4">
-            <FirstCheck />
-            <Figures data={o} />
-            {!location.profileLinked && can("manage") && <ConnectGoogle />}
-          </div>
+        <div className="space-y-5">
+          <FirstCheck />
+          <MapStanding data={o} open={todos.data?.open.length ?? null} />
+          {!location.profileLinked && can("manage") && <ConnectGoogle />}
+          <Figures data={o} />
           {o?.profile && <ProfileResults profile={o.profile} />}
-          {o && (
-            <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
-              <section aria-labelledby="next">
-                {todos.error ? (
-                  <LoadError what="todos">{todos.error}</LoadError>
-                ) : (
-                  todos.data && (
-                    <>
-                      <NextSteps open={todos.data.open} site={o.site} onChange={reload} />
-                      <DoneList
-                        title="Done this week"
-                        done={todos.data.done.filter((d) => thisWeek(d.decidedAt))}
-                        onChange={reload}
-                        empty="Nothing yet. What you or Auto-apply do from the To-do list shows here."
-                      />
-                    </>
-                  )
-                )}
-              </section>
-              <Breakdown data={o} />
-            </div>
+          {todos.error ? (
+            <LoadError what="your to-dos">{todos.error}</LoadError>
+          ) : (
+            todos.data && (
+              <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <Attention open={todos.data.open} onChange={reload} />
+                <DoneThisWeek done={todos.data.done.filter((d) => thisWeek(d.decidedAt))} />
+              </div>
+            )
           )}
         </div>
       )}
@@ -197,7 +184,164 @@ function FirstCheck() {
   );
 }
 
-// ---------- The four figures ----------
+// ---------- The map, and what was done ----------
+
+/** Whether a kind of check has never finished and is running now: its figure is on its way, not missing. */
+function useChecking() {
+  const status = useCheckStatus();
+  return (kind: CheckKind) => {
+    const k = status?.kinds.find((x) => x.kind === kind);
+    return !!k && !k.lastCheckedAt && (!!k.running || !!status?.finishing);
+  };
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const listOf = (parts: string[]) => (parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
+
+/** What was done in the last 30 days, as a sentence: "12 review replies, 4 Google posts and 3 website fixes". */
+function workLine(w: Overview["work"]) {
+  return listOf(
+    [
+      w.replies && plural(w.replies, "review reply", "review replies"),
+      w.posts && plural(w.posts, "Google post", "Google posts"),
+      w.profile && plural(w.profile, "profile change", "profile changes"),
+      w.website && plural(w.website, "website fix", "website fixes"),
+    ].filter((x): x is string => !!x),
+  );
+}
+
+/** How many of a grid's spots have the business in the top 3. */
+const top3 = (ranks: (number | null)[]) => ranks.filter((r) => r !== null && r <= 3).length;
+
+/** The room a grid is drawn in, whatever its size: a larger grid has smaller spots. */
+const gapFor = (size: number, width: number) => Math.round(width / (size - 1));
+
+/**
+ * The page's one large figure: how much of the area sees the business in Google Maps' top 3, and its change in 30 days,
+ * with what was done in the month and the way to every keyword. Beside it, the map of the keyword that gained most, a
+ * month ago and today: that whole side is a link to the keyword's own page. `open` is how many to-dos wait, offered
+ * when nothing was done.
+ */
+function MapStanding({ data, open }: { data: Overview | null; open: number | null }) {
+  const { can } = useSeo();
+  const href = useSeoHref();
+  const checking = useChecking()("maps");
+  const maps = data?.maps;
+  const tracked = !!maps?.keywords;
+  const share = maps && maps.spots ? pct(maps.top3, maps.spots) : null;
+  const moved = maps?.moved ?? null;
+  const done = data ? workLine(data.work) : "";
+  return (
+    <section
+      aria-labelledby="map-standing"
+      className="grid overflow-hidden rounded-xl border border-line bg-surface shadow-card lg:grid-cols-[minmax(0,1fr)_auto]"
+    >
+      <div className="flex min-w-0 flex-col p-5 sm:p-7">
+        <h2 id="map-standing" className="flex items-center gap-2 text-[13.5px] font-medium">
+          {check("maps")}
+          Google Maps
+        </h2>
+        <p className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="num font-serif text-[44px] leading-none tracking-[-0.02em]">
+            {checking ? (
+              <Loader2 size={30} className="animate-spin text-subtle" aria-label="Checking" />
+            ) : share === null ? (
+              none
+            ) : (
+              `${share}%`
+            )}
+          </span>
+          {share !== null && maps && !checking && (
+            <Change by={maps.top3Before === null ? null : share - pct(maps.top3Before, maps.spots)} unit="pts" />
+          )}
+        </p>
+        <p className="mt-2 text-[15px] text-pretty">
+          {checking ? (
+            <span className="text-muted">Checking…</span>
+          ) : tracked ? (
+            "of your area sees you in Google's top 3"
+          ) : data ? (
+            <span className="text-muted">No Maps keywords yet.</span>
+          ) : null}
+        </p>
+        {data && tracked && (
+          <p className="mt-4 max-w-[46ch] text-[13.5px] text-pretty text-muted">
+            {done ? (
+              <>
+                In the last 30 days: <span className="text-fg">{done}</span>.
+              </>
+            ) : (
+              <>
+                Nothing was changed in the last 30 days.{" "}
+                {!!open && <NextLink to={href("/seo/plan")}>{plural(open, "to-do", "to-dos")} would help</NextLink>}
+              </>
+            )}
+          </p>
+        )}
+        {data && (tracked || can("track")) && (
+          <div className="mt-auto pt-5">
+            <ButtonLink to={href("/seo/maps")}>
+              {tracked && maps ? `See all ${plural(maps.keywords, "keyword", "keywords")}` : "Add keywords"}
+              <ChevronRight size={14} aria-hidden className="-mr-1" />
+            </ButtonLink>
+          </div>
+        )}
+      </div>
+      {moved && !checking && (
+        // The whole map side is one link to the keyword's own page: its full map, who is ahead, and the last 90 days.
+        <Link
+          to={href(`/seo/maps/${moved.id}`)}
+          aria-label={`Open the map for ${moved.term}`}
+          className="group flex flex-col justify-center gap-4 border-t border-line bg-bg px-5 py-5 transition-colors hover:bg-hover sm:px-7 lg:border-t-0 lg:border-l"
+        >
+          <p className="flex items-baseline justify-between gap-4 text-[13px]">
+            <span className="min-w-0 truncate font-medium">{moved.term}</span>
+            <span className="shrink-0 text-[12.5px] text-muted">{moved.gridBefore ? "Moved the most" : "Your first map"}</span>
+          </p>
+          <div className="flex items-center justify-center gap-4">
+            {moved.gridBefore && (
+              <>
+                <figure className="text-center">
+                  <GridThumb
+                    size={moved.size}
+                    ranks={moved.gridBefore}
+                    gap={gapFor(moved.size, 84)}
+                    pad={10}
+                    label={`A month ago: top 3 at ${top3(moved.gridBefore)} of ${moved.size * moved.size} spots`}
+                  />
+                  <figcaption className="mt-2 text-[12.5px] text-muted">
+                    A month ago
+                    <span className="num block">{top3(moved.gridBefore)} spots</span>
+                  </figcaption>
+                </figure>
+                <ArrowRight size={18} className="mb-9 shrink-0 text-subtle" aria-hidden />
+              </>
+            )}
+            <figure className="text-center">
+              <GridThumb
+                size={moved.size}
+                ranks={moved.grid}
+                gap={gapFor(moved.size, 126)}
+                pad={13}
+                label={`Today: top 3 at ${top3(moved.grid)} of ${moved.size * moved.size} spots`}
+              />
+              <figcaption className="mt-2 text-[12.5px] font-medium">
+                Today
+                <span className="num block text-good">{top3(moved.grid)} spots in the top 3</span>
+              </figcaption>
+            </figure>
+          </div>
+          <p className="flex items-center justify-end gap-0.5 text-[13px] text-muted group-hover:text-fg">
+            Open the map
+            <ChevronRight size={14} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
+          </p>
+        </Link>
+      )}
+    </section>
+  );
+}
+
+// ---------- The three figures ----------
 
 /** A figure, or, with nothing to show yet, what fills it: a link. */
 type Tile = {
@@ -211,16 +355,46 @@ type Tile = {
   tail: string;
   change?: ReactNode;
   next?: ReactNode;
+  /** How full its ring is, and in what colour: absent while there's nothing to show. */
+  ring?: { part: number; whole: number; color: string };
 };
 
+/**
+ * A ring filled to a share (9 of 14 keywords, a health of 86): the figure at a glance. Drawn from the top, clockwise;
+ * an empty share still shows its track, so a ring at zero reads as zero rather than as missing.
+ */
+function Ring({ part, whole, color, size = 64 }: { part: number; whole: number; color: string; size?: number }) {
+  const stroke = 8;
+  const r = (size - stroke) / 2;
+  const length = 2 * Math.PI * r;
+  const share = whole ? Math.min(1, Math.max(0, part / whole)) : 0;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0" aria-hidden>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--active)" strokeWidth={stroke} />
+      {share > 0 && (
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${share * length} ${length}`}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      )}
+    </svg>
+  );
+}
+
+/** Where a ring sits while its figure can't be drawn: the empty track, the same size, so the cells line up. */
+const emptyRing = <Ring part={0} whole={1} color="var(--active)" />;
+
+/** Google search, AI answers and the website's audit in one card: a figure each, beside a ring filled to it. */
 function Figures({ data }: { data: Overview | null }) {
   const { location, can } = useSeo();
-  const status = useCheckStatus();
-  // A kind that has never finished and is running now: its figure is on its way, not missing.
-  const checking = (kind: CheckKind) => {
-    const k = status?.kinds.find((x) => x.kind === kind);
-    return !!k && !k.lastCheckedAt && (!!k.running || !!status?.finishing);
-  };
+  const checking = useChecking();
   const list = (data ? tiles(data, location.id, can("manage")) : placeholders).map((t) =>
     t.kind && checking(t.kind)
       ? {
@@ -229,54 +403,56 @@ function Figures({ data }: { data: Overview | null }) {
           tail: "Checking…",
           next: null,
           change: undefined,
+          ring: undefined,
         }
       : t,
   );
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {list.map((t) => {
-        const box = "flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4 shadow-card";
-        const head = (
-          <>
-            <span className="flex items-center gap-2 text-[13px] text-muted group-hover:text-fg">
-              {t.icon}
-              <span className="truncate">{t.label}</span>
-              {!t.next && (
-                <ChevronRight size={14} aria-hidden className="-ml-0.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
-              )}
+    <section aria-labelledby="how" className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+      <h2 id="how" className="px-4 pt-4 text-[14px] font-medium sm:px-5">
+        How you're doing
+      </h2>
+      <div className="grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        {list.map((t) => {
+          const box = "flex min-w-0 items-center gap-4 p-4 sm:px-5";
+          const ring = t.ring ? <Ring {...t.ring} /> : emptyRing;
+          const body = (
+            <span className="flex min-w-0 flex-col">
+              <span className="flex items-center gap-2 text-[13px] text-muted group-hover:text-fg">
+                {t.icon}
+                <span className="truncate">{t.label}</span>
+                {!t.next && (
+                  <ChevronRight size={14} aria-hidden className="-ml-0.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+                )}
+              </span>
+              <span className="num mt-2.5 font-serif text-[28px] leading-none tracking-[-0.015em]">{t.figure}</span>
+              <span className="mt-1.5 text-[12.5px] leading-snug text-muted">{t.tail}</span>
+              {t.next !== undefined ? <span className="pt-2">{t.next}</span> : t.change && <span className="pt-1.5">{t.change}</span>}
             </span>
-            <span className="num mt-3 font-serif text-[28px] leading-none tracking-[-0.015em]">{t.figure}</span>
-            <span className="mt-1.5 text-[12.5px] leading-snug text-muted">{t.tail}</span>
-          </>
-        );
-        // Nothing to show: the card holds its next step, so the card itself isn't a link (no link inside a link).
-        if (t.next !== undefined)
-          return (
-            <div key={t.id} className={box}>
-              {head}
-              <span className="mt-auto pt-3">{t.next}</span>
-            </div>
           );
-        const body = (
-          <>
-            {head}
-            {t.change && <span className="mt-auto pt-2">{t.change}</span>}
-          </>
-        );
-        const look = cn(box, "group transition-colors hover:bg-hover");
-        return (
-          <Link key={t.id} to={t.to} className={look}>
-            {body}
-          </Link>
-        );
-      })}
-    </div>
+          // Nothing to show: the cell holds its next step, so the cell itself isn't a link (no link inside a link).
+          if (t.next !== undefined)
+            return (
+              <div key={t.id} className={box}>
+                {ring}
+                {body}
+              </div>
+            );
+          return (
+            <Link key={t.id} to={t.to} className={cn(box, "group transition-colors hover:bg-hover")}>
+              {ring}
+              {body}
+            </Link>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
 const none = <span className="text-subtle">–</span>;
 const check = (id: CheckId) => <CheckIcon check={id} size={16} look="duotone" />;
-const placeholders: Tile[] = ["maps", "keywords", "ai", "audit"].map((id) => ({
+const placeholders: Tile[] = ["keywords", "ai", "audit"].map((id) => ({
   id,
   icon: <span className="size-4 rounded bg-hover" />,
   label: "",
@@ -298,21 +474,10 @@ function NextLink({ to, children }: { to: string; children: ReactNode }) {
 
 function tiles(o: Overview, locationId: string, manage: boolean): Tile[] {
   const at = (page: string) => `/seo/${page}?location=${locationId}`;
-  const { maps, keywords, ai, site } = o;
+  const { keywords, ai, site } = o;
   // With nothing to show and no step this member can take, the card says why and offers nothing.
   const only = (step: ReactNode) => (manage ? step : null);
   return [
-    {
-      id: "maps",
-      kind: "maps",
-      icon: check("maps"),
-      label: "Google Maps",
-      to: at("maps"),
-      figure: maps.keywords ? `${pct(maps.top3, maps.spots)}%` : none,
-      tail: maps.keywords ? "top 3 in your area" : "No Maps keywords yet",
-      change: <Change by={maps.top3Before === null ? null : pct(maps.top3, maps.spots) - pct(maps.top3Before, maps.spots)} unit="pts" />,
-      next: maps.keywords ? undefined : <NextLink to={at("maps")}>Add keywords</NextLink>,
-    },
     {
       id: "keywords",
       kind: "organic",
@@ -330,6 +495,7 @@ function tiles(o: Overview, locationId: string, manage: boolean): Tile[] {
       tail: keywords.total ? "on the first page" : "No search keywords yet",
       change: <Change by={keywords.firstPageBefore === null ? null : keywords.firstPage - keywords.firstPageBefore} unit="more" />,
       next: keywords.total ? undefined : <NextLink to={at("keywords")}>Add keywords</NextLink>,
+      ring: keywords.total ? { part: keywords.firstPage, whole: keywords.total, color: "var(--check-search)" } : undefined,
     },
     {
       id: "ai",
@@ -348,6 +514,7 @@ function tiles(o: Overview, locationId: string, manage: boolean): Tile[] {
       tail: ai.total ? "name you" : "No questions yet",
       change: <Change by={ai.namedBefore === null ? null : ai.named - ai.namedBefore} unit="more" />,
       next: ai.total ? undefined : <NextLink to={at("ai")}>Add questions</NextLink>,
+      ring: ai.total ? { part: ai.named, whole: ai.total, color: "var(--check-ai)" } : undefined,
     },
     {
       id: "audit",
@@ -370,8 +537,82 @@ function tiles(o: Overview, locationId: string, manage: boolean): Tile[] {
       ) : (
         only(<NextLink to={at("settings")}>Add your website</NextLink>)
       ),
+      ring: site ? { part: site.health, whole: 100, color: "var(--good)" } : undefined,
     },
   ];
+}
+
+// ---------- What needs someone, and what was done ----------
+
+/** How many to-dos the dashboard shows: the rest are on the To-do list. */
+const FIRST = 3;
+
+/** A card's heading with its way to the whole list. */
+function ListHeading({ id, title, to, more }: { id: string; title: string; to: string; more?: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <h2 id={id} className="text-[14px] font-medium">
+        {title}
+      </h2>
+      {more && (
+        <Link to={to} className="inline-flex items-center gap-0.5 text-[13px] whitespace-nowrap text-muted hover:text-fg">
+          {more}
+          <ChevronRight size={14} aria-hidden />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** The first few to-dos, best first, a line each with its one button; the To-do list has the rest, and their reasons. */
+function Attention({ open, onChange }: { open: Todo[]; onChange: () => Promise<void> }) {
+  const href = useSeoHref();
+  return (
+    <section aria-labelledby="attention" className="rounded-xl border border-line bg-surface px-4 pt-4 pb-1.5 shadow-card sm:px-5">
+      <ListHeading
+        id="attention"
+        title="Needs your attention"
+        to={href("/seo/plan")}
+        more={open.length ? `All ${plural(open.length, "to-do", "to-dos")}` : undefined}
+      />
+      {open.length ? (
+        <ul className="mt-2 divide-y divide-line">
+          {open.slice(0, FIRST).map((s) => (
+            <TodoRow key={s.id} s={s} onChange={onChange} />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 pb-3 text-[13.5px] text-muted">Nothing needs you right now. More after the next check.</p>
+      )}
+    </section>
+  );
+}
+
+/** What was done in the last seven days, newest first; Undo and the rest of the month are on the To-do list. */
+function DoneThisWeek({ done }: { done: Todos["done"] }) {
+  const href = useSeoHref();
+  return (
+    <section aria-labelledby="done-week" className="rounded-xl border border-line bg-surface px-4 pt-4 pb-1.5 shadow-card sm:px-5">
+      <ListHeading
+        id="done-week"
+        title="Done this week"
+        to={href("/seo/plan")}
+        more={done.length > FIRST ? `All ${done.length}` : done.length ? "To-do list" : undefined}
+      />
+      {done.length ? (
+        <ul className="mt-2 divide-y divide-line">
+          {done.slice(0, FIRST).map((d) => (
+            <li key={d.id} className="flex gap-2.5 py-3 text-[14px]">
+              <Check size={15} className="mt-0.5 shrink-0 text-good" aria-hidden />
+              <span className="min-w-0 text-balance">{d.title}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 pb-3 text-[13.5px] text-muted">Nothing yet. What you or Auto-apply do shows here.</p>
+      )}
+    </section>
+  );
 }
 
 // ---------- Connect ----------

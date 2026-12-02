@@ -80,7 +80,7 @@ Per Action, what the assistant may do on its own: **On** (applied at once), **As
 _Avoid_: Autopilot, automation level
 
 **Dashboard**:
-The app's first page (`/`): where the business stands and what was done this week. With SEO, one Location's five figures, what to connect, what to do next, what was done this week and what's behind the numbers. There is no separate SEO overview.
+The app's first page (`/`): where the business stands and what was done this week. With SEO, one Location's map standing (the share of its area in Google Maps' top 3, a month ago and today, with what was done in the month), its other figures and Google profile results, then what needs someone and what was done this week. There is no separate SEO overview.
 _Avoid_: home, overview
 
 **Run**:
