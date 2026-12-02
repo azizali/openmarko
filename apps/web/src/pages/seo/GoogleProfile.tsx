@@ -10,7 +10,7 @@ import { locationApi, type ProfileHealth } from "./api";
 import { OpeningHours } from "./Hours";
 import { EditDrawer, type EditField } from "./ProfileEditors";
 import { ReviewRequest } from "./ReviewRequest";
-import { Source } from "./parts";
+import { Reading, Source } from "./parts";
 import { SeoHeader, useSeo, useSeoNavigate } from "./Seo";
 
 type Check = ProfileHealth["checks"][number];
@@ -87,7 +87,9 @@ export default function GoogleProfile() {
       />
       {health.error ? (
         <LoadError what="your Google Business Profile">{health.error}</LoadError>
-      ) : !h ? null : (
+      ) : !h ? (
+        <Reading what="your profile" />
+      ) : (
         <div className="grid gap-4">
           {h.linked && h.profile ? (
             <>

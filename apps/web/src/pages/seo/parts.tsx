@@ -4,7 +4,7 @@
 // your profile's facts against a competitor's as paired bars, and your name highlighted in an AI answer. Grids come from the API as the order of businesses
 // at each spot, so any business's map can be drawn from the same data.
 import type { ReactNode } from "react";
-import { ArrowDown, ArrowUp, Info, MapPin, Search, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Info, Loader2, MapPin, Search, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { Card, cn } from "../../components/ui";
 import { engineNames } from "./api";
 
@@ -577,3 +577,13 @@ export const stack = {
   hide: "max-sm:hidden",
   detail: "max-sm:block",
 };
+
+/** Shown where a page's content will be while Google is asked for it, which can take a few seconds. */
+export function Reading({ what }: { what: string }) {
+  return (
+    <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-5 text-[13.5px] text-muted">
+      <Loader2 size={16} className="animate-spin" aria-hidden />
+      Reading {what} from Google…
+    </div>
+  );
+}

@@ -9,7 +9,7 @@ import { Feedback, LoadError, useFeedback, useToast } from "../../components/Fee
 import { messageOf } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, type ReviewsView } from "./api";
-import { Source } from "./parts";
+import { Reading, Source } from "./parts";
 import { ReviewRequest } from "./ReviewRequest";
 import { SeoHeader, useSeo, useSeoNavigate } from "./Seo";
 
@@ -19,7 +19,9 @@ type Review = Linked["reviews"][number];
 /** Google takes a long reply; this is the app's own limit (reviews/reply.ts). */
 const REPLY_MAX = 3000;
 
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+/** The API client hands dates over as Dates, not strings. */
+const time = (d: Date | string) => new Date(d).getTime();
+const day = (iso: Date | string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 function Stars({ n, size = 15 }: { n: number; size?: number }) {
   return (
@@ -201,18 +203,19 @@ function filtered(
       (r) =>
         (f.show === "all" || (f.show === "open" ? !r.reply : !!r.reply)) &&
         (f.stars.size === 0 || f.stars.has(r.stars)) &&
-        new Date(r.createdAt).getTime() >= since &&
+        time(r.createdAt) >= since &&
         (!text || `${r.reviewer} ${r.comment ?? ""} ${r.reply?.comment ?? ""}`.toLowerCase().includes(text)),
     )
-    .toSorted((a, b) =>
-      f.sort === "oldest"
-        ? a.createdAt.localeCompare(b.createdAt)
+    .toSorted((a, b) => {
+      const newer = time(b.createdAt) - time(a.createdAt);
+      return f.sort === "oldest"
+        ? -newer
         : f.sort === "lowest"
-          ? a.stars - b.stars || b.createdAt.localeCompare(a.createdAt)
+          ? a.stars - b.stars || newer
           : f.sort === "highest"
-            ? b.stars - a.stars || b.createdAt.localeCompare(a.createdAt)
-            : b.createdAt.localeCompare(a.createdAt),
-    );
+            ? b.stars - a.stars || newer
+            : newer;
+    });
 }
 
 /** Whether anything besides the reply tab narrows the list. */
@@ -256,7 +259,9 @@ export default function Reviews() {
       />
       {data.error ? (
         <LoadError what="your Google reviews">{data.error}</LoadError>
-      ) : !v ? null : (
+      ) : !v ? (
+        <Reading what="your reviews" />
+      ) : (
         <div className="grid gap-4">
           {linked ? (
             <Card pad={false} className="overflow-hidden">
