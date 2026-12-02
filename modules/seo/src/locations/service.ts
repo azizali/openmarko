@@ -2,13 +2,13 @@
 // at Launch, when its checks are put on a schedule (automation's, one per Location) and the first one starts.
 // Every function here takes the Organization's id and never reads another's rows.
 
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { conflict, invalid, logActivity, newId, notFound, type AppContext, type Tx } from "@app/kernel";
 import { setSchedule } from "@app/automation";
 import { aiEngines, domainOf, type AiEngine, type PlaceCandidate } from "@app/integrations";
 import { assertUnderLimit, assertWithinCeiling, checksPerMonth, gridSizes, type CheckEvery } from "../access";
 import { factsFromCandidate, upsertPlaces } from "../catalog/places";
-import { locations, places, websites } from "../schema";
+import { locations, places, reviewDrafts, reviewSync, reviews, websites } from "../schema";
 
 /** The job a Location's schedule runs: one check cycle (checks/jobs.ts). */
 export const CHECK_JOB = "seo.check";
@@ -214,6 +214,7 @@ export async function updateLocation(ctx: AppContext, orgId: string, by: string 
         updatedAt: new Date(),
       })
       .where(eq(locations.id, l.id));
+    await forgetReviews(tx, [l.id]);
     await logActivity(tx, {
       organizationId: orgId,
       actorType: "member",
@@ -270,6 +271,14 @@ export async function setStatus(
   await scheduleChecks(ctx, orgId, l.id, l.checkEvery, status !== "active");
 }
 
+/** Forgets the reviews, drafts and sync state kept for Locations whose Google profile has changed: they belong to the old one. */
+async function forgetReviews(tx: Tx, locationIds: string[]): Promise<void> {
+  if (!locationIds.length) return;
+  await tx.delete(reviews).where(inArray(reviews.locationId, locationIds));
+  await tx.delete(reviewDrafts).where(inArray(reviewDrafts.locationId, locationIds));
+  await tx.delete(reviewSync).where(inArray(reviewSync.locationId, locationIds));
+}
+
 /** Links the Location to a Google Business Profile location the Organization's Google Connection manages. */
 export async function linkProfile(
   ctx: AppContext,
@@ -308,6 +317,10 @@ export async function unlinkConnection(tx: Tx, connectionId: string): Promise<vo
     .set({ gbpConnectionId: null, gbpLocationName: null, updatedAt: new Date() })
     .where(eq(locations.gbpConnectionId, connectionId))
     .returning({ id: locations.id, organizationId: locations.organizationId, name: locations.name });
+  await forgetReviews(
+    tx,
+    freed.map((l) => l.id),
+  );
   for (const l of freed)
     await logActivity(tx, {
       organizationId: l.organizationId,

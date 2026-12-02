@@ -24,7 +24,8 @@ import { autoApplyFor } from "@app/automation";
 import { invoke, type KeywordIdea, type Profile } from "@app/integrations";
 import { getLocation, type LocationRow } from "../locations/service";
 import { readProfile } from "../profile/service";
-import { listReviews } from "../reviews/service";
+import { reviewFacts } from "../reviews/service";
+import { syncReviews } from "../reviews/sync";
 import {
   activeKeywords,
   activeQuestions,
@@ -343,62 +344,60 @@ async function postRule(ctx: AppContext, c: Context): Promise<Draft<"post">[]> {
 }
 
 /**
- * Reviews with no reply, among the newest the profile lists. One to-do per Location while any is left: it takes the
- * latest counts while open (its fingerprint stays), and once every one has a reply it expires, so the next unanswered
- * review starts a new one. A new to-do is named for the newest unanswered review, so dismissing it stays dismissed
- * until a review newer than that one comes in.
+ * Reviews with no reply, among those kept from the profile (reviews/sync.ts). One to-do per Location while any is left:
+ * it takes the latest counts while open (its fingerprint stays), and once every one has a reply it expires, so the next
+ * unanswered review starts a new one. A new to-do is named for the newest unanswered review, so dismissing it stays
+ * dismissed until a review newer than that one comes in.
+ *
+ * Run after each check cycle, with the daily profile sync, and whenever the Reviews page has just read the reviews, so
+ * it's there without waiting for the next cycle. Nothing changes when the reviews have never been read.
  */
-async function reviewRule(ctx: AppContext, l: LocationRow, view: LinkedReviews): Promise<Draft<"review_replies">[]> {
-  const open = view.reviews.filter((r) => !r.reply);
-  if (!open.length) return [];
+export async function refreshReviewReplies(ctx: AppContext, l: LocationRow): Promise<number> {
+  if (!l.gbpLocationName) return 0;
+  await syncReviews(ctx, l, { maxAgeMs: 5 * 60_000 }).catch(() => undefined);
+  const f = await reviewFacts(ctx, l.id);
+  if (!f) return 0;
+  if (!f.unanswered || !f.newestId) {
+    await ctx.db
+      .update(todos)
+      .set({ status: "expired", decidedAt: new Date() })
+      .where(and(eq(todos.locationId, l.id), eq(todos.kind, "review_replies"), eq(todos.status, "open")));
+    return 0;
+  }
   const [existing] = await ctx.db
     .select({ fingerprint: todos.fingerprint })
     .from(todos)
     .where(and(eq(todos.locationId, l.id), eq(todos.kind, "review_replies"), eq(todos.status, "open")));
-  // Google's times are ISO strings, which sort as they read.
-  const newest = open.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0]!;
-  const oldest = open.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))[0]!;
-  const low = open.filter((r) => r.stars <= 2).length;
-  const oldestDays = Math.max(0, Math.floor((Date.now() - new Date(oldest.createdAt).getTime()) / 86_400_000));
-  const n = open.length;
-  return [
+  // One that left because every review was answered comes back when reviews wait again (a dismissed one stays dismissed).
+  if (!existing)
+    await ctx.db
+      .update(todos)
+      .set({ status: "open", decidedAt: null })
+      .where(
+        and(
+          eq(todos.locationId, l.id),
+          eq(todos.kind, "review_replies"),
+          eq(todos.fingerprint, `review_replies:${f.newestId}`),
+          eq(todos.status, "expired"),
+        ),
+      );
+  const oldestDays = f.oldest ? Math.max(0, Math.floor((Date.now() - f.oldest.getTime()) / 86_400_000)) : 0;
+  const n = f.unanswered;
+  return store(ctx, l.organizationId, l.id, [
     {
       kind: "review_replies",
       title: `Reply to ${n} Google ${n === 1 ? "review" : "reviews"}`,
       why: "A reply is the part of a review the business controls. People reading your reviews see whether you answer, and the unhappy ones most of all.",
       evidence: [
-        `${n} of your newest ${view.shown} reviews ${n === 1 ? "has" : "have"} no reply.`,
-        ...(low ? [`${low} ${low === 1 ? "is" : "are"} 1 or 2 stars.`] : []),
+        `${n} of your ${f.total} reviews ${n === 1 ? "has" : "have"} no reply.`,
+        ...(f.low ? [`${f.low} ${f.low === 1 ? "is" : "are"} 1 or 2 stars.`] : []),
         `The oldest has waited ${oldestDays === 0 ? "less than a day" : `${oldestDays} ${oldestDays === 1 ? "day" : "days"}`}.`,
       ],
-      payload: { unanswered: n, shown: view.shown, low, oldestDays },
-      fingerprint: existing?.fingerprint ?? `review_replies:${newest.id}`,
-      score: 50 + Math.min(15, n * 2) + (low ? 10 : 0),
+      payload: { unanswered: n, shown: f.total, low: f.low, oldestDays },
+      fingerprint: existing?.fingerprint ?? `review_replies:${f.newestId}`,
+      score: 50 + Math.min(15, n * 2) + (f.low ? 10 : 0),
     },
-  ];
-}
-
-type LinkedReviews = Extract<Awaited<ReturnType<typeof listReviews>>, { linked: true }>;
-
-/**
- * Brings the reviews to-do up to date: written or refreshed while reviews wait, expired when every one has a reply. Run
- * after each check cycle, with the daily profile sync, and whenever the Reviews page has just read the reviews (`view`),
- * so it's there without waiting for the next cycle. Nothing changes when Google can't be read.
- */
-export async function refreshReviewReplies(
-  ctx: AppContext,
-  l: LocationRow,
-  view?: Awaited<ReturnType<typeof listReviews>>,
-): Promise<number> {
-  const read = view ?? (await listReviews(ctx, l).catch(() => null));
-  if (!read?.linked) return 0;
-  const drafts = await reviewRule(ctx, l, read);
-  if (!drafts.length)
-    await ctx.db
-      .update(todos)
-      .set({ status: "expired", decidedAt: new Date() })
-      .where(and(eq(todos.locationId, l.id), eq(todos.kind, "review_replies"), eq(todos.status, "open")));
-  return store(ctx, l.organizationId, l.id, drafts);
+  ]);
 }
 
 /** The latest site audit's errors and warnings, one to-do per kind of issue. Notices stay on the audit page. */

@@ -1,91 +1,225 @@
 // A Location's Google reviews and the business's replies, through its linked Google Business Profile (`profile.manage`).
-// Reviews are read from Google each time (nothing of them is kept here); a reply or its removal goes out under the
-// business's name at once, and the Activity log says who did it. Drafted replies are kept (review_drafts) until they are
-// sent or discarded: one at a time, or for many reviews at once, then sent together after a person has read them.
+// Reviews are kept in the database (sync.ts) so the page pages, filters and searches there; a reply or its removal goes
+// out to Google under the business's name at once, is written to the kept review, and the Activity log says who did it.
+// Drafted replies are kept (review_drafts) until they are sent or discarded: one at a time, or for many reviews at once,
+// then sent together after a person has read them.
 
-import { and, eq, inArray } from "drizzle-orm";
-import { conflict, logActivity, notFound, type AppContext } from "@app/kernel";
-import { invoke, type Review, type ReviewsPage } from "@app/integrations";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { logActivity, notFound, type AppContext } from "@app/kernel";
+import { invoke, type Review } from "@app/integrations";
 import type { LocationRow } from "../locations/service";
 import { readProfile } from "../profile/service";
-import { reviewDrafts } from "../schema";
+import { reviewDrafts, reviewSync, reviews } from "../schema";
 import { suggestReply, type Business, type By } from "./draft";
+import { orderBy, where, type ReviewFilter, type ReviewSort } from "./query";
 import { checkReply } from "./reply";
+import { linkedProfile, syncReviews } from "./sync";
 
-/** A review as the page reads it: its id (the last part of Google's address for it) and nothing of Google's addressing. */
-export type ReviewView = Omit<Review, "name"> & {
+/** A review as the page reads it: Google's own address for it never leaves the server. */
+export type ReviewView = {
   id: string;
+  reviewer: string;
+  anonymous: boolean;
+  stars: number;
+  comment: string | null;
+  createdAt: Date;
+  reply: { comment: string; updatedAt: Date } | null;
   /** A drafted reply waiting to be read and sent: only on a review with no reply. */
   draft: { text: string; by: By } | null;
 };
+
+/** What the filters' tabs and chips say, over every kept review (not narrowed by the other filters). */
+export type ReviewCounts = { all: number; open: number; replied: number; drafted: number; byStars: Record<1 | 2 | 3 | 4 | 5, number> };
 
 export type ReviewsView =
   | { linked: false }
   | {
       linked: true;
-      /** The profile's own average and total over all its reviews. */
+      /** The profile's own average and total over all its reviews, as Google last said. */
       average: number | null;
       total: number;
-      /** How many of the newest are listed here (a cap applies), how many of those have no reply, and how many of those have a draft. */
-      shown: number;
-      unanswered: number;
-      drafted: number;
+      syncedAt: Date;
+      /** Set when Google couldn't be read just now: what's shown is what was kept. */
+      syncError: string | null;
+      counts: ReviewCounts;
+      /** How many reviews match the filters, and the page of them shown. */
+      matching: number;
+      page: number;
+      pages: number;
+      pageSize: number;
       reviews: ReviewView[];
     };
 
-const idOf = (name: string) => name.slice(name.lastIndexOf("/") + 1);
-
-const linked = (l: LocationRow) => {
-  if (!l.gbpConnectionId || !l.gbpLocationName)
-    throw conflict("Link this location's Google Business Profile first.", { needs: "profile.manage" });
-  return { connectionId: l.gbpConnectionId, location: l.gbpLocationName };
+export type ReviewQuery = {
+  filter: ReviewFilter;
+  sort: ReviewSort;
+  page: number;
+  pageSize: number;
+  /** Read every review from Google again, not only what changed. */
+  refresh?: boolean;
 };
 
-async function readReviews(ctx: AppContext, l: LocationRow): Promise<ReviewsPage> {
-  const g = linked(l);
-  const out = await invoke<ReviewsPage>(
-    ctx,
-    l.organizationId,
-    "profile.manage",
-    { op: "reviews", location: g.location },
-    { connectionId: g.connectionId },
+/** A fresh sync is trusted this long, so moving between pages never waits on Google. */
+const FRESH_MS = 60_000;
+
+const draftsOf = async (ctx: AppContext, locationId: string, ids: string[]) =>
+  new Map(
+    ids.length
+      ? (
+          await ctx.db
+            .select()
+            .from(reviewDrafts)
+            .where(and(eq(reviewDrafts.locationId, locationId), inArray(reviewDrafts.reviewId, ids)))
+        ).map((d) => [d.reviewId, { text: d.body, by: d.by as By }])
+      : [],
   );
-  return out.output;
+
+export async function reviewCounts(ctx: AppContext, locationId: string): Promise<ReviewCounts> {
+  const rows = await ctx.db
+    .select({ stars: reviews.stars, n: count(), open: sql<number>`count(*) filter (where ${reviews.replyComment} is null)::int` })
+    .from(reviews)
+    .where(eq(reviews.locationId, locationId))
+    .groupBy(reviews.stars);
+  const [d] = await ctx.db
+    .select({ n: count() })
+    .from(reviewDrafts)
+    .innerJoin(reviews, and(eq(reviews.locationId, reviewDrafts.locationId), eq(reviews.reviewId, reviewDrafts.reviewId)))
+    .where(and(eq(reviewDrafts.locationId, locationId), isNull(reviews.replyComment)));
+  const byStars = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  let all = 0;
+  let open = 0;
+  for (const r of rows) {
+    byStars[r.stars as 1] = r.n;
+    all += r.n;
+    open += r.open;
+  }
+  return { all, open, replied: all - open, drafted: d?.n ?? 0, byStars };
 }
 
-/** The drafts kept for a Location, by review id. */
-async function draftsOf(ctx: AppContext, l: LocationRow): Promise<Map<string, { text: string; by: By }>> {
-  const rows = await ctx.db.select().from(reviewDrafts).where(eq(reviewDrafts.locationId, l.id));
-  return new Map(rows.map((r) => [r.reviewId, { text: r.body, by: r.by as By }]));
-}
-
-/** The newest reviews, newest first. Not linked: say so, and the page offers the link. */
-export async function listReviews(ctx: AppContext, l: LocationRow, page?: ReviewsPage): Promise<ReviewsView> {
+/**
+ * One page of the kept reviews, newest first unless asked otherwise. The kept reviews are brought up to date first when
+ * the last sync is more than a minute old (a page usually costs one call to Google, or none); with no sync yet, or on
+ * `refresh`, all of them are read. If Google can't be read, what was kept is shown with `syncError`.
+ */
+export async function listReviews(ctx: AppContext, l: LocationRow, q: ReviewQuery): Promise<ReviewsView> {
   if (!l.gbpConnectionId || !l.gbpLocationName) return { linked: false };
-  const read = page ?? (await readReviews(ctx, l));
-  const drafts = await draftsOf(ctx, l);
-  const reviews = read.reviews.map(({ name, ...r }) => ({
-    ...r,
-    id: idOf(name),
-    draft: r.reply ? null : (drafts.get(idOf(name)) ?? null),
-  }));
+  let syncError: string | null = null;
+  await syncReviews(ctx, l, { full: q.refresh, maxAgeMs: FRESH_MS }).catch((err) => {
+    syncError = err instanceof Error ? err.message : "Google could not be read.";
+  });
+  const [sync] = await ctx.db.select().from(reviewSync).where(eq(reviewSync.locationId, l.id));
+  // Nothing kept and nothing read: say why instead of showing an empty list as if there were no reviews.
+  if (!sync) throw new Error(syncError ?? "Google could not be read.");
+  const f = where(l.id, q.filter);
+  const [m] = await ctx.db.select({ n: count() }).from(reviews).where(f);
+  const matching = m?.n ?? 0;
+  const pages = Math.max(1, Math.ceil(matching / q.pageSize));
+  const page = Math.min(Math.max(1, q.page), pages);
+  const rows = await ctx.db
+    .select()
+    .from(reviews)
+    .where(f)
+    .orderBy(...orderBy(q.sort))
+    .limit(q.pageSize)
+    .offset((page - 1) * q.pageSize);
+  const drafts = await draftsOf(
+    ctx,
+    l.id,
+    rows.filter((r) => !r.replyComment).map((r) => r.reviewId),
+  );
   return {
     linked: true,
-    average: read.average,
-    total: read.total,
-    shown: reviews.length,
-    unanswered: reviews.filter((r) => !r.reply).length,
-    drafted: reviews.filter((r) => r.draft).length,
-    reviews,
+    average: sync.average,
+    total: sync.total,
+    syncedAt: sync.syncedAt,
+    syncError,
+    counts: await reviewCounts(ctx, l.id),
+    matching,
+    page,
+    pages,
+    pageSize: q.pageSize,
+    reviews: rows.map((r) => ({
+      id: r.reviewId,
+      reviewer: r.reviewer,
+      anonymous: r.anonymous,
+      stars: r.stars,
+      comment: r.comment,
+      createdAt: r.createdAt,
+      reply: r.replyComment ? { comment: r.replyComment, updatedAt: r.replyUpdatedAt ?? r.createdAt } : null,
+      draft: r.replyComment ? null : (drafts.get(r.reviewId) ?? null),
+    })),
   };
 }
 
-/** One of the Location's reviews by id; the address sent to Google is built here, never taken from the caller. */
-async function reviewOf(ctx: AppContext, l: LocationRow, id: string): Promise<Review> {
-  const found = (await readReviews(ctx, l)).reviews.find((r) => idOf(r.name) === id);
-  if (!found) throw notFound("That review");
-  return found;
+/** What the reviews to-do says: how many kept reviews wait for a reply, and which. Null before the first sync. */
+export async function reviewFacts(
+  ctx: AppContext,
+  locationId: string,
+): Promise<{ total: number; unanswered: number; low: number; oldest: Date | null; newestId: string | null } | null> {
+  const [sync] = await ctx.db.select({ at: reviewSync.syncedAt }).from(reviewSync).where(eq(reviewSync.locationId, locationId));
+  if (!sync) return null;
+  const [r] = await ctx.db
+    .select({
+      total: count(),
+      unanswered: sql<number>`count(*) filter (where ${reviews.replyComment} is null)::int`,
+      low: sql<number>`count(*) filter (where ${reviews.replyComment} is null and ${reviews.stars} <= 2)::int`,
+      oldest: sql<Date | null>`min(${reviews.createdAt}) filter (where ${reviews.replyComment} is null)`,
+    })
+    .from(reviews)
+    .where(eq(reviews.locationId, locationId));
+  const [newest] = await ctx.db
+    .select({ id: reviews.reviewId })
+    .from(reviews)
+    .where(and(eq(reviews.locationId, locationId), isNull(reviews.replyComment)))
+    .orderBy(desc(reviews.createdAt), asc(reviews.reviewId))
+    .limit(1);
+  return {
+    total: r?.total ?? 0,
+    unanswered: r?.unanswered ?? 0,
+    low: r?.low ?? 0,
+    oldest: r?.oldest ? new Date(r.oldest) : null,
+    newestId: newest?.id ?? null,
+  };
 }
+
+/** The ids of the reviews a filter means that have no reply and either have a draft or don't: what a batch acts on. */
+export async function reviewIds(ctx: AppContext, l: LocationRow, filter: ReviewFilter, want: "drafted" | "undrafted"): Promise<string[]> {
+  const rows = await ctx.db
+    .select({ id: reviews.reviewId })
+    .from(reviews)
+    .where(and(where(l.id, { ...filter, reply: "open" })))
+    .orderBy(...orderBy("newest"))
+    .limit(1000);
+  const have = await draftsOf(
+    ctx,
+    l.id,
+    rows.map((r) => r.id),
+  );
+  return rows.map((r) => r.id).filter((id) => have.has(id) === (want === "drafted"));
+}
+
+type Kept = typeof reviews.$inferSelect;
+
+/** One of the Location's kept reviews by id. */
+async function reviewOf(ctx: AppContext, l: LocationRow, id: string): Promise<Kept> {
+  const [row] = await ctx.db
+    .select()
+    .from(reviews)
+    .where(and(eq(reviews.locationId, l.id), eq(reviews.reviewId, id)));
+  if (!row) throw notFound("That review");
+  return row;
+}
+
+const asReview = (r: Kept): Review => ({
+  name: r.name,
+  reviewer: r.reviewer,
+  anonymous: r.anonymous,
+  stars: r.stars as Review["stars"],
+  comment: r.comment,
+  createdAt: r.createdAt.toISOString(),
+  updatedAt: r.updatedAt.toISOString(),
+  reply: r.replyComment ? { comment: r.replyComment, updatedAt: (r.replyUpdatedAt ?? r.createdAt).toISOString() } : null,
+});
 
 const log = (ctx: AppContext, l: LocationRow, by: string | null, summary: string) =>
   ctx.db.transaction((tx) =>
@@ -101,8 +235,15 @@ const log = (ctx: AppContext, l: LocationRow, by: string | null, summary: string
   );
 
 /** What a reply can draw on about the business, read once for however many drafts are written. */
-async function businessOf(ctx: AppContext, l: LocationRow, page: ReviewsPage): Promise<Business> {
+async function businessOf(ctx: AppContext, l: LocationRow): Promise<Business> {
   const profile = await readProfile(ctx, l);
+  // The replies the business has already posted, newest first: the voice to match.
+  const voice = await ctx.db
+    .select({ comment: reviews.replyComment })
+    .from(reviews)
+    .where(and(eq(reviews.locationId, l.id), isNotNull(reviews.replyComment)))
+    .orderBy(desc(reviews.replyUpdatedAt))
+    .limit(3);
   return {
     name: l.name,
     phone: profile?.phone ?? null,
@@ -110,8 +251,7 @@ async function businessOf(ctx: AppContext, l: LocationRow, page: ReviewsPage): P
     city: l.city,
     services: [...new Set([...l.services, ...(profile?.services.map((s) => s.label) ?? [])])],
     about: profile?.description ?? null,
-    // The replies the business has already posted, newest first: the voice to match.
-    voice: page.reviews.flatMap((r) => (r.reply ? [r.reply.comment] : [])).slice(0, 3),
+    voice: voice.flatMap((v) => (v.comment ? [v.comment] : [])),
   };
 }
 
@@ -129,48 +269,44 @@ const keep = (ctx: AppContext, l: LocationRow, reviewId: string, d: { text: stri
  * has replied to other reviews, and on a note from the person replying. It is kept until sent or discarded.
  */
 export async function draftReply(ctx: AppContext, l: LocationRow, id: string, note?: string) {
-  const page = await readReviews(ctx, l);
-  const review = page.reviews.find((r) => idOf(r.name) === id);
-  if (!review) throw notFound("That review");
-  const out = await suggestReply(ctx, l.organizationId, await businessOf(ctx, l, page), review, { note });
+  const review = await reviewOf(ctx, l, id);
+  const out = await suggestReply(ctx, l.organizationId, await businessOf(ctx, l), asReview(review), { note });
   await keep(ctx, l, id, out);
   return out;
 }
 
 /** Most drafts written in one call, so a call stays short and a person sees progress. */
-const DRAFT_BATCH = 25;
+export const DRAFT_BATCH = 25;
 /** Drafts written at the same time. */
 const DRAFT_PARALLEL = 4;
 
 /**
- * Drafts replies for reviews with no reply and no draft yet (those named in `ids`, or every one): up to a batch at a time,
- * newest first. `remaining` says how many are left, so the page can ask again. `plain` counts the drafts written with
- * plain wording because no AI model answered (none set up, or the Plan's allowance is used up).
+ * Drafts replies for these reviews (up to a batch; ones with a reply or a draft already are left). `plain` counts the
+ * drafts written with plain wording because no AI model answered (none set up, or the Plan's allowance is used up).
  */
-export async function draftMany(
-  ctx: AppContext,
-  l: LocationRow,
-  ids?: string[],
-): Promise<{ drafted: number; plain: number; remaining: number }> {
-  const page = await readReviews(ctx, l);
-  const have = await draftsOf(ctx, l);
-  const wanted = ids ? new Set(ids) : null;
-  const todo = page.reviews
-    .filter((r) => !r.reply && !have.has(idOf(r.name)) && (!wanted || wanted.has(idOf(r.name))))
-    .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const batch = todo.slice(0, DRAFT_BATCH);
-  if (!batch.length) return { drafted: 0, plain: 0, remaining: 0 };
-  const business = await businessOf(ctx, l, page);
+export async function draftMany(ctx: AppContext, l: LocationRow, ids: string[]): Promise<{ drafted: number; plain: number }> {
+  const rows = await ctx.db
+    .select()
+    .from(reviews)
+    .where(and(eq(reviews.locationId, l.id), isNull(reviews.replyComment), inArray(reviews.reviewId, ids.slice(0, DRAFT_BATCH))));
+  const have = await draftsOf(
+    ctx,
+    l.id,
+    rows.map((r) => r.reviewId),
+  );
+  const batch = rows.filter((r) => !have.has(r.reviewId));
+  if (!batch.length) return { drafted: 0, plain: 0 };
+  const business = await businessOf(ctx, l);
   let plain = 0;
   for (let i = 0; i < batch.length; i += DRAFT_PARALLEL)
     await Promise.all(
       batch.slice(i, i + DRAFT_PARALLEL).map(async (r) => {
-        const out = await suggestReply(ctx, l.organizationId, business, r);
+        const out = await suggestReply(ctx, l.organizationId, business, asReview(r));
         if (out.by === "template") plain++;
-        await keep(ctx, l, idOf(r.name), out);
+        await keep(ctx, l, r.reviewId, out);
       }),
     );
-  return { drafted: batch.length, plain, remaining: todo.length - batch.length };
+  return { drafted: batch.length, plain };
 }
 
 /** Throws a draft away. */
@@ -178,24 +314,27 @@ export async function discardDraft(ctx: AppContext, l: LocationRow, id: string):
   await ctx.db.delete(reviewDrafts).where(and(eq(reviewDrafts.locationId, l.id), eq(reviewDrafts.reviewId, id)));
 }
 
-/** Posts the reply, or replaces the one the review has. Its draft, if any, is done with. */
+/** Sends the reply to Google, then keeps it on the review and drops its draft. */
+async function post(ctx: AppContext, l: LocationRow, review: Kept, comment: string): Promise<void> {
+  const g = linkedProfile(l);
+  await invoke(ctx, l.organizationId, "profile.manage", { op: "reply", review: review.name, comment }, { connectionId: g.connectionId });
+  await ctx.db
+    .update(reviews)
+    .set({ replyComment: comment, replyUpdatedAt: new Date() })
+    .where(and(eq(reviews.locationId, l.id), eq(reviews.reviewId, review.reviewId)));
+  await discardDraft(ctx, l, review.reviewId);
+}
+
+/** Posts the reply, or replaces the one the review has. */
 export async function replyToReview(ctx: AppContext, l: LocationRow, by: string | null, id: string, comment: string): Promise<void> {
   const text = checkReply(comment);
   const review = await reviewOf(ctx, l, id);
-  const g = linked(l);
-  await invoke(
-    ctx,
-    l.organizationId,
-    "profile.manage",
-    { op: "reply", review: review.name, comment: text },
-    { connectionId: g.connectionId },
-  );
-  await discardDraft(ctx, l, id);
+  await post(ctx, l, review, text);
   await log(
     ctx,
     l,
     by,
-    `${review.reply ? "Changed the reply to" : "Replied to"} a ${review.stars}-star review on ${l.name}'s Google Business Profile`,
+    `${review.replyComment ? "Changed the reply to" : "Replied to"} a ${review.stars}-star review on ${l.name}'s Google Business Profile`,
   );
 }
 
@@ -203,8 +342,8 @@ export async function replyToReview(ctx: AppContext, l: LocationRow, by: string 
 export const SEND_BATCH = 25;
 
 /**
- * Sends the drafts kept for these reviews, exactly as kept (a person has read them: they are on the page). One that can't
- * be sent (the review is gone, or someone replied on Google meanwhile) is reported and left, and the rest still go.
+ * Sends the drafts kept for these reviews (up to a batch), exactly as kept: a person has read them on the page. One that
+ * can't be sent (someone replied on Google meanwhile, or Google refuses) is reported and left, and the rest still go.
  * Activity records the batch once.
  */
 export async function sendDrafts(
@@ -213,50 +352,39 @@ export async function sendDrafts(
   by: string | null,
   ids: string[],
 ): Promise<{ sent: number; failed: { id: string; message: string }[] }> {
-  const page = await readReviews(ctx, l);
-  const g = linked(l);
   const rows = await ctx.db
-    .select()
+    .select({ review: reviews, body: reviewDrafts.body })
     .from(reviewDrafts)
+    .innerJoin(reviews, and(eq(reviews.locationId, reviewDrafts.locationId), eq(reviews.reviewId, reviewDrafts.reviewId)))
     .where(and(eq(reviewDrafts.locationId, l.id), inArray(reviewDrafts.reviewId, ids.slice(0, SEND_BATCH))));
-  const byId = new Map(page.reviews.map((r) => [idOf(r.name), r]));
-  const sent: string[] = [];
   const failed: { id: string; message: string }[] = [];
-  for (const d of rows) {
-    const review = byId.get(d.reviewId);
-    if (!review || review.reply) {
-      failed.push({ id: d.reviewId, message: review ? "It already has a reply." : "That review isn't on the profile any more." });
-      if (review) await discardDraft(ctx, l, d.reviewId);
+  let sent = 0;
+  for (const { review, body } of rows) {
+    if (review.replyComment) {
+      failed.push({ id: review.reviewId, message: "It already has a reply." });
+      await discardDraft(ctx, l, review.reviewId);
       continue;
     }
     try {
-      await invoke(
-        ctx,
-        l.organizationId,
-        "profile.manage",
-        { op: "reply", review: review.name, comment: checkReply(d.body) },
-        { connectionId: g.connectionId },
-      );
-      await discardDraft(ctx, l, d.reviewId);
-      sent.push(d.reviewId);
+      await post(ctx, l, review, checkReply(body));
+      sent++;
     } catch (err) {
-      failed.push({ id: d.reviewId, message: err instanceof Error ? err.message : "It could not be sent." });
+      failed.push({ id: review.reviewId, message: err instanceof Error ? err.message : "It could not be sent." });
     }
   }
-  if (sent.length)
-    await log(
-      ctx,
-      l,
-      by,
-      `Replied to ${sent.length} ${sent.length === 1 ? "review" : "reviews"} on ${l.name}'s Google Business Profile, from drafts`,
-    );
-  return { sent: sent.length, failed };
+  if (sent)
+    await log(ctx, l, by, `Replied to ${sent} ${sent === 1 ? "review" : "reviews"} on ${l.name}'s Google Business Profile, from drafts`);
+  return { sent, failed };
 }
 
 /** Takes the reply down; the review stays. */
 export async function removeReply(ctx: AppContext, l: LocationRow, by: string | null, id: string): Promise<void> {
   const review = await reviewOf(ctx, l, id);
-  const g = linked(l);
+  const g = linkedProfile(l);
   await invoke(ctx, l.organizationId, "profile.manage", { op: "deleteReply", review: review.name }, { connectionId: g.connectionId });
+  await ctx.db
+    .update(reviews)
+    .set({ replyComment: null, replyUpdatedAt: null })
+    .where(and(eq(reviews.locationId, l.id), eq(reviews.reviewId, id)));
   await log(ctx, l, by, `Removed the reply to a ${review.stars}-star review on ${l.name}'s Google Business Profile`);
 }

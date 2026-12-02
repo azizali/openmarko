@@ -100,7 +100,7 @@ export const plays: Play[] = [
     helps: "maps",
     via: "todo",
     kind: "review_replies",
-    rule: "reviewRule",
+    rule: "refreshReviewReplies",
     status: "partial",
     remaining:
       "Replies are sent one at a time, by a person; sending ones the app drafted for approval in a batch, and asking customers for reviews by message, are left.",

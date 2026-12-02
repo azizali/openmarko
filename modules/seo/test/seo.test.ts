@@ -8,9 +8,22 @@ import { connect, disconnect, listConnections } from "@app/integrations";
 import { activity, drainOutbox } from "@app/kernel";
 import { addMember } from "@app/organizations";
 import { adminSession, composedApp, createTestDb, ownerSession, requester, userSession, type Session, type TestDb } from "@app/testkit";
-import { collectCheck, COLLECT_JOB, CHECK_JOB, dueChecks, startCycle, generateTodos } from "../src";
+import { collectCheck, COLLECT_JOB, CHECK_JOB, dueChecks, getLocation, startCycle, generateTodos } from "../src";
+import { syncReviews } from "../src/reviews/sync";
+import { refreshReviewReplies } from "../src/todos/generate";
 import { writeSetting } from "@app/settings";
-import { auditIssues, auditLinks, checks, keywords, mapPoints, mapScans, places, siteAudits, todos } from "../src/schema";
+import {
+  auditIssues,
+  auditLinks,
+  checks,
+  keywords,
+  mapPoints,
+  mapScans,
+  places,
+  reviews as reviewsTable,
+  siteAudits,
+  todos,
+} from "../src/schema";
 
 let t: TestDb;
 let call: ReturnType<typeof requester>;
@@ -628,14 +641,38 @@ describe("todos", () => {
     expect(asked).toHaveLength(2);
   });
 
-  test("with the profile linked, reviews are read, answered with a drafted reply, changed and taken down", async () => {
+  test("reviews are kept, paged and filtered, answered with a drafted reply, changed and taken down", async () => {
     const url = `${base(owner)}/locations/${locationId}/reviews`;
-    const read = async () => (await call("GET", url, { headers: owner.headers })).body;
+    const read = async (query = "") => (await call("GET", `${url}${query}`, { headers: owner.headers })).body;
     const before = await read();
-    expect(before).toMatchObject({ linked: true, shown: 8, total: 8, unanswered: 6 });
+    expect(before).toMatchObject({
+      linked: true,
+      total: 8,
+      matching: 8,
+      page: 1,
+      pages: 1,
+      syncError: null,
+      counts: { all: 8, open: 6, replied: 2, drafted: 0, byStars: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 4 } },
+    });
     const poor = before.reviews.find((r: { stars: number }) => r.stars === 1);
     expect(poor.id).toMatch(/^stub_/);
     expect(poor).not.toHaveProperty("name"); // Google's address for a review never reaches the page
+
+    // Paging, filtering and ordering happen in the database.
+    expect((await read("?pageSize=3")).reviews).toHaveLength(3);
+    const second = await read("?pageSize=3&page=2");
+    expect(second).toMatchObject({ page: 2, pages: 3, matching: 8 });
+    expect(second.reviews[0].id).not.toBe(before.reviews[0].id);
+    expect((await read("?page=9")).page).toBe(1); // past the end falls back to the last page
+    expect((await read("?reply=open")).matching).toBe(6);
+    expect((await read("?reply=replied")).matching).toBe(2);
+    expect((await read("?stars=1,2")).matching).toBe(2);
+    expect((await read("?since=10")).matching).toBe(3); // the last 10 days
+    expect((await read("?q=parking")).matching).toBe(1);
+    expect((await read("?q=100%25")).matching).toBe(0); // a percent sign means itself
+    expect((await read("?sort=lowest")).reviews[0].stars).toBe(1);
+    expect((await read("?sort=oldest")).reviews[0].comment).toBe("Quick, clean, and kind to my kids.");
+    expect((await call("GET", `${url}?stars=9`, { headers: owner.headers })).status).toBe(422);
 
     // A draft is plain wording without a model, and a model's when there is one; the review's text reaches it as data.
     const plain = await call("POST", `${url}/${poor.id}/draft`, { headers: owner.headers });
@@ -666,6 +703,8 @@ describe("todos", () => {
     } finally {
       t.ctx.textModel = undefined;
     }
+    await call("DELETE", `${url}/${poor.id}/draft`, { headers: owner.headers });
+    await call("DELETE", `${url}/${praised.id}/draft`, { headers: owner.headers });
 
     const reply = (id: string, comment: string) => call("PUT", `${url}/${id}/reply`, { headers: owner.headers, body: { comment } });
     expect((await reply(poor.id, "  ")).status).toBe(422);
@@ -673,12 +712,12 @@ describe("todos", () => {
     expect((await reply(poor.id, "x".repeat(3001))).status).toBe(422);
     expect((await reply(poor.id, "We're sorry. Please call us.")).status).toBe(200);
     const after = await read();
-    expect(after.unanswered).toBe(5);
+    expect(after.counts.open).toBe(5);
     expect(after.reviews.find((r: { id: string }) => r.id === poor.id).reply.comment).toBe("We're sorry. Please call us.");
 
     expect((await reply(poor.id, "Changed wording.")).status).toBe(200);
     expect((await call("DELETE", `${url}/${poor.id}/reply`, { headers: owner.headers })).status).toBe(200);
-    expect((await read()).unanswered).toBe(6);
+    expect((await read()).counts.open).toBe(6);
     const log = await t.ctx.db
       .select({ summary: activity.summary })
       .from(activity)
@@ -691,13 +730,40 @@ describe("todos", () => {
     ]);
   });
 
+  test("a sync that finds nothing changed stops at the first page; one that reads to the end drops reviews Google no longer lists", async () => {
+    const location = await getLocation(t.ctx, owner.orgId, locationId);
+    const count = async () => (await t.ctx.db.select().from(reviewsTable).where(eq(reviewsTable.locationId, locationId))).length;
+    await syncReviews(t.ctx, location, { full: true });
+    expect(await count()).toBe(8);
+    const now = new Date();
+    await t.ctx.db.insert(reviewsTable).values({
+      locationId,
+      organizationId: owner.orgId,
+      reviewId: "gone",
+      name: "accounts/stub/locations/x/reviews/gone",
+      reviewer: "Someone",
+      anonymous: false,
+      stars: 4,
+      comment: null,
+      createdAt: now,
+      updatedAt: now,
+      seenAt: new Date(0),
+    });
+    await syncReviews(t.ctx, location); // incremental: the first page is unchanged, so it stops without cleaning up
+    expect(await count()).toBe(9);
+    await syncReviews(t.ctx, location, { full: true });
+    expect(await count()).toBe(8);
+  });
+
   test("reviews with no reply make one to-do that follows the count and leaves when every review has a reply", async () => {
     const reviews = `${base(owner)}/locations/${locationId}/reviews`;
     const open = async () =>
       (await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers })).body.open.filter(
         (x: { kind: string }) => x.kind === "review_replies",
       );
-    await generateTodos(t.ctx, owner.orgId, locationId);
+    const location = await getLocation(t.ctx, owner.orgId, locationId);
+    await t.ctx.db.delete(todos).where(and(eq(todos.locationId, locationId), eq(todos.kind, "review_replies")));
+    await call("GET", reviews, { headers: owner.headers }); // reading the page writes the to-do: no check cycle needed
     const [first, ...others] = await open();
     expect(others).toHaveLength(0);
     expect(first).toMatchObject({
@@ -708,72 +774,68 @@ describe("todos", () => {
     expect(first.evidence[1]).toBe("2 are 1 or 2 stars.");
 
     // Replying to one: the same to-do, with the new count.
-    const list = (await call("GET", reviews, { headers: owner.headers })).body.reviews as { id: string; reply: unknown }[];
-    const waiting = list.filter((r) => !r.reply).map((r) => r.id);
+    const waiting = (await call("GET", `${reviews}/ids?reply=open&want=undrafted`, { headers: owner.headers })).body.ids as string[];
+    expect(waiting).toHaveLength(6);
     const reply = (id: string) => call("PUT", `${reviews}/${id}/reply`, { headers: owner.headers, body: { comment: "Thank you." } });
     await reply(waiting[0]!);
-    await generateTodos(t.ctx, owner.orgId, locationId);
+    await refreshReviewReplies(t.ctx, location);
     const [again] = await open();
     expect(again.id).toBe(first.id);
     expect(again.title).toBe("Reply to 5 Google reviews");
 
-    // Replying to the rest: it leaves, whoever answered them.
+    // Replying to the rest: it leaves.
     for (const id of waiting.slice(1)) await reply(id);
-    await generateTodos(t.ctx, owner.orgId, locationId);
+    await refreshReviewReplies(t.ctx, location);
     expect(await open()).toHaveLength(0);
 
     // Put the sample reviews back as they were.
     for (const id of waiting) await call("DELETE", `${reviews}/${id}/reply`, { headers: owner.headers });
   });
 
-  test("replies are drafted for many reviews at once, kept, read, and sent together; reading the page writes the to-do", async () => {
+  test("replies are drafted for many reviews at once, kept, read, and sent together", async () => {
     const url = `${base(owner)}/locations/${locationId}/reviews`;
-    const read = async () => (await call("GET", url, { headers: owner.headers })).body;
+    const read = async (query = "") => (await call("GET", `${url}${query}`, { headers: owner.headers })).body;
+    const ids = async (want: string, query = "") =>
+      (await call("GET", `${url}/ids?${query}want=${want}`, { headers: owner.headers })).body.ids as string[];
 
-    // The to-do is written by reading the reviews, without waiting for a check cycle.
-    await t.ctx.db.delete(todos).where(and(eq(todos.locationId, locationId), eq(todos.kind, "review_replies")));
-    const before = await read();
-    const listed = (await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers })).body.open;
-    expect(listed.filter((x: { kind: string }) => x.kind === "review_replies")).toHaveLength(1);
-    expect(before.drafted).toBe(0);
-
-    const all = await call("POST", `${url}/draft-all`, { headers: owner.headers, body: {} });
-    expect(all.body).toEqual({ drafted: 6, plain: 6, remaining: 0 }); // no model here: plain wording, and it says so
-    const kept = await read();
-    expect(kept.drafted).toBe(6);
-    const waiting = kept.reviews.filter((r: { reply: unknown }) => !r.reply);
+    const toDraft = await ids("undrafted");
+    expect(toDraft).toHaveLength(6);
+    expect(await ids("undrafted", "stars=1,2&")).toHaveLength(2); // the filters choose which
+    const all = await call("POST", `${url}/draft-all`, { headers: owner.headers, body: { ids: toDraft } });
+    expect(all.body).toEqual({ drafted: 6, plain: 6 }); // no model here: plain wording, and it says so
+    const kept = await read("?reply=open");
+    expect(kept.counts.drafted).toBe(6);
     expect(
-      waiting.every((r: { draft: { text: string; by: string } | null }) => r.draft?.by === "template" && r.draft.text.length > 20),
+      kept.reviews.every((r: { draft: { text: string; by: string } | null }) => r.draft?.by === "template" && r.draft.text.length > 20),
     ).toBe(true);
-    expect((await call("POST", `${url}/draft-all`, { headers: owner.headers, body: {} })).body.drafted).toBe(0); // none left to draft
+    expect((await call("POST", `${url}/draft-all`, { headers: owner.headers, body: { ids: toDraft } })).body.drafted).toBe(0); // none left to draft
+    expect(await ids("undrafted")).toHaveLength(0);
 
     // One is thrown away, the rest are sent as kept; an unknown id is ignored.
-    const [gone, ...rest] = waiting.map((r: { id: string }) => r.id);
+    const [gone, ...rest] = toDraft;
     expect((await call("DELETE", `${url}/${gone}/draft`, { headers: owner.headers })).status).toBe(200);
-    expect((await read()).drafted).toBe(5);
+    expect(await ids("drafted")).toHaveLength(5);
     const sent = await call("POST", `${url}/send-drafts`, { headers: owner.headers, body: { ids: [...rest, "stub_999"] } });
     expect(sent.body).toEqual({ sent: 5, failed: [] });
-    const after = await read();
-    expect(after).toMatchObject({ unanswered: 1, drafted: 0 });
-    expect(after.reviews.filter((r: { reply: unknown }) => r.reply)).toHaveLength(7);
+    expect((await read()).counts).toMatchObject({ open: 1, drafted: 0, replied: 7 });
     expect((await call("POST", `${url}/send-drafts`, { headers: owner.headers, body: { ids: rest } })).body).toEqual({
       sent: 0,
       failed: [],
     });
 
-    // Only the ones named are drafted when ids are given; a model, when there is one, writes them.
+    // A model, when there is one, writes them.
     t.ctx.textModel = { complete: async () => "Hi there, we're sorry about the wait. Please call us. The team" };
     try {
       expect((await call("POST", `${url}/draft-all`, { headers: owner.headers, body: { ids: [gone] } })).body).toEqual({
         drafted: 1,
         plain: 0,
-        remaining: 0,
       });
     } finally {
       t.ctx.textModel = undefined;
     }
-    for (const id of [gone, ...rest]) await call("DELETE", `${url}/${id}/reply`, { headers: owner.headers });
+    for (const id of toDraft) await call("DELETE", `${url}/${id}/reply`, { headers: owner.headers });
     await call("DELETE", `${url}/${gone}/draft`, { headers: owner.headers });
+    await read(); // reviews wait again, so the to-do that left comes back
     const log = await t.ctx.db
       .select({ summary: activity.summary })
       .from(activity)

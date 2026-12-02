@@ -845,7 +845,7 @@ describe("Google Business Profile errors and pages", () => {
       liveCtx("google_business", {}),
     );
 
-  test("reviews: read across pages, with stars, replies and Google's totals; a reply is put and taken down", async () => {
+  test("reviews: a page at a time with the next page's token, stars, replies and Google's totals; a reply is put and taken down", async () => {
     answers(
       {
         status: 200,
@@ -860,8 +860,10 @@ describe("Google Business Profile errors and pages", () => {
               starRating: "FIVE",
               comment: " Great! ",
               createTime: "2026-11-30T10:00:00Z",
+              updateTime: "2026-12-01T09:00:00Z",
               reviewReply: { comment: "Thanks", updateTime: "2026-12-01T10:00:00Z" },
             },
+            { name: "accounts/1/locations/2/reviews/r3", starRating: "STAR_RATING_UNSPECIFIED", createTime: "2026-11-28T10:00:00Z" },
           ],
         },
       },
@@ -875,7 +877,6 @@ describe("Google Business Profile errors and pages", () => {
               starRating: "ONE",
               createTime: "2026-11-29T10:00:00Z",
             },
-            { name: "accounts/1/locations/2/reviews/r3", starRating: "STAR_RATING_UNSPECIFIED", createTime: "2026-11-28T10:00:00Z" },
           ],
         },
       },
@@ -883,10 +884,10 @@ describe("Google Business Profile errors and pages", () => {
       { status: 200, body: {} },
     );
     const call = (input: object) => adapterFor("google_business")!.call("profile.manage", input, liveCtx("google_business", {}));
-    const out = (await call({ op: "reviews", location: "accounts/1/locations/2" })).output;
-    expect(out).toEqual({
+    expect((await call({ op: "reviews", location: "accounts/1/locations/2" })).output).toEqual({
       average: 4.6,
       total: 312,
+      next: "p2",
       reviews: [
         {
           name: "accounts/1/locations/2/reviews/r1",
@@ -895,21 +896,22 @@ describe("Google Business Profile errors and pages", () => {
           stars: 5,
           comment: "Great!",
           createdAt: "2026-11-30T10:00:00Z",
+          updatedAt: "2026-12-01T09:00:00Z",
           reply: { comment: "Thanks", updatedAt: "2026-12-01T10:00:00Z" },
-        },
-        {
-          name: "accounts/1/locations/2/reviews/r2",
-          reviewer: "A Google user",
-          anonymous: true,
-          stars: 1,
-          comment: null,
-          createdAt: "2026-11-29T10:00:00Z",
-          reply: null,
         },
       ],
     });
     expect(seen[0]!.url).toContain("mybusiness.googleapis.com/v4/accounts/1/locations/2/reviews?");
+    expect(seen[0]!.url).toContain("pageSize=50");
+    const next = (await call({ op: "reviews", location: "accounts/1/locations/2", pageToken: "p2" })).output as {
+      next: string | null;
+      reviews: { reviewer: string; anonymous: boolean; comment: string | null; updatedAt: string }[];
+    };
     expect(seen[1]!.url).toContain("pageToken=p2");
+    expect(next.next).toBeNull();
+    expect(next.reviews).toEqual([
+      expect.objectContaining({ reviewer: "A Google user", anonymous: true, comment: null, updatedAt: "2026-11-29T10:00:00Z" }),
+    ]);
     await call({ op: "reply", review: "accounts/1/locations/2/reviews/r2", comment: "Sorry." });
     await call({ op: "deleteReply", review: "accounts/1/locations/2/reviews/r2" });
     expect(seen[2]!.init.method).toBe("PUT");

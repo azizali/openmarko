@@ -35,7 +35,19 @@ import {
   syncProfileMetrics,
 } from "./profile/service";
 import { suggestDescription, suggestServices } from "./profile/suggest";
-import { discardDraft, draftMany, draftReply, listReviews, removeReply, replyToReview, SEND_BATCH, sendDrafts } from "./reviews/service";
+import {
+  discardDraft,
+  DRAFT_BATCH,
+  draftMany,
+  draftReply,
+  listReviews,
+  removeReply,
+  replyToReview,
+  reviewIds,
+  SEND_BATCH,
+  sendDrafts,
+} from "./reviews/service";
+import type { ReviewFilter } from "./reviews/query";
 import { aiPage } from "./results/ai";
 import { competitorsPage } from "./results/competitors";
 import { competitorGaps, topCompetitors } from "./results/gaps";
@@ -91,6 +103,20 @@ export function seoRoutes(ctx: AppContext) {
     await assertFeatureOn(ctx, caller.orgId, FEATURE);
   };
   const dayType = t.UnionEnum([...weekdays]);
+  // The filters of the Reviews page, as they arrive in a query string ("stars=1,2").
+  const reviewFilterQuery = {
+    // Not UnionEnum: it fills in its first value when the query leaves the filter out.
+    reply: t.Optional(t.Union([t.Literal("open"), t.Literal("replied"), t.Literal("all")])),
+    stars: t.Optional(t.String({ pattern: "^[1-5](,[1-5]){0,4}$" })),
+    since: t.Optional(t.Integer({ minimum: 1, maximum: 3650 })),
+    q: t.Optional(t.String({ maxLength: 100 })),
+  };
+  const reviewFilter = (q: { reply?: ReviewFilter["reply"]; stars?: string; since?: number; q?: string }): ReviewFilter => ({
+    reply: q.reply ?? "all",
+    stars: q.stars ? q.stars.split(",").map(Number) : [],
+    sinceDays: q.since ?? null,
+    q: q.q ?? "",
+  });
   const loc = ids("locationId");
   // A review's id is Google's own, not a UUID; only plain id characters are let through.
   const reviewParams = t.Object({ ...loc.properties, reviewId: t.String({ pattern: "^[A-Za-z0-9_-]{1,200}$" }) });
@@ -689,32 +715,59 @@ export function seoRoutes(ctx: AppContext) {
       )
       .get(
         "/locations/:locationId/reviews",
-        async ({ caller, params }) => {
+        async ({ caller, params, query }) => {
           await gate(caller, "view");
           const l = await getLocation(ctx, caller.orgId, params.locationId);
-          const view = await listReviews(ctx, l);
-          // What was just read is also what the to-do list should say, so it's there without waiting for the next cycle.
-          await refreshReviewReplies(ctx, l, view).catch((err) => console.error("seo.reviews to-do:", err));
+          const view = await listReviews(ctx, l, {
+            filter: reviewFilter(query),
+            sort: query.sort ?? "newest",
+            page: query.page ?? 1,
+            pageSize: query.pageSize ?? 25,
+            refresh: query.refresh === "1",
+          });
+          // The reviews were just brought up to date, so the to-do list can say the same without waiting for the next cycle.
+          await refreshReviewReplies(ctx, l).catch((err) => console.error("seo.reviews to-do:", err));
           return view;
         },
         {
           params: loc,
-          detail: { summary: "The newest Google reviews of the linked profile with the business's replies, read from Google" },
+          query: t.Object({
+            ...reviewFilterQuery,
+            sort: t.Optional(t.UnionEnum(["newest", "oldest", "lowest", "highest"])),
+            page: t.Optional(t.Integer({ minimum: 1, maximum: 1000 })),
+            pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+            refresh: t.Optional(t.Literal("1")),
+          }),
+          detail: {
+            summary:
+              "A page of the linked profile's Google reviews with the business's replies, filtered and ordered (kept in the database, brought up to date from Google first)",
+          },
+        },
+      )
+      .get(
+        "/locations/:locationId/reviews/ids",
+        async ({ caller, params, query }) => {
+          await gate(caller, "publish");
+          return { ids: await reviewIds(ctx, await getLocation(ctx, caller.orgId, params.locationId), reviewFilter(query), query.want) };
+        },
+        {
+          params: loc,
+          query: t.Object({ ...reviewFilterQuery, want: t.UnionEnum(["drafted", "undrafted"]) }),
+          detail: {
+            summary: "The ids of the reviews with no reply that match the filters, with or without a kept draft: what a batch acts on",
+          },
         },
       )
       .post(
         "/locations/:locationId/reviews/draft-all",
         async ({ caller, params, body }) => {
           await gate(caller, "publish");
-          return draftMany(ctx, await getLocation(ctx, caller.orgId, params.locationId), body?.ids);
+          return draftMany(ctx, await getLocation(ctx, caller.orgId, params.locationId), body.ids);
         },
         {
           params: loc,
-          body: t.Optional(t.Object({ ids: t.Optional(t.Array(t.String({ pattern: "^[A-Za-z0-9_-]{1,200}$" }), { maxItems: 500 })) })),
-          detail: {
-            summary:
-              "Draft replies for reviews with no reply and no draft yet, a batch at a time (nothing is sent); says how many are left",
-          },
+          body: t.Object({ ids: t.Array(t.String({ pattern: "^[A-Za-z0-9_-]{1,200}$" }), { minItems: 1, maxItems: DRAFT_BATCH }) }),
+          detail: { summary: "Draft replies for these reviews (reviews with a reply or a draft are left); nothing is sent" },
         },
       )
       .post(

@@ -505,6 +505,8 @@ erDiagram
     locations ||--o{ profile_metrics : "daily"
     locations ||--o{ profile_search_terms : "monthly"
     locations ||--o{ review_drafts : "one per review"
+    locations ||--o{ reviews : "kept from Google"
+    locations ||--o| review_sync : "state"
 
     profile_metrics {
         uuid location_id PK,FK
@@ -523,6 +525,29 @@ erDiagram
         text organization_id FK
         int impressions
     }
+    reviews {
+        uuid location_id PK,FK
+        text review_id PK
+        text organization_id FK
+        text name
+        text reviewer
+        bool anonymous
+        smallint stars
+        text comment
+        timestamptz created_at
+        timestamptz updated_at
+        text reply_comment
+        timestamptz reply_updated_at
+        timestamptz seen_at
+    }
+    review_sync {
+        uuid location_id PK,FK
+        text organization_id FK
+        timestamptz synced_at
+        timestamptz full_at
+        float average
+        int total
+    }
     review_drafts {
         uuid location_id PK,FK
         text review_id PK
@@ -535,8 +560,10 @@ erDiagram
 
 From the Business Profile APIs, only for a connected Location. `profile_metrics` is the **results** card on the
 overview (are rankings turning into calls?); `profile_search_terms` are real searches that showed the profile and
-seed keyword suggestions. Reviews are read from Google each time and not stored; `review_drafts` keeps a drafted reply
-(`by` is `model` or `template`) until it is posted or discarded, one per review.
+seed keyword suggestions. `reviews` keeps the profile's Google reviews, and `review_sync` when they were last read and Google's own average and
+total, so the Reviews page pages and filters in the database (`reviews/sync.ts` brings them up to date; unlinking the
+profile forgets them). `review_drafts` keeps a drafted reply (`by` is `model` or `template`) until it is posted or
+discarded, one per review.
 
 ## Volume and growth
 

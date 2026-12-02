@@ -376,42 +376,34 @@ type ApiReview = {
   starRating?: keyof typeof starsOf | "STAR_RATING_UNSPECIFIED";
   comment?: string;
   createTime: string;
+  updateTime?: string;
   reviewReply?: { comment: string; updateTime: string };
 };
 
-/** At most this many of the newest reviews are read in one call (50 a page). */
-const REVIEW_CAP = 200;
-
-async function liveReviews(c: CallContext, location: string): Promise<ReviewsPage> {
+/** One page of reviews, 50 at most (Google's limit), most recently changed first. */
+async function liveReviews(c: CallContext, location: string, pageToken?: string): Promise<ReviewsPage> {
+  const q = new URLSearchParams({ pageSize: "50", orderBy: "updateTime desc", ...(pageToken && { pageToken }) });
+  const json = await google<{ reviews?: ApiReview[]; averageRating?: number; totalReviewCount?: number; nextPageToken?: string }>(
+    c,
+    "GET",
+    `${V4}/${location}/reviews?${q}`,
+  );
   const reviews: Review[] = [];
-  let average: number | null = null;
-  let total = 0;
-  let page = "";
-  do {
-    const q = new URLSearchParams({ pageSize: "50", orderBy: "updateTime desc", ...(page && { pageToken: page }) });
-    const json = await google<{ reviews?: ApiReview[]; averageRating?: number; totalReviewCount?: number; nextPageToken?: string }>(
-      c,
-      "GET",
-      `${V4}/${location}/reviews?${q}`,
-    );
-    average = json.averageRating ?? average;
-    total = json.totalReviewCount ?? total;
-    for (const r of json.reviews ?? []) {
-      const stars = r.starRating && r.starRating !== "STAR_RATING_UNSPECIFIED" ? starsOf[r.starRating] : null;
-      if (!stars) continue;
-      reviews.push({
-        name: r.name,
-        reviewer: r.reviewer?.displayName ?? "A Google user",
-        anonymous: !!r.reviewer?.isAnonymous,
-        stars,
-        comment: r.comment?.trim() || null,
-        createdAt: r.createTime,
-        reply: r.reviewReply ? { comment: r.reviewReply.comment, updatedAt: r.reviewReply.updateTime } : null,
-      });
-    }
-    page = json.nextPageToken ?? "";
-  } while (page && reviews.length < REVIEW_CAP);
-  return { reviews, average, total: total || reviews.length };
+  for (const r of json.reviews ?? []) {
+    const stars = r.starRating && r.starRating !== "STAR_RATING_UNSPECIFIED" ? starsOf[r.starRating] : null;
+    if (!stars) continue;
+    reviews.push({
+      name: r.name,
+      reviewer: r.reviewer?.displayName ?? "A Google user",
+      anonymous: !!r.reviewer?.isAnonymous,
+      stars,
+      comment: r.comment?.trim() || null,
+      createdAt: r.createTime,
+      updatedAt: r.updateTime ?? r.createTime,
+      reply: r.reviewReply ? { comment: r.reviewReply.comment, updatedAt: r.reviewReply.updateTime } : null,
+    });
+  }
+  return { reviews, average: json.averageRating ?? null, total: json.totalReviewCount ?? reviews.length, next: json.nextPageToken ?? null };
 }
 
 // ---------- Stub ----------
@@ -455,22 +447,25 @@ const stubReplies = new Map<string, { comment: string; updatedAt: string } | nul
 
 function stubReviews(location: string): ReviewsPage {
   stubBiz(location);
+  // Times are measured from the start of today, so asking twice in a day gives the same times (a sync can tell nothing changed).
+  const today = Date.parse(new Date().toISOString().slice(0, 10));
   const reviews: Review[] = stubReviewSeeds.map((r, i) => {
     const name = `${location}/reviews/stub_${i}`;
     const written = stubReplies.get(name);
-    const base = r.reply ? { comment: r.reply, updatedAt: new Date(Date.now() - (r.days - 1) * 86_400_000).toISOString() } : null;
+    const base = r.reply ? { comment: r.reply, updatedAt: new Date(today - (r.days - 1) * 86_400_000).toISOString() } : null;
     return {
       name,
       reviewer: r.who,
       anonymous: false,
       stars: r.stars,
       comment: r.text,
-      createdAt: new Date(Date.now() - r.days * 86_400_000).toISOString(),
+      createdAt: new Date(today - r.days * 86_400_000).toISOString(),
+      updatedAt: new Date(today - r.days * 86_400_000).toISOString(),
       reply: written === undefined ? base : written,
     };
   });
   const average = Math.round((reviews.reduce((n, r) => n + r.stars, 0) / reviews.length) * 10) / 10;
-  return { reviews, average, total: reviews.length };
+  return { reviews, average, total: reviews.length, next: null };
 }
 
 function stubCall(input: ProfileInput): ProfileOutput {
@@ -596,7 +591,7 @@ export const googleBusinessProfile: Adapter = {
         output = { ok: true };
         break;
       case "reviews":
-        output = await liveReviews(c, input.location);
+        output = await liveReviews(c, input.location, input.pageToken);
         break;
       case "reply":
         await google(c, "PUT", `${V4}/${input.review}/reply`, { comment: input.comment });

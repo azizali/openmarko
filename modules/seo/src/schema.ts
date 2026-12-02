@@ -729,3 +729,48 @@ export const reviewDrafts = seo.table(
   },
   (t) => [primaryKey({ columns: [t.locationId, t.reviewId] })],
 );
+
+/**
+ * A Google review as last read from the linked profile, so the Reviews page pages, filters and searches in the
+ * database instead of asking Google each time (sync.ts keeps it current). `review_id` is Google's id for it (the last
+ * part of `name`, its full address).
+ */
+export const reviews = seo.table(
+  "reviews",
+  {
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => locations.id, { onDelete: "cascade" }),
+    reviewId: text("review_id").notNull(),
+    organizationId: org(),
+    name: text("name").notNull(),
+    reviewer: text("reviewer").notNull(),
+    anonymous: boolean("anonymous").notNull(),
+    stars: smallint("stars").notNull(),
+    comment: text("comment"),
+    createdAt: at("created_at").notNull(),
+    updatedAt: at("updated_at").notNull(),
+    replyComment: text("reply_comment"),
+    replyUpdatedAt: at("reply_updated_at"),
+    /** The sync that last saw it: one that reaches the end of Google's list drops what it didn't see. */
+    seenAt: at("seen_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.locationId, t.reviewId] }),
+    index("reviews_location_created").on(t.locationId, t.createdAt),
+    index("reviews_location_stars").on(t.locationId, t.stars),
+  ],
+);
+
+/** When a Location's reviews were last read from Google, and the profile's own average and total. */
+export const reviewSync = seo.table("review_sync", {
+  locationId: uuid("location_id")
+    .primaryKey()
+    .references(() => locations.id, { onDelete: "cascade" }),
+  organizationId: org(),
+  syncedAt: at("synced_at").notNull(),
+  /** The last time every review was read, to the end of Google's list. */
+  fullAt: at("full_at"),
+  average: doublePrecision("average"),
+  total: integer("total").notNull(),
+});

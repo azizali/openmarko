@@ -70,11 +70,13 @@ export type Review = {
   /** Absent when the customer only left stars. */
   comment: string | null;
   createdAt: string;
+  /** When the review last changed (the customer edited it), which is how Google orders them. */
+  updatedAt: string;
   reply: { comment: string; updatedAt: string } | null;
 };
 
-/** The newest reviews (up to a cap), and the profile's own totals. */
-export type ReviewsPage = { reviews: Review[]; average: number | null; total: number };
+/** One page of reviews, most recently changed first, and the profile's own totals. `next` is what to ask for the page after. */
+export type ReviewsPage = { reviews: Review[]; average: number | null; total: number; next: string | null };
 
 export type ProfileInput =
   | { op: "locations" }
@@ -82,7 +84,7 @@ export type ProfileInput =
   | { op: "update"; location: string; change: ProfileChange }
   | { op: "post"; location: string; text: string }
   | { op: "deletePost"; post: string }
-  | { op: "reviews"; location: string }
+  | { op: "reviews"; location: string; pageToken?: string }
   | { op: "reply"; review: string; comment: string }
   | { op: "deleteReply"; review: string }
   | { op: "performance"; location: string; from: string; to: string }

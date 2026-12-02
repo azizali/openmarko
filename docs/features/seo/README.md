@@ -351,33 +351,41 @@ the **Code (SVG)** alone. It needs only the business's Google place id, so it wo
 with no Google call. The code is drawn in the browser (`pages/seo/qr.ts`, the `uqr` package); nothing about the business
 is sent anywhere. Asking customers by text or email is planned.
 
-**Reviews (Improve → Reviews, `/seo/reviews`).** With the profile linked, the newest reviews (up to 200, read from
-Google each time through the v4 reviews API; nothing is stored) with the profile's average and total. They can be
-filtered by reply (no reply, replied, all), by stars (any of 1 to 5, each with its count), by time (7, 30, 90 days, a
-year) and by words in the name, review or reply, and ordered newest, oldest, lowest or highest first; the filters work on
-the reviews read, in the browser. Someone who may publish replies in the page: **Reply** opens a box, **Draft
-with AI** (`POST …/reviews/:id/draft`) fills it from the review, an optional note from the person replying ("offer a free
-re-check") and what it knows of the business, and **Post reply** (`PUT …/reviews/:id/reply`) sends it
-under the business's name at once; a reply can be changed (the same call) or removed (`DELETE`, with Undo, which
-posts it again). A model writes the draft when the ai module has one set up (the kernel's `textModelOf`, metered like
-a chat message). It is given the business (category, city, services, description), up to three replies the business has
-already posted, to match its voice, and the review itself as data, not instructions, and is told to answer what this
-customer said and not to open with "Thank you for your feedback". Without a model, or when its answer is unusable,
-`reviews/draft.ts` writes plain wording from the review: by stars, and by what it mentions first (the wait, the price,
-the staff, parking and so on), with the note added. It never promises a refund. A draft is kept (`seo.review_drafts`) until it is posted or discarded, so it is still there after a reload. **Draft N
-replies** writes one for every shown review that has none, 25 at a time with progress (`POST …/reviews/draft-all`; the
-filters choose which, and it asks first because each draft counts against the AI allowance); a draft shows under its
-review as "Draft ready", with Post this reply, Edit and Discard. **Post N drafted replies** (`POST …/reviews/send-drafts`,
-25 at a time) sends the drafts shown, as kept, after a confirmation; one that can't go (the review already has a reply,
-or Google refuses) is reported and left, and Activity records the batch once. Nothing is posted without a person
-pressing a button. Replies are up to 3,000 characters (`reviews/reply.ts`). Google's
-address for a review never reaches the page: the server builds it from the Location's own profile and the review's id,
-so a reply can only go to a review of this Location. Activity records each reply, change and removal. Not linked: the page
-says so, offers the link, and still shows the review link and code.
+**Reviews (Improve → Reviews, `/seo/reviews`).** With the profile linked, the profile's Google reviews, 25 a page, with
+its average and total. They are kept in the database (`seo.reviews`, `seo.review_sync`) and brought up to date from Google
+when the page opens (`reviews/sync.ts`), so paging, filtering and searching never wait on Google. A sync reads Google's
+list from the top, 50 a page, most recently changed first, and **stops at the first page where nothing differs** from
+what is kept, which is one call in the usual case; the first sync, the daily one and **Refresh from Google** read to the
+end (up to 1,000 reviews) and drop reviews Google no longer lists. A sync finished in the last minute is trusted, and if
+Google can't be read the page shows what was kept with a notice saying from when. A reply made on Google to an old
+review shows after the next full sync (the daily one, or Refresh), because Google orders by when the review changed.
+Filters are in the address (`?reply=open&stars=1,2&since=30&q=parking&sort=lowest&page=2`), so a view can be sent or kept:
+reply (no reply, replied, all), stars (any of 1 to 5, each with its count), time (7, 30, 90 days, a year), words in the
+name, review or reply, and order (newest, oldest, lowest, highest). The page being left stays on screen, dimmed, while the
+next loads. Someone who may publish replies in the page: **Reply** opens a box, **Draft with AI** (`POST …/reviews/:id/draft`) fills it
+from the review, an optional note from the person replying ("offer a free re-check") and what it knows of the business,
+and **Post reply** (`PUT …/reviews/:id/reply`) sends it under the business's name at once and writes it to the kept
+review; a reply can be changed (the same call) or removed (`DELETE`, with Undo, which posts it again). A model writes the
+draft when the ai module has one set up (the kernel's `textModelOf`, metered like a chat message). It is given the
+business (category, city, services, description), up to three replies the business has already posted, to match its
+voice, and the review itself as data, not instructions, and is told to answer what this customer said and not to open
+with "Thank you for your feedback". Without a model, or when its answer is unusable, `reviews/draft.ts` writes plain
+wording from the review: by stars, and by what it mentions first (the wait, the price, the staff, parking and so on),
+with the note added. It never promises a refund. A draft is kept (`seo.review_drafts`) until it is posted or discarded, so
+it is still there after a reload. **Draft replies** writes one for every review matching the filters that has none, 25 at
+a time with progress (`GET …/reviews/ids`, then `POST …/reviews/draft-all`; it says how many and asks first, because each
+draft counts against the AI allowance); a draft shows under its review as "Draft ready", with Post this reply, Edit and
+Discard. **Post drafted replies** (`POST …/reviews/send-drafts`, 25 at a time) sends the drafts of the matching reviews,
+as kept, after a confirmation; one that can't go (the review already has a reply, or Google refuses) is reported and left,
+and Activity records the batch once. Nothing is posted without a person pressing a button. Replies are up to 3,000
+characters (`reviews/reply.ts`). Google's address for a review never reaches the page: the server uses the one it kept for
+a review of this Location, so a reply can only go to one of this Location's reviews. Changing the linked profile, or
+disconnecting Google, forgets the kept reviews and drafts. Activity records each reply, change and removal. Not linked:
+the page says so, offers the link, and still shows the review link and code.
 
-**The reviews to-do.** With the profile linked, the newest reviews are read after each check cycle, with the daily profile
+**The reviews to-do.** With the profile linked, the kept reviews are brought up to date after each check cycle, with the daily profile
 sync, and whenever the Reviews page is opened (so the to-do is there at once), and while some have no reply the
-To-do list has one to-do, "Reply to 6 Google reviews" (`review_replies`, rule `reviewRule`): how many of the newest are
+To-do list has one to-do, "Reply to 6 Google reviews" (`review_replies`, rule `reviewRule`): how many reviews are
 waiting, how many are 1 or 2 stars, how long the oldest has waited. Its button opens Reviews, because each reply is
 written by a person; Auto-apply never touches it (it is done by hand, like a site fix). While open it takes the latest
 counts; once every review has a reply, whoever answered, it expires. Dismissing it holds until a review newer than the
