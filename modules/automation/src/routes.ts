@@ -10,8 +10,10 @@ import {
   listSchedules,
   listTasks,
   proposeTask,
+  readAutopilot,
   removeSchedule,
   revertTask,
+  setAutopilot,
   setSchedule,
 } from "./service";
 import { tasks } from "./schema";
@@ -52,6 +54,31 @@ export function automationRoutes(ctx: AppContext) {
           return listRuns(ctx, caller.orgId);
         },
         { detail: { summary: "List runs (scheduled and manual jobs) with their cost" } },
+      )
+      .get(
+        "/autopilot",
+        async ({ caller }) => {
+          requireAllowed(caller, "autopilot", "view");
+          return readAutopilot(ctx, caller.orgId);
+        },
+        { detail: { summary: "Per action, what the assistant may do on its own (an action left out asks first)" } },
+      )
+      .put(
+        "/autopilot",
+        async ({ caller, body }) => {
+          requireAllowed(caller, "autopilot", "edit");
+          // Only an action a Role can be given: "resource.action".
+          if (!/^[a-z_]+\.[a-z_]+$/.test(body.action)) throw new AppError(422, "invalid", "Name the action as resource.action.");
+          return setAutopilot(ctx, caller.orgId, body.action, body.level, caller.userId);
+        },
+        {
+          body: t.Object({
+            action: t.String({ minLength: 3, maxLength: 80 }),
+            // Spelled out, so the typed client sees the values.
+            level: t.Union([t.Literal("off"), t.Literal("ask"), t.Literal("on")]),
+          }),
+          detail: { summary: "Set what the assistant may do on its own for one action: off, ask first, or on" },
+        },
       )
       .get(
         "/schedules",

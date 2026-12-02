@@ -1,6 +1,6 @@
 import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { billingOf, emit, logActivity, newId, notFound, conflict, forbidden, invalid, type AppContext, type Tx } from "@app/kernel";
-import { readSetting } from "@app/settings";
+import { readSetting, writeSetting } from "@app/settings";
 import { z } from "zod";
 import { runs, schedules, tasks } from "./schema";
 import { nextRunAfter, type Every } from "./cadence";
@@ -156,6 +156,19 @@ export const autopilotSchema = z.record(z.string(), z.enum(autopilotLevels));
 export async function autopilotFor(ctx: AppContext, orgId: string, action: string): Promise<AutopilotLevel> {
   const s = await readSetting<Record<string, AutopilotLevel>>(ctx, "organization", orgId, "autopilot");
   return s?.value[action] ?? "ask";
+}
+
+/** Every action's level that's been set; an action left out asks first. */
+export async function readAutopilot(ctx: AppContext, orgId: string): Promise<Record<string, AutopilotLevel>> {
+  const s = await readSetting<Record<string, AutopilotLevel>>(ctx, "organization", orgId, "autopilot");
+  return s?.value ?? {};
+}
+
+/** Sets what the assistant may do alone for one action, keeping the others. */
+export async function setAutopilot(ctx: AppContext, orgId: string, action: string, level: AutopilotLevel, by: string | null) {
+  const levels = { ...(await readAutopilot(ctx, orgId)), [action]: level };
+  await writeSetting(ctx, "organization", orgId, "autopilot", levels, { by });
+  return levels;
 }
 
 // ---------- Tasks (ADR 0005) ----------
