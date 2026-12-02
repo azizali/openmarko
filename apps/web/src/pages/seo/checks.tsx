@@ -41,6 +41,7 @@ export const kindsOf: Record<ChecksView, CheckKind[]> = {
   "site-audit": ["audit"],
   plan: [],
   plays: [],
+  profile: [],
   settings: [],
 };
 

@@ -25,6 +25,7 @@ export type Todo = Todos["open"][number];
 export type Plays = Data<L["plays"]["get"]>;
 export type Ideas = Data<L["ideas"]["get"]>;
 export type ProfileView = NonNullable<Data<L["profile"]["get"]>["profile"]>;
+export type ProfileHealth = Data<L["profile"]["health"]["get"]>;
 export type OpenPeriod = ProfileView["hours"][number];
 export type SpecialDay = ProfileView["specialHours"][number];
 export type Details = Data<L["details"]["get"]>;

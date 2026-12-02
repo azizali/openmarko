@@ -40,6 +40,7 @@ import { issueOf, issues, sortFindings, type IssueCode } from "../audit/issues";
 import { fixFactsFor, latestAudits } from "../audit/results";
 import { pathOf } from "../key-pages/logic";
 import { expireAdded, keyPageFacts, linkFingerprint } from "../key-pages/service";
+import { DESCRIPTION_MIN } from "../profile/completeness";
 import { kindInfo, payloadSchemas, type Helps, type Payload, type TodoKind } from "./kinds";
 import { applyTodo } from "./service";
 
@@ -238,7 +239,7 @@ function descriptionRule(c: Context): Draft<"profile_change">[] {
   const before = c.profile.description ?? "";
   const lower = before.toLowerCase();
   const missing = c.l.services.filter((s) => !lower.includes(s.toLowerCase())).slice(0, 4);
-  if (before.length >= 250 && !missing.length) return [];
+  if (before.length >= DESCRIPTION_MIN && !missing.length) return [];
   const services = c.l.services.slice(0, 6);
   const category = (c.profile.primaryCategory ?? "business").toLowerCase();
   const after = [

@@ -24,6 +24,7 @@ import {
   searchCategories,
   searchCityList,
 } from "./onboarding/service";
+import { profileHealth } from "./profile/completeness";
 import { changeHours, disconnectGoogle, linkLocationProfile, readProfile, profileLocations, syncProfileMetrics } from "./profile/service";
 import { aiPage } from "./results/ai";
 import { competitorsPage } from "./results/competitors";
@@ -643,6 +644,17 @@ export function seoRoutes(ctx: AppContext) {
           return { profile: await readProfile(ctx, await getLocation(ctx, caller.orgId, params.locationId)) };
         },
         { params: loc, detail: { summary: "The Location's Google Business Profile as Google has it now (null when not linked)" } },
+      )
+      .get(
+        "/locations/:locationId/profile/health",
+        async ({ caller, params }) => {
+          await gate(caller, "view");
+          return profileHealth(ctx, await getLocation(ctx, caller.orgId, params.locationId));
+        },
+        {
+          params: loc,
+          detail: { summary: "How complete the linked Google Business Profile is: each check, what was found, and its open to-do" },
+        },
       )
       .put(
         "/locations/:locationId/profile/hours",

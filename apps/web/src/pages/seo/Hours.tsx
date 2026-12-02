@@ -5,9 +5,8 @@
 import { useState, type FormEvent } from "react";
 import { Plus, X } from "lucide-react";
 import { Button, Drawer, Field, FormFooter, Input, Select } from "../../components/ui";
-import { Feedback, LoadError, useFeedback, useToast } from "../../components/Feedback";
+import { Feedback, useFeedback, useToast } from "../../components/Feedback";
 import { messageOf } from "../../lib/api";
-import { useLoad } from "../../lib/useLoad";
 import { locationApi, type OpenPeriod, type SpecialDay } from "./api";
 import { useSeo } from "./Seo";
 
@@ -33,30 +32,32 @@ export function timeOptions(keep: string | null, closing: boolean): string[] {
 /** The editor can show a week when every period is within one day. */
 const editable = (hours: OpenPeriod[]) => hours.every((p) => p.closeDay === p.day);
 
-export function OpeningHours({ canEdit }: { canEdit: boolean }) {
-  const { orgId, location } = useSeo();
-  const profile = useLoad(() => locationApi(orgId, location.id).profile.get(), [orgId, location.id, location.profileName]);
-  const [editing, setEditing] = useState(false);
-  if (profile.error) return <LoadError what="the opening hours">{profile.error}</LoadError>;
-  const p = profile.data?.profile;
-  if (!p) return null;
+/** The week and the special dates as Google has them, with the editor. The page owns whether the editor is open. */
+export function OpeningHours({
+  profile,
+  canEdit,
+  editing,
+  onEdit,
+  onClose,
+  onSaved,
+}: {
+  profile: { hours: OpenPeriod[]; specialHours: SpecialDay[] };
+  canEdit: boolean;
+  editing: boolean;
+  onEdit: () => void;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const p = profile;
   const byDay = (d: Day) => p.hours.filter((x) => x.day === d);
   return (
-    <div className="mt-4 border-t border-line pt-4">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-[13.5px] font-medium">Opening hours</h3>
-        {canEdit && (
-          <Button size="sm" onClick={() => setEditing(true)}>
-            Edit
-          </Button>
-        )}
-      </div>
+    <div>
       {p.hours.length === 0 ? (
-        <p className="mt-2 text-[13.5px] text-muted">
+        <p className="text-[13.5px] text-muted">
           No opening hours are set. Customers can't see when you're open{canEdit ? ": add them." : "."}
         </p>
       ) : (
-        <dl className="mt-2 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 text-[13.5px]">
+        <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 text-[13.5px]">
           {DAYS.map((d) => (
             <div key={d} className="contents">
               <dt className="text-muted">{dayName(d)}</dt>
@@ -85,17 +86,12 @@ export function OpeningHours({ canEdit }: { canEdit: boolean }) {
           </ul>
         </div>
       )}
-      {editing && (
-        <HoursDrawer
-          hours={p.hours}
-          special={p.specialHours}
-          onClose={() => setEditing(false)}
-          onSaved={async () => {
-            await profile.reload();
-            setEditing(false);
-          }}
-        />
+      {canEdit && (
+        <Button size="sm" className="mt-3" onClick={onEdit}>
+          {p.hours.length ? "Edit hours" : "Set hours"}
+        </Button>
       )}
+      {editing && <HoursDrawer hours={p.hours} special={p.specialHours} onClose={onClose} onSaved={onSaved} />}
     </div>
   );
 }

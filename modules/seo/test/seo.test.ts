@@ -542,6 +542,19 @@ describe("todos", () => {
     expect((await read()).hours).toEqual(week);
   });
 
+  test("the profile's completeness is read from Google, with the open to-do for what a to-do can fix", async () => {
+    const health = (await call("GET", `${base(owner)}/locations/${locationId}/profile/health`, { headers: owner.headers })).body;
+    expect(health.linked).toBe(true);
+    expect(health.total).toBe(health.checks.length);
+    expect(health.score).toBe(Math.round((health.passed / health.total) * 100));
+    const services = health.checks.find((c: { id: string }) => c.id === "services");
+    expect(services.ok).toBe(false);
+    expect(services.fix).toBe("todo");
+    // the services rule has written its to-do for this profile; completeness points at it
+    expect(typeof services.todo).toBe("string");
+    expect(health.checks.find((c: { id: string }) => c.id === "phone").todo).toBeNull();
+  });
+
   test("the plays say how many to-dos each made", async () => {
     const res = await call("GET", `${base(owner)}/locations/${locationId}/plays`, { headers: owner.headers });
     expect(res.status).toBe(200);

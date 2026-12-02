@@ -318,7 +318,16 @@ the Site audit (and its Key pages) asks for it outright. Check now elsewhere che
   to-dos).
 - **Turned off:** the SEO pages leave the bundle and the sidebar; its routes, jobs and tables are gone.
 
-**Opening hours.** With the profile linked, Search settings → Google Business Profile shows the hours Google has, the
+**Google profile (Improve → Google profile, `/seo/profile`).** How complete the linked profile is, read from Google
+each time the page opens: a score (checks passed out of all) and a checklist. The checks (`profile/completeness.ts`) are
+a main category, at least one more category, a description of 250 characters or more, at least one service, a website
+that is the Location's own, a phone number and opening hours. Each failing one says what was found, why it matters
+and where it's put right: a to-do (categories, description and services have rules that write one; the row shows
+"To do" and opens the To-do list), the opening hours editor on the same page, or Google (website, phone and the main
+category aren't set from here yet). It reads, and changes nothing. Search settings only links and unlinks; its Linked
+line points here. Not linked: the page says so and offers the link, and still shows the review link.
+
+**Opening hours.** With the profile linked, Improve → Google profile shows the hours Google has, the
 usual week and one-off dates (holidays), read from Google each time. Someone who may publish edits both in a drawer:
 a day can be closed or have several periods (a lunch break), a date is closed or open for its own times, and saving
 replaces what the profile has, at once. The server refuses overlapping, backwards or past ones
@@ -326,7 +335,7 @@ replaces what the profile has, at once. The server refuses overlapping, backward
 The app never fills in hours itself, so there is no to-do for them: wrong hours would send customers to a closed
 door. A profile with none says so. `PUT …/locations/:id/profile/hours`.
 
-**Review link.** Search settings → Google Business Profile shows a link that opens Google's review form for the
+**Review link.** Improve → Google profile shows a link that opens Google's review form for the
 business (`search.google.com/local/writereview?placeid=<place id>`), with a Copy button, to send customers in a text,
 email or on a card. It needs only the business's Google place id, so it works before the profile is linked and with no
 Google call. Asking customers by message, and replying to the reviews that come in, are planned.

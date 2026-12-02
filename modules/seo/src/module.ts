@@ -14,7 +14,8 @@ import { seoTools } from "./tools";
 //   results/      what each page reads: overview, maps, Google search, AI answers, competitors
 //   audit/        the site audit: which crawl facts are issues, health, fixes, and what its pages read
 //   to-dos/  rules that write to-dos after each cycle (the To-do list); applying one is an automation Task
-//   profile/      the Google Business Profile: linking, reading, changing, opening hours, disconnecting, and its calls and clicks
+//   profile/      the Google Business Profile: linking, reading, changing, opening hours, how complete it is, disconnecting,
+//                 and its calls and clicks
 //                 (a handler unlinks Locations when the Google Connection is revoked, wherever that happened)
 //   onboarding/   finding the business, ideas for what to track, launch and its progress
 //   admin/        what search data costs, for app admins
@@ -39,7 +40,8 @@ export const seoModule = defineModule({
     "- Actions → To-do list: every to-do in one list, most useful first, filtered by the ranking it should move and where it came from: fixing the website (from the site audit), links to add to key pages (from Site audit → Key pages), the Google Business Profile (categories, description, posts), keywords and questions to track, and sites to get listed on. Applying one is a Task, which can be undone; website fixes, links to add and listings are done by hand and marked done.",
     "- Actions → Site audit: the website's health out of 100, and each kind of issue found by crawling it (local business markup, phone matching the Google Business Profile, a page per service, AI crawlers shut out by robots.txt, broken or slow pages, titles), with how to fix it and every page it's on. Errors and warnings are in the To-do list.",
     "- Actions → Site audit → Key pages: the pages of the website the business most wants customers to land on, each chosen for some tracked keywords (suggested from the page Google shows for a keyword, accepted or turned down by a member). From the site audit's crawl: how many pages link to each, and the pages about its keywords that should link to it but don't (each key page's links to add are one To-do list item, added by hand and marked done).",
-    "- Search settings: business details, what is checked and how often, the map grid, and the Google Business Profile link, with its opening hours and special dates (set there once it's linked) and a review link to send customers.",
+    "- Improve → Google profile: how complete the linked Google Business Profile is, as a score and a checklist (main and more categories, description, services, website matching the business's own, phone, opening hours), each with what was found, why it matters and where to put it right (a To-do list item, the opening hours editor on the same page, or Google). Below it the opening hours and special dates, which a member who may publish edits, and a link customers use to leave a review.",
+    "- Search settings: business details, what is checked and how often, the map grid, and linking or disconnecting the Google Business Profile.",
   ].join("\n"),
   permissions: [seoPermissions],
   setup: (ctx) => {

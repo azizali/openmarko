@@ -3,7 +3,7 @@
 // Change opens the side panel. Only people who manage SEO change anything; checks stay within the Plan's limits.
 // The fields for services and for checks are shared with setup (fields.tsx).
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   Badge,
   Button,
@@ -27,10 +27,8 @@ import { messageOf } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, seoApi, type Engine, type Limits } from "./api";
 import { EngineName, GridThumb } from "./parts";
-import { SeoHeader, useSeo } from "./Seo";
+import { SeoHeader, useSeo, useSeoHref } from "./Seo";
 import { AutoApplySetting } from "./autoApply";
-import { Snippet } from "./actions";
-import { OpeningHours } from "./Hours";
 import {
   CategoriesField,
   ChecksFields,
@@ -46,24 +44,10 @@ import {
 
 // ---------- The page ----------
 
-/**
- * The address that opens Google's review form for the business, to send customers in a text, email or on a card. It
- * needs only the business's Google place id, so it works before the Google Business Profile is linked.
- */
-const reviewAddress = (placeId: string) => `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}`;
-
-function ReviewLink({ placeId }: { placeId: string }) {
-  return (
-    <div className="mt-4 border-t border-line pt-4">
-      <p className="text-[13.5px]">Ask happy customers for a review. This link opens Google's review form for the business.</p>
-      <Snippet label="Review link" text={reviewAddress(placeId)} />
-    </div>
-  );
-}
-
 /** Which Google Business Profile the Location is linked to, by its title and address as Google has them. */
 function LinkedProfile() {
   const { orgId, location } = useSeo();
+  const href = useSeoHref();
   const profiles = useLoad(() => seoApi(orgId).profile.locations.get(), [orgId, location.profileName]);
   const mine = profiles.data?.locations.find((p) => p.name === location.profileName);
   return (
@@ -75,6 +59,9 @@ function LinkedProfile() {
           {mine.address && <span className="text-muted"> · {mine.address}</span>}
         </span>
       ) : null}
+      <Link to={href("/seo/profile")} className="text-[13px] underline underline-offset-2">
+        See what's missing
+      </Link>
     </div>
   );
 }
@@ -186,8 +173,6 @@ export default function Settings() {
               ) : (
                 <p className="text-[13.5px] text-muted">Not linked. Every check works without it.</p>
               )}
-              {location.profileLinked && <OpeningHours canEdit={can("publish")} />}
-              {location.googlePlaceId && <ReviewLink placeId={location.googlePlaceId} />}
             </SettingsSection>
             <SettingsSection
               title="Auto-apply"

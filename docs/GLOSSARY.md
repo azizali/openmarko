@@ -125,7 +125,7 @@ The half of SEO that says where a Location stands and who beats it: Google Maps,
 _Avoid_: monitoring
 
 **To-do list**:
-A Location's open To-dos from every source (the Site audit, Key pages, the Google Business Profile, what to track, where to get listed), most useful first. It heads **Improve** in the sidebar, with Plays and the Site audit.
+A Location's open To-dos from every source (the Site audit, Key pages, the Google Business Profile, what to track, where to get listed), most useful first. It heads **Improve** in the sidebar, with Plays, the Site audit and the Google profile.
 
 **Grid**:
 The spots around a Location that Google Maps is searched from, 5, 7 or 9 a side. "Top 3 in 31 of 49 spots" counts them.
