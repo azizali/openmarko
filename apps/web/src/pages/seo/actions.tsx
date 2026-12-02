@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Check, ChevronRight, Copy } from "lucide-react";
-import { Badge, Button, Card, Textarea, cn } from "../../components/ui";
+import { Badge, Button, Card, StatusMark, Textarea, cn } from "../../components/ui";
 import { Feedback, useFeedback, useToast } from "../../components/Feedback";
 import { fmtDate, messageOf } from "../../lib/api";
 import { seoApi, type Todo } from "./api";
@@ -388,11 +388,13 @@ export function DoneList({
   onChange,
   title = `Done (${done.length})`,
   empty,
+  className = "mt-6",
 }: {
   done: Todo[];
   onChange: () => Promise<void>;
   title?: ReactNode;
   empty?: ReactNode;
+  className?: string;
 }) {
   const { orgId, can } = useSeo();
   const toast = useToast();
@@ -406,7 +408,7 @@ export function DoneList({
     await onChange();
   };
   return (
-    <div className="mt-6">
+    <div className={className}>
       <h3 className="mb-2 text-[13px] font-medium text-muted">{title}</h3>
       {!done.length && empty ? (
         <div className="rounded-xl border border-line bg-surface px-4 py-3 text-[13px] text-muted">{empty}</div>
@@ -414,9 +416,7 @@ export function DoneList({
         <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
           {done.map((s) => (
             <li key={s.id} className="flex items-start gap-3 px-4 py-3">
-              <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-good text-on-ink">
-                <Check size={12} strokeWidth={3} aria-hidden />
-              </span>
+              <StatusMark tone="good" kind="check" className="mt-0.5" />
               <div className="min-w-0 flex-1">
                 <p className="text-[13.5px]">{s.title}</p>
                 <p className="text-[12.5px] text-muted">

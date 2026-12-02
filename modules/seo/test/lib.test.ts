@@ -108,6 +108,9 @@ describe("plays", () => {
       if (p.rule) expect(source).toContain(`function ${p.rule}(`);
       if (p.status !== "built") expect(p.remaining).toBeTruthy();
       if (p.status === "built") expect(p.rule).toBeTruthy();
+      // A play that makes To-dos says what it needs and what it says when it finds nothing.
+      if (p.rule) expect(p.idle).toBeTruthy();
+      if (p.status === "planned") expect(p.applies).toBe("none");
     }
   });
 });

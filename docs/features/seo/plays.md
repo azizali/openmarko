@@ -9,6 +9,21 @@ The list lives in code, in [plays.ts](../../../modules/seo/src/plays.ts), so the
 read one source. `GET /api/v1/organizations/:orgId/seo/plays` returns it. A test checks that every play with a rule
 names a function that exists in [generate.ts](../../../modules/seo/src/to-dos/generate.ts).
 
+## The Plays page
+
+[Plays](../../../apps/web/src/pages/seo/Plays.tsx) is where a play is worked, not only read. Each card shows where the
+play stands for the Location (`Needs setup`, `N to do`, `Done`, `Nothing to do`, `Coming soon`), then its open To-dos
+as the same cards the To-do list uses (apply, edit a post, `Not now`, Details with before and after, Undo), then what
+it did in the last 30 days. When a play found nothing it says what it checked (`idle` in `plays.ts`) and when the
+last check finished. A play that can't look yet says what it needs (`needs`: the linked profile, a map check or a site
+audit) with a button to get it. `GET .../locations/:locationId/plays` returns all of this: `openTodos`, `doneTodos`,
+`blocked` and `checkedAt` beside the counts.
+
+`applies` says who makes the change. `google`: the app does, when the button is pressed, through the profile, and Undo
+puts it back. `website`: the customer does, because the app has no way to edit their site; the To-do lists the pages
+and what to paste, and marking it done lets the next site audit check it. Internal links are the one play like this
+today. Editing a site for the customer needs a site connection (a CMS or a code host), which is a decision of its own.
+
 Every Location gets every play. A play isn't switched on per Organization or per Location.
 
 ## Adding a play
@@ -18,7 +33,7 @@ Every Location gets every play. A play isn't switched on per Organization or per
 2. A new kind of To-do needs a payload in `todos/kinds.ts`, a Task executor in `todos/executors.ts`,
    and a label in `apps/web/src/pages/seo/actions.tsx`. A new field on an existing kind (as `services` was for
    `profile_change`) needs only the payload variant, the apply and undo, and how the web app shows it.
-3. Add the entry to `plays.ts` and set its `status`. Update the table below.
+3. Add the entry to `plays.ts` and set its `status`, `needs`, `applies` and `idle`. Update the table below.
 
 ## The plays
 

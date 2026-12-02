@@ -9,6 +9,8 @@ import { applyTask, proposeTask, revertTask, type TaskActor } from "@app/automat
 import { FEATURE } from "../access";
 import { getLocation } from "../locations/service";
 import { todos } from "../schema";
+import { latestAudits } from "../audit/results";
+import { lastCheckedAt, latestScans } from "../results/latest";
 import { playOf, plays } from "../plays";
 import { kindInfo, payloadSchemas, type Helps, type Source, type TodoKind } from "./kinds";
 
@@ -176,9 +178,32 @@ export async function openCounts(ctx: AppContext, locationId: string): Promise<R
   return counts;
 }
 
-/** The plays, each with how many of this Location's to-dos it made: open now, and done in the last 30 days. */
+/**
+ * The plays for a Location: each with its open to-dos (to act on in place) and those done in the last 30 days, and
+ * whether it can look yet. `blocked` names what is missing (the linked profile, a map check, a site audit); `checkedAt`
+ * is when the last check finished, so "nothing to do" says when it was last looked at.
+ */
 export async function playsFor(ctx: AppContext, orgId: string, locationId: string) {
+  const l = await getLocation(ctx, orgId, locationId);
   const { open, done } = await listTodos(ctx, orgId, locationId);
-  const count = (rows: { kind: string; payload: unknown }[], id: string) => rows.filter((r) => playOf(r.kind, r.payload) === id).length;
-  return plays.map((p) => ({ ...p, open: count(open, p.id), done: count(done, p.id) }));
+  const [scans, audits, checkedAt] = await Promise.all([
+    latestScans(ctx.db, locationId),
+    latestAudits(ctx.db, locationId, 1),
+    lastCheckedAt(ctx.db, locationId),
+  ]);
+  const have = { profile: !!l.gbpLocationName, map_scan: scans.length > 0, site_audit: audits.length > 0 };
+  const of = (rows: TodoView[], id: string) => rows.filter((r) => playOf(r.kind, r.payload) === id);
+  return plays.map((p) => {
+    const openTodos = of(open, p.id);
+    const doneTodos = of(done, p.id);
+    return {
+      ...p,
+      open: openTodos.length,
+      done: doneTodos.length,
+      openTodos,
+      doneTodos,
+      blocked: p.needs && !have[p.needs] ? p.needs : null,
+      checkedAt,
+    };
+  });
 }

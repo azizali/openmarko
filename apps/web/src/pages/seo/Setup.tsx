@@ -9,8 +9,8 @@
 // Google's sign-in carries on where it was. What was picked on Review is kept for the tab until launch.
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleAlert, Loader2, Plus, Search, Star, Store, X } from "lucide-react";
-import { Badge, Button, Card, Checkbox, Field, Input, Progress, Tabs, cn, fmt } from "../../components/ui";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Loader2, Plus, Search, Star, Store, X } from "lucide-react";
+import { Badge, Button, Card, Checkbox, Field, Input, Progress, StatusMark, Tabs, cn, fmt } from "../../components/ui";
 import { Feedback, LoadError, useFeedback, useToast } from "../../components/Feedback";
 import { GoogleTile } from "../../components/GoogleMarks";
 import { messageOf } from "../../lib/api";
@@ -1286,9 +1286,9 @@ function StatusIcon({ status }: { status: string }) {
   return (
     <span className="grid size-5 shrink-0 place-items-center">
       {status === "done" ? (
-        <Check size={16} className="text-good" aria-label="Done" />
+        <StatusMark tone="good" kind="check" label="Done" />
       ) : status === "failed" ? (
-        <CircleAlert size={16} className="text-bad" aria-label="Failed" />
+        <StatusMark tone="bad" kind="alert" label="Failed" />
       ) : status === "waiting" ? (
         <span className="size-1.5 rounded-full bg-line-strong" aria-hidden />
       ) : (

@@ -14,7 +14,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { Link } from "react-router";
-import { ArrowDown, ArrowUp, Check, ChevronRight, Plus, Search, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, Minus, Plus, Search, Upload, X } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -289,6 +289,53 @@ export function Badge({ tone = "neutral", children, className }: { tone?: Tone; 
       className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium leading-4", toneCls[tone], className)}
     >
       {children}
+    </span>
+  );
+}
+
+const markBg: Record<Tone, string> = {
+  neutral: "bg-subtle",
+  good: "bg-good",
+  bad: "bg-bad",
+  warn: "bg-warn",
+  info: "bg-info",
+  accent: "bg-accent",
+};
+
+/**
+ * A status as a solid disc with a white glyph: a check (done), an exclamation (needs attention), a dot (waiting on
+ * you) or a dash (not started). The one way a result or state is marked, so the app reads the same everywhere.
+ */
+export function StatusMark({
+  tone,
+  kind,
+  size = 20,
+  label,
+  className,
+}: {
+  tone: Tone;
+  kind: "check" | "alert" | "dot" | "dash";
+  size?: number;
+  label?: string;
+  className?: string;
+}) {
+  const glyph = Math.round(size * 0.6);
+  return (
+    <span
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      style={{ width: size, height: size }}
+      className={cn("inline-grid shrink-0 place-items-center rounded-full text-on-ink", markBg[tone], className)}
+    >
+      {kind === "check" && <Check size={glyph} strokeWidth={3} aria-hidden />}
+      {kind === "alert" && (
+        <span style={{ fontSize: glyph + 1 }} className="leading-none font-bold">
+          !
+        </span>
+      )}
+      {kind === "dot" && <span style={{ width: glyph / 2, height: glyph / 2 }} className="rounded-full bg-on-ink" />}
+      {kind === "dash" && <Minus size={glyph} strokeWidth={3} aria-hidden />}
     </span>
   );
 }

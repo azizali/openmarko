@@ -2,8 +2,8 @@
 // plus connecting Google and a sentence saying what the checks cover.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { CircleAlert, Plus, X } from "lucide-react";
-import { Button, Checkbox, Field, Input, Segmented } from "../../components/ui";
+import { Plus, X } from "lucide-react";
+import { Button, Checkbox, Field, Input, Segmented, StatusMark } from "../../components/ui";
 import { Feedback, useFeedback } from "../../components/Feedback";
 import { api, messageOf } from "../../lib/api";
 import { engineNames, locationApi, seoApi, type Engine, type Limits } from "./api";
@@ -310,7 +310,7 @@ export function CategoriesField({
       {/* Not a failure: a note, by the field it's about, on why fewer categories are offered. */}
       {note && (
         <p className="mt-2 flex gap-1.5 text-[12.5px] text-warn">
-          <CircleAlert size={14} className="mt-px shrink-0" aria-hidden />
+          <StatusMark tone="warn" kind="alert" size={16} className="mt-px" />
           <span>Fewer categories to choose from: {note}</span>
         </p>
       )}

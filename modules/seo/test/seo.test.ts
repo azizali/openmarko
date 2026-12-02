@@ -520,6 +520,10 @@ describe("todos", () => {
     expect(res.status).toBe(200);
     const byId = Object.fromEntries(res.body.map((p: { id: string; open: number }) => [p.id, p]));
     expect(byId["service-list"].open + byId["service-list"].done).toBeGreaterThan(0);
+    // Each play carries the to-dos it made, to act on in place, and says what it still needs to look.
+    expect(byId["service-list"].openTodos).toHaveLength(byId["service-list"].open);
+    expect(byId["service-list"].doneTodos).toHaveLength(byId["service-list"].done);
+    expect(byId["service-list"].blocked).toBeNull();
     expect(byId["review-replies"]).toMatchObject({ status: "planned", open: 0, done: 0 });
   });
 

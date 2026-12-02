@@ -7,7 +7,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowUp, BadgeCheck, Check, ChevronRight, Globe, MessageSquare, Star, Tags, TrendingUp, type LucideIcon } from "lucide-react";
-import { Badge, Button, Card, NewButton, Segmented, cn } from "../../components/ui";
+import { Badge, Button, Card, NewButton, Segmented, StatusMark, cn } from "../../components/ui";
 import { LoadError, useToast } from "../../components/Feedback";
 import { messageOf } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
@@ -318,9 +318,7 @@ function Gaps({ facts }: { facts: Fact[] }) {
       </Heading>
       {behind.length === 0 ? (
         <Card className="flex items-center gap-3">
-          <span className="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden>
-            <Check size={16} />
-          </span>
+          <StatusMark tone="good" kind="check" size={28} />
           <p className="text-[13.5px]">Nothing on their Google Business Profile beats yours.</p>
         </Card>
       ) : (

@@ -26,6 +26,12 @@ export type Play = {
   status: PlayStatus;
   /** What is left, for `partial` and `planned`. */
   remaining: string | null;
+  /** What it has to have before it can look: the linked profile, a map check, or a site audit. */
+  needs: "profile" | "map_scan" | "site_audit" | null;
+  /** Who makes the change: the app, on Google, when you press the button; or you, on your website (the app can't edit it). */
+  applies: "google" | "app" | "website" | "none";
+  /** What the page says when the play looked and found nothing to do. */
+  idle: string | null;
 };
 
 export const plays: Play[] = [
@@ -39,6 +45,9 @@ export const plays: Play[] = [
     rule: "categoriesRule",
     status: "built",
     remaining: null,
+    needs: "map_scan",
+    applies: "google",
+    idle: "None of the top three businesses on the map list a category you are missing.",
   },
   {
     id: "service-list",
@@ -50,6 +59,9 @@ export const plays: Play[] = [
     rule: "servicesRule",
     status: "partial",
     remaining: "Write descriptions from the top competitor's services; today they come from the services you entered.",
+    needs: "profile",
+    applies: "google",
+    idle: "Every service you entered is already listed on your profile.",
   },
   {
     id: "profile-description",
@@ -61,6 +73,9 @@ export const plays: Play[] = [
     rule: "descriptionRule",
     status: "built",
     remaining: null,
+    needs: "profile",
+    applies: "google",
+    idle: "Your description is long enough and names your services.",
   },
   {
     id: "google-posts",
@@ -73,6 +88,9 @@ export const plays: Play[] = [
     rule: "postRule",
     status: "partial",
     remaining: "Attach a photo from a real job, name one area, and draft case-study posts.",
+    needs: "profile",
+    applies: "google",
+    idle: "You posted in the last 28 days.",
   },
   {
     id: "review-replies",
@@ -84,6 +102,9 @@ export const plays: Play[] = [
     rule: null,
     status: "planned",
     remaining: "A review kind, reading and replying to reviews on the profile (a new Google scope), and the adapter calls.",
+    needs: null,
+    applies: "none",
+    idle: null,
   },
   {
     id: "emergency-keywords",
@@ -95,6 +116,9 @@ export const plays: Play[] = [
     rule: null,
     status: "planned",
     remaining: "A rule over the profile's search terms and tracked keywords with an average position above 10.",
+    needs: null,
+    applies: "none",
+    idle: null,
   },
   {
     id: "internal-links",
@@ -106,6 +130,9 @@ export const plays: Play[] = [
     rule: "linkRule",
     status: "partial",
     remaining: "Pick the linking pages by Search Console clicks; today they come from the site crawl.",
+    needs: "site_audit",
+    applies: "website",
+    idle: "Every key page already has links from the pages about its keywords.",
   },
   {
     id: "better-content",
@@ -117,6 +144,9 @@ export const plays: Play[] = [
     rule: null,
     status: "planned",
     remaining: "A Tool that fetches the pages and compares them, and an interview that turns the answers into content to add.",
+    needs: null,
+    applies: "none",
+    idle: null,
   },
   {
     id: "backlink-gap",
@@ -129,6 +159,9 @@ export const plays: Play[] = [
     rule: null,
     status: "planned",
     remaining: "A backlinks provider, a backlink To-do done by hand, and a check that each link is not nofollow.",
+    needs: null,
+    applies: "none",
+    idle: null,
   },
   {
     id: "analytics-link",
@@ -140,6 +173,9 @@ export const plays: Play[] = [
     rule: null,
     status: "planned",
     remaining: "A step on the Dashboard's list of what to connect, with the clicks to make.",
+    needs: null,
+    applies: "none",
+    idle: null,
   },
   {
     id: "business-name",
@@ -151,6 +187,9 @@ export const plays: Play[] = [
     rule: null,
     status: "planned",
     remaining: "A hint where a Location is named during onboarding.",
+    needs: null,
+    applies: "none",
+    idle: null,
   },
   {
     id: "ranking-factors",
@@ -162,6 +201,9 @@ export const plays: Play[] = [
     rule: null,
     status: "planned",
     remaining: "Help text on the Dashboard.",
+    needs: null,
+    applies: "none",
+    idle: null,
   },
 ];
 

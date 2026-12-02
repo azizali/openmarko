@@ -8,8 +8,8 @@
  * A page that couldn't load at all shows a `LoadError` where its content would be. Nothing else renders a message.
  */
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { CircleAlert, CircleCheck, X } from "lucide-react";
-import { cn } from "./ui";
+import { X } from "lucide-react";
+import { StatusMark, cn } from "./ui";
 
 type Tone = "good" | "bad";
 /** One thing to do about a message, beside it: "Undo" after a removal, so removing needs no "Are you sure?". */
@@ -95,7 +95,6 @@ function Bubble({
   raised?: boolean;
 }) {
   const bad = message.tone === "bad";
-  const Icon = bad ? CircleAlert : CircleCheck;
   return (
     <div
       role={bad ? "alert" : "status"}
@@ -109,7 +108,7 @@ function Bubble({
         raised && (bad ? "border-bad" : "border-line"),
       )}
     >
-      <Icon size={16} aria-hidden className={cn("mt-px shrink-0", raised && (bad ? "text-bad" : "text-good"))} />
+      <StatusMark tone={bad ? "bad" : "good"} kind={bad ? "alert" : "check"} size={18} className="mt-px" />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <b className="font-medium">{message.lead}</b>
         {message.text && <span className={cn("block", raised && "text-muted")}>{message.text}</span>}
@@ -208,7 +207,7 @@ export function LoadError({ children, what = "this page" }: { children: ReactNod
   if (!children) return null;
   return (
     <p role="alert" className="flex items-start gap-2.5 rounded-[10px] bg-bad-soft px-3 py-2 text-[13px] text-bad">
-      <CircleAlert size={16} aria-hidden className="mt-px shrink-0" />
+      <StatusMark tone="bad" kind="alert" size={18} className="mt-px" />
       <span>
         <b className="font-medium">Could not load {what}.</b> {children}
       </span>

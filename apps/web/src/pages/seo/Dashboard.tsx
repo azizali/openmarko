@@ -7,8 +7,8 @@
 // several; with none launched, the dashboard offers setup.
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { Check, ChevronRight, CircleAlert, Globe, Loader2, Plug } from "lucide-react";
-import { Button, Card, PageHeader, Progress, cn } from "../../components/ui";
+import { ChevronRight, Globe, Loader2, Plug } from "lucide-react";
+import { Button, Card, PageHeader, Progress, StatusMark, cn } from "../../components/ui";
 import { LoadError, useToast } from "../../components/Feedback";
 import { GoogleIcon } from "../../components/GoogleMarks";
 import { useLoad } from "../../lib/useLoad";
@@ -163,9 +163,9 @@ function FirstCheck() {
                 {k.running ? (
                   <Loader2 size={15} className="animate-spin text-muted" aria-label="Running" />
                 ) : k.lastError ? (
-                  <CircleAlert size={16} className="text-bad" aria-label="Failed" />
+                  <StatusMark tone="bad" kind="alert" label="Failed" />
                 ) : (
-                  <Check size={16} className="text-good" aria-label="Done" />
+                  <StatusMark tone="good" kind="check" label="Done" />
                 )}
               </span>
               <span className="flex-1">{kindLines[k.kind]}</span>
