@@ -16,7 +16,7 @@ import { everyLabel, type Every } from "./fields";
 import { useSeo, type SeoTab } from "./Seo";
 
 export type CheckKind = "maps" | "organic" | "ai" | "audit";
-/** The rankings: what the overview and Competitors show, and what "Check now" means there. */
+/** The rankings: what the dashboard and Competitors show, and what "Check now" means there. */
 const rankingKinds: CheckKind[] = ["maps", "organic", "ai"];
 /** Every kind, for a page that changes after any of them (the Action plan). */
 export const everyKind: CheckKind[] = [...rankingKinds, "audit"];
@@ -29,9 +29,11 @@ export const kindNames: Record<CheckKind, string> = {
 /** For the header's chip, where the whole line must fit on one row. */
 const shortNames: Record<CheckKind, string> = { maps: "Maps", organic: "Search", ai: "AI answers", audit: "Site audit" };
 
+/** A page with a Check now: Search's pages, and the dashboard. */
+export type ChecksView = SeoTab | "dashboard";
 /** What each page shows, so what its Check now checks. The Action plan and Settings show no results of their own. */
-export const kindsOf: Record<SeoTab, CheckKind[]> = {
-  overview: rankingKinds,
+export const kindsOf: Record<ChecksView, CheckKind[]> = {
+  dashboard: rankingKinds,
   competitors: rankingKinds,
   maps: ["maps"],
   keywords: ["organic"],
@@ -76,11 +78,13 @@ export function ChecksProvider({ children }: { children: ReactNode }) {
     if (mine.some((k) => k.running || stamp(k.lastCheckedAt) !== queued.lastCheckedAt[k.kind]) || Date.now() - queued.at > STARTING_FOR_MS)
       setQueued(null);
   }, [queued, status]);
+  // The first check is watched closely (the dashboard shows its progress); later ones are only a line in the header.
+  const first = !!status && status.kinds.every((k) => !k.lastCheckedAt);
   useEffect(() => {
     if (!busy && !queued) return;
-    const t = setInterval(() => void reload(), queued ? 3_000 : 10_000);
+    const t = setInterval(() => void reload(), queued || first ? 3_000 : 10_000);
     return () => clearInterval(t);
-  }, [busy, queued, reload]);
+  }, [busy, queued, first, reload]);
   const started = (kinds: CheckKind[]) =>
     setQueued({
       locationId: location.id,
@@ -99,6 +103,9 @@ export function ChecksProvider({ children }: { children: ReactNode }) {
  * Calls `reload` when one of these kinds of check finishes, and once more when the whole cycle has (its suggestions
  * are written last). Not on first load, and not when the Location changes: the page loads that itself.
  */
+/** Where each kind of check stands for the Location, as the provider last read it (null until it has). */
+export const useCheckStatus = () => use(ChecksContext).status;
+
 export function useAfterCheck(kinds: CheckKind[], reload: () => unknown) {
   const { status } = use(ChecksContext);
   const { location } = useSeo();
@@ -152,7 +159,7 @@ const clock = (d: string | Date) =>
 const list = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 /** Under Check now: when the page's data was last checked, and what's checking now. Quiet unless something's running. */
-export function CheckLine({ tab, className }: { tab: SeoTab; className?: string }) {
+export function CheckLine({ tab, className }: { tab: ChecksView; className?: string }) {
   const { status, starting } = use(ChecksContext);
   const [open, setOpen] = useState(false);
   const kinds = kindsOf[tab];
@@ -217,7 +224,7 @@ export function CheckLine({ tab, className }: { tab: SeoTab; className?: string 
 }
 
 /** Check now: checks this page's kinds, offering the others. Disabled while all of this page's kinds are running. */
-export function CheckNowButton({ tab }: { tab: SeoTab }) {
+export function CheckNowButton({ tab }: { tab: ChecksView }) {
   const { status, starting } = use(ChecksContext);
   const { can } = useSeo();
   const [open, setOpen] = useState(false);

@@ -35,7 +35,7 @@ const source = (
   <Source>
     Your website as search engines first read it: crawled from the home page by following its own links, without running JavaScript, up to
     the page limit, through DataForSEO. robots.txt and llms.txt are read from the site itself. Your phone number is compared with your
-    Google profile's. Audited once a week at most, or when you ask.
+    Google Business Profile's. Audited once a week at most, or when you ask.
   </Source>
 );
 

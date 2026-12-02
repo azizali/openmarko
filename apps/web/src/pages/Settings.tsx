@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { platformAdminLabel } from "@app/shared/access";
 import { Badge, Button, Card, Field, Input, MenuGroup, MenuLink, PageHeader, RailGroup, Select, Toggle } from "../components/ui";
+import { GoogleTile, googleProviders } from "../components/GoogleMarks";
 import { Table } from "../components/Table";
 import { Feedback, useFeedback, useToast } from "../components/Feedback";
 import { api, fmtDate, messageOf } from "../lib/api";
@@ -475,7 +476,9 @@ export function ConnectForm({
   );
 }
 
-export function ProviderMark({ p, size = 32 }: { p: Pick<Provider, "mark" | "color">; size?: number }) {
+export function ProviderMark({ p, size = 32 }: { p: Pick<Provider, "mark" | "color"> & { id?: string }; size?: number }) {
+  const google = p.id ? googleProviders[p.id] : undefined;
+  if (google) return <GoogleTile product={google} size={size} />;
   return (
     <span
       className="grid shrink-0 place-items-center rounded-lg font-semibold text-white"

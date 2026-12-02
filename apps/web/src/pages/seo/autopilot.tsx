@@ -1,0 +1,93 @@
+// What Marko may do on its own for Search, per action its suggestions use. The levels belong to Automation (one
+// Organization setting, `GET/PUT /autopilot`); Search shows its own two actions: at setup's Autopilot step, and in
+// Search settings. Ones done by hand (listings, website fixes, links) are never applied on their own.
+import { useState } from "react";
+import { Segmented } from "../../components/ui";
+import { LoadError, useToast } from "../../components/Feedback";
+import { api, messageOf } from "../../lib/api";
+import { useLoad } from "../../lib/useLoad";
+import { useOrg, useSession } from "../../lib/session";
+import { modules } from "../../lib/modules";
+
+export type Level = "off" | "ask" | "on";
+export type SeoAction = "seo.track" | "seo.publish";
+export type Levels = Record<SeoAction, Level>;
+
+/**
+ * Search's actions, with their defaults: tracking a suggested keyword or question stays within the Plan, so it's on;
+ * a change to the Google Business Profile is public, so it waits for approval.
+ */
+export const autopilotRows: { action: SeoAction; label: string; byDefault: Level }[] = [
+  { action: "seo.track", label: "Track new keywords and questions", byDefault: "on" },
+  { action: "seo.publish", label: "Change your Google Business Profile and post", byDefault: "ask" },
+];
+
+export const levelOptions: { id: Level; label: string }[] = [
+  { id: "on", label: "Autopilot" },
+  { id: "ask", label: "Draft for me" },
+  { id: "off", label: "Off" },
+];
+
+/** What's stored, with Search's defaults for an action never set. */
+export const withDefaults = (stored: Record<string, string>): Levels =>
+  Object.fromEntries(autopilotRows.map((r) => [r.action, (stored[r.action] as Level | undefined) ?? r.byDefault])) as Levels;
+
+/** The levels as stored (an action left out was never set), and who may see and change them. */
+export function useAutopilot() {
+  const org = useOrg();
+  const { can } = useSession();
+  const canSee = modules.automation && can("autopilot", "view");
+  const canEdit = modules.automation && can("autopilot", "edit");
+  const stored = useLoad(
+    () =>
+      canSee
+        ? api.api.v1.organizations({ orgId: org.id }).autopilot.get()
+        : Promise.resolve({ data: {} as Record<string, string>, error: null }),
+    [org.id, canSee],
+  );
+  const save = (action: SeoAction, level: Level) => api.api.v1.organizations({ orgId: org.id }).autopilot.put({ action, level });
+  return { stored, canSee, canEdit, save };
+}
+
+/** Search's actions, a choice each. Shown without letting it change for someone who can't change it. */
+export function AutopilotRows({ value, onChange, disabled }: { value: Levels; onChange: (v: Levels) => void; disabled?: boolean }) {
+  return (
+    <div className="divide-y divide-line">
+      {autopilotRows.map((r) => (
+        <div key={r.action} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+          <span className="text-[14px]">{r.label}</span>
+          <Segmented
+            label={r.label}
+            options={levelOptions}
+            value={value[r.action]}
+            onChange={(v) => onChange({ ...value, [r.action]: v })}
+            disabled={disabled}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Search settings' Autopilot: each change is saved as it's made. */
+export function AutopilotSetting() {
+  const { stored, canSee, canEdit, save } = useAutopilot();
+  const toast = useToast();
+  const [levels, setLevels] = useState<Levels | null>(null);
+  if (!canSee) return <p className="text-[13.5px] text-muted">Suggestions wait for your approval. An admin can change that.</p>;
+  if (stored.error) return <LoadError what="Autopilot">{stored.error}</LoadError>;
+  if (!stored.data) return null;
+  const shown = levels ?? withDefaults(stored.data as Record<string, string>);
+  const change = async (next: Levels) => {
+    const action = autopilotRows.find((r) => next[r.action] !== shown[r.action])?.action;
+    if (!action) return;
+    setLevels(next);
+    const r = await save(action, next[action]);
+    if (r.error) {
+      setLevels(shown);
+      return toast.error(messageOf(r.error), "Could not change Autopilot");
+    }
+    toast.success("Autopilot updated");
+  };
+  return <AutopilotRows value={shown} onChange={(v) => void change(v)} disabled={!canEdit} />;
+}

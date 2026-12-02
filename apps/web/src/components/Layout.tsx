@@ -11,7 +11,6 @@ import {
   ChevronRight,
   ChevronsUpDown,
   CornerDownLeft,
-  Gauge,
   LayoutGrid,
   ListChecks,
   ListTodo,
@@ -76,14 +75,13 @@ export type NavItem = {
 
 /** Every page in the app. Optional modules add theirs only when the build has them. */
 export const nav: NavItem[] = [
-  { to: "/", label: "Home", icon: LayoutGrid },
-  // Search (the SEO module), for the Location chosen on the page: the overview; Rankings, where you stand and who beats
+  { to: "/", label: "Dashboard", icon: LayoutGrid },
+  // Search (the SEO module), for the Location chosen on the page (where it stands overall is the Dashboard): Rankings, where you stand and who beats
   // you; Actions, what to change to move them; and its settings. Rankings and Actions are one entry each, their pages
   // tabs on the page (ADR 0037), so the sidebar stays four rows however many tools Actions grows.
   ...(modules.seo
     ? (
         [
-          ["/seo/overview", "Overview", Gauge],
           [
             "/seo/maps",
             "Rankings",
@@ -602,7 +600,7 @@ export default function Layout() {
   const sidebar = (
     <div className="flex h-full flex-col gap-1 px-2.5 py-2.5">
       <div className="flex h-8 items-center gap-0.5">
-        <NavLink to="/" aria-label={`${brand.name} home`} className="mr-auto flex h-7 items-center rounded-md px-2 hover:bg-hover">
+        <NavLink to="/" aria-label={`${brand.name} dashboard`} className="mr-auto flex h-7 items-center rounded-md px-2 hover:bg-hover">
           <Logo size={17} />
         </NavLink>
         {hasChat && (
@@ -661,7 +659,7 @@ export default function Layout() {
     <RailTips className="flex h-full flex-col items-center gap-1 px-2 py-2.5">
       <NavLink
         to="/"
-        aria-label={`${brand.name} home`}
+        aria-label={`${brand.name} dashboard`}
         {...named(true, brand.name)}
         className="grid h-8 w-9 place-items-center rounded-md hover:bg-hover"
       >
@@ -733,7 +731,6 @@ export default function Layout() {
         </ModalDialog>
       )}
       <div className="relative min-w-0 flex-1">
-        <div aria-hidden className="grid-backdrop pointer-events-none absolute inset-x-0 top-0 h-[520px] print:hidden" />
         <div className="sticky top-0 z-20 flex h-12 items-center gap-3 border-b border-line bg-bg/90 px-4 backdrop-blur lg:hidden print:hidden">
           <button
             onClick={() => setMobileNav(true)}
@@ -752,7 +749,7 @@ export default function Layout() {
           </button>
         </div>
         {/* Room at the bottom so the floating chat button never covers the last row. */}
-        <main className={cn("relative mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-8 lg:px-12 lg:py-10", chatButton && "pb-24 lg:pb-24")}>
+        <main className={cn("relative mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6 lg:px-8 lg:py-7", chatButton && "pb-24 lg:pb-24")}>
           {organizations.length === 0 ? (
             <Navigate to="/onboarding" replace />
           ) : offHere ? (

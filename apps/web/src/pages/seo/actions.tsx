@@ -20,7 +20,7 @@ export const helpsNames: Record<Helps, string> = { maps: "Google Maps", keywords
 /** Where actions come from, as the Action plan's filter names them. */
 export const sourceNames: Record<Source, string> = {
   audit: "Site audit",
-  profile: "Google profile",
+  profile: "Google Business Profile",
   tracking: "Tracking",
   listings: "Listings",
   key_pages: "Key pages",
@@ -41,15 +41,15 @@ const kinds: Record<string, { label: string; action: string; done: string; needs
     needs: "track",
   },
   profile_change: {
-    label: "Change your Google profile",
+    label: "Change your Google Business Profile",
     action: "Apply to Google",
     done: "Sent to Google. Changes can take a day to show.",
     needs: "publish",
   },
   post: {
-    label: "Post on your Google profile",
+    label: "Post on your Google Business Profile",
     action: "Publish",
-    done: "Published on your Google profile.",
+    done: "Published on your Google Business Profile.",
     needs: "publish",
   },
   listing: {
@@ -144,7 +144,7 @@ function SuggestionCard({
     if (r.error) {
       const needsProfile = (r.error.value as { details?: { needs?: string } } | undefined)?.details?.needs === "profile.manage";
       return fb.fail(
-        needsProfile ? "Link this location's Google profile in Search settings first." : messageOf(r.error),
+        needsProfile ? "Link this location's Google Business Profile in Search settings first." : messageOf(r.error),
         what === "apply" ? "Could not apply" : "Could not dismiss",
       );
     }
@@ -220,7 +220,7 @@ function SuggestionCard({
           <>
             {allowed && blocked && (
               <>
-                <span className="text-[13px] text-muted">Needs your Google profile linked.</span>
+                <span className="text-[13px] text-muted">Needs your Google Business Profile linked.</span>
                 {can("manage") && (
                   <Button size="sm" onClick={() => go("/seo/settings")}>
                     Link it
@@ -377,7 +377,18 @@ export function Snippet({ label, text }: { label: string; text: string }) {
 }
 
 /** What was done in the last 30 days, each with Undo. */
-export function DoneList({ done, onChange }: { done: Suggestion[]; onChange: () => Promise<void> }) {
+/** What was done, with Undo. `title` names the list (the Action plan's "Done (3)"); `empty` stands in for an empty one. */
+export function DoneList({
+  done,
+  onChange,
+  title = `Done (${done.length})`,
+  empty,
+}: {
+  done: Suggestion[];
+  onChange: () => Promise<void>;
+  title?: ReactNode;
+  empty?: ReactNode;
+}) {
   const { orgId, can } = useSeo();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
@@ -391,27 +402,31 @@ export function DoneList({ done, onChange }: { done: Suggestion[]; onChange: () 
   };
   return (
     <div className="mt-6">
-      <h3 className="mb-2 text-[13px] font-medium text-muted">Done ({done.length})</h3>
-      <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
-        {done.map((s) => (
-          <li key={s.id} className="flex items-start gap-3 px-4 py-3">
-            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-good/40 text-good">
-              <Check size={13} aria-hidden />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[13.5px]">{s.title}</p>
-              <p className="text-[12.5px] text-muted">
-                {kindOf(s).done} {s.decidedAt && `· ${fmtDate(s.decidedAt)}`}
-              </p>
-            </div>
-            {can(kindOf(s).needs) && (
-              <Button variant="ghost" size="sm" onClick={() => void undo(s)} disabled={busy === s.id}>
-                Undo
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+      <h3 className="mb-2 text-[13px] font-medium text-muted">{title}</h3>
+      {!done.length && empty ? (
+        <div className="rounded-xl border border-line bg-surface px-4 py-3 text-[13px] text-muted">{empty}</div>
+      ) : (
+        <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+          {done.map((s) => (
+            <li key={s.id} className="flex items-start gap-3 px-4 py-3">
+              <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-good text-on-ink">
+                <Check size={12} strokeWidth={3} aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px]">{s.title}</p>
+                <p className="text-[12.5px] text-muted">
+                  {kindOf(s).done} {s.decidedAt && `· ${fmtDate(s.decidedAt)}`}
+                </p>
+              </div>
+              {can(kindOf(s).needs) && (
+                <Button variant="ghost" size="sm" onClick={() => void undo(s)} disabled={busy === s.id}>
+                  Undo
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

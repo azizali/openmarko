@@ -1,5 +1,5 @@
 // The Action plan (/seo/plan): everything that should move the Location's rankings, best first, from every source:
-// the site audit, the Google profile (categories, description, posts), what to track, and where to get listed. Two
+// the site audit, the Google Business Profile (categories, description, posts), what to track, and where to get listed. Two
 // filters narrow it: the check an action should move (`?helps=`, where each Rankings page's "· 3 actions" link
 // lands) and where it came from. What was done in the last 30 days is listed under it, with Undo.
 import { useSearchParams } from "react-router";
@@ -8,6 +8,7 @@ import { LoadError } from "../../components/Feedback";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi } from "./api";
 import { ActionList, DoneList, sourceNames, type Helps, type Source } from "./actions";
+import { GoogleIcon } from "../../components/GoogleMarks";
 import { everyKind, useAfterCheck } from "./checks";
 import { SeoHeader, useSeo } from "./Seo";
 
@@ -72,7 +73,21 @@ export default function Plan() {
                 label="Actions from"
                 value={from}
                 onChange={(v) => set("from", v)}
-                options={[{ id: "all", label: "Anywhere" }, ...sources.map((x) => ({ id: x, label: sourceNames[x] }))]}
+                options={[
+                  { id: "all", label: "Anywhere" },
+                  ...sources.map((x) => ({
+                    id: x,
+                    label:
+                      x === "profile" ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <GoogleIcon product="business_profile" size={13} />
+                          {sourceNames[x]}
+                        </span>
+                      ) : (
+                        sourceNames[x]
+                      ),
+                  })),
+                ]}
               />
             )}
           </div>

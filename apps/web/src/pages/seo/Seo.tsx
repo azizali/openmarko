@@ -1,9 +1,9 @@
-// Search (/seo, the SEO module): the overview, then Rankings (one page per check, and competitors) and Actions (the
+// Search (/seo, the SEO module): Rankings (one page per check, and competitors) and Actions (the
 // Action plan, and the Site audit with its Key pages that feed it), for one Location at a time. Rankings and Actions are one sidebar entry
 // each; their pages are tabs across the top of each other (SectionTabs), and a deep page has breadcrumbs instead. A page may have deeper pages under it
 // (/seo/maps/<keyword>, /seo/site-audit/<issue>), read from the rest of the path by the page itself. The Location comes from `?location=`,
 // else the one last opened in this Organization, else the first; a switcher shows only when there's more than one.
-// With no Location yet, SEO starts with setup (/seo/setup). Each page lives in its own file beside this one.
+// Where it stands overall is the dashboard (pages/seo/Dashboard.tsx), which /seo opens. With no Location yet, SEO starts with setup (/seo/setup). Each page lives in its own file beside this one.
 import { createContext, lazy, use, useEffect, useMemo, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChevronRight, MapPin } from "lucide-react";
@@ -13,9 +13,9 @@ import { useLoad } from "../../lib/useLoad";
 import { useOrg, useSession } from "../../lib/session";
 import { locationApi, seoApi, type LocationView } from "./api";
 import { CheckLine, CheckNowButton, ChecksProvider, kindsOf, useAfterCheck } from "./checks";
+import { remember, remembered } from "./remember";
 
 const pages = {
-  overview: lazy(() => import("./Overview")),
   maps: lazy(() => import("./Maps")),
   keywords: lazy(() => import("./Keywords")),
   ai: lazy(() => import("./Ai")),
@@ -28,7 +28,6 @@ export type SeoTab = keyof typeof pages;
 
 /** The page names, as the sidebar and headers read them. */
 export const tabNames: Record<SeoTab, string> = {
-  overview: "Search",
   maps: "Google Maps ranking",
   keywords: "Google search ranking",
   ai: "AI answers",
@@ -74,26 +73,13 @@ export function useSeo(): SeoContextValue {
   return v;
 }
 
-const rememberKey = (orgId: string) => `seo-location-${orgId}`;
-function remembered(orgId: string): string | null {
-  try {
-    return localStorage.getItem(rememberKey(orgId));
-  } catch {
-    return null;
-  }
-}
-function remember(orgId: string, id: string) {
-  try {
-    localStorage.setItem(rememberKey(orgId), id);
-  } catch {
-    // Storage blocked: the choice lasts until the page reloads.
-  }
-}
-
-export default function Seo() {
+/**
+ * The Organization's launched Locations and the one being looked at: `?location=`, else the one last opened here, else
+ * the first. Search's pages and the dashboard share it, so both open on the same Location.
+ */
+export function useSeoLocation() {
   const org = useOrg();
   const { can } = useSession();
-  const { tab } = useParams();
   const [params] = useSearchParams();
   const locations = useLoad(() => seoApi(org.id).locations.get(), [org.id]);
   const list = useMemo(() => (locations.data ?? []).filter((l) => l.status !== "draft"), [locations.data]);
@@ -118,32 +104,39 @@ export default function Seo() {
         : null,
     [org.id, location, list, reload, can],
   );
+  return { locations, value };
+}
 
-  const known = !!tab && Object.hasOwn(pages, tab);
-  const page = (known ? tab : "overview") as SeoTab;
-  if (locations.error) return <LoadError what="SEO">{locations.error}</LoadError>;
-  if (!locations.data) return null;
-  // Nothing launched yet: a draft goes back to where setup left off.
-  if (!location || !value) {
-    const draft = locations.data.find((l) => l.status === "draft");
-    return <Navigate replace to={draft ? `/seo/setup?location=${draft.id}` : "/seo/setup"} />;
-  }
-  const Page = pages[page];
+/** One Location's context for what's inside it, with what's being checked: Search's pages, and the dashboard. */
+export function SeoScope({ value, children }: { value: SeoContextValue; children: ReactNode }) {
   return (
     <SeoContext value={value}>
-      {/* A tab name that isn't a page lands on the overview. */}
-      {tab && !known ? (
-        <Navigate replace to="/seo" />
-      ) : (
-        <ChecksProvider>
-          <Page />
-        </ChecksProvider>
-      )}
+      <ChecksProvider>{children}</ChecksProvider>
     </SeoContext>
   );
 }
 
-/** The switcher between Locations, shown in a page's header when there's more than one. */
+export default function Seo() {
+  const { tab } = useParams();
+  const { locations, value } = useSeoLocation();
+  const known = !!tab && Object.hasOwn(pages, tab);
+  if (locations.error) return <LoadError what="SEO">{locations.error}</LoadError>;
+  if (!locations.data) return null;
+  // Nothing launched yet: a draft goes back to where setup left off.
+  if (!value) {
+    const draft = locations.data.find((l) => l.status === "draft");
+    return <Navigate replace to={draft ? `/seo/setup?location=${draft.id}` : "/seo/setup"} />;
+  }
+  // Where the business stands is the dashboard: /seo, the old overview, and a tab that isn't a page land there.
+  if (!known) return <Navigate replace to={`/?location=${value.location.id}`} />;
+  const Page = pages[tab as SeoTab];
+  return (
+    <SeoScope value={value}>
+      <Page />
+    </SeoScope>
+  );
+}
+
 export function LocationSwitcher() {
   const { location, locations } = useSeo();
   const [, setParams] = useSearchParams();
@@ -297,7 +290,7 @@ function SuggestionsLink({ helps }: { helps: "maps" | "keywords" | "ai" }) {
   const href = useSeoHref();
   const open = useLoad(() => locationApi(orgId, location.id).suggestions.get(), [orgId, location.id]);
   // Suggestions are written once a check cycle ends, so the count follows any check finishing.
-  useAfterCheck(kindsOf.overview, open.reload);
+  useAfterCheck(kindsOf.dashboard, open.reload);
   const count = open.data?.open.filter((s) => s.helpsAll.includes(helps)).length ?? 0;
   if (!count) return null;
   return (

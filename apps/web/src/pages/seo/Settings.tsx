@@ -1,4 +1,4 @@
-// SEO settings (/seo/settings): the Location's business, its checks, its Google profile, pausing and removing it, as
+// SEO settings (/seo/settings): the Location's business, its checks, its Google Business Profile, pausing and removing it, as
 // sections of one card (SettingsSection): what each is on the left with its one action, what's set on the right.
 // Change opens the side panel. Only people who manage SEO change anything; checks stay within the Plan's limits.
 // The fields for services and for checks are shared with setup (fields.tsx).
@@ -21,12 +21,14 @@ import {
   SettingsSections,
   cn,
 } from "../../components/ui";
+import { GoogleIcon } from "../../components/GoogleMarks";
 import { Feedback, LoadError, useFeedback, useToast } from "../../components/Feedback";
 import { messageOf } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, seoApi, type Engine, type Limits } from "./api";
 import { EngineName, GridThumb } from "./parts";
 import { SeoHeader, useSeo } from "./Seo";
+import { AutopilotSetting } from "./autopilot";
 import {
   CategoriesField,
   ChecksFields,
@@ -46,7 +48,9 @@ export default function Settings() {
   const { orgId, location, locations, can, reload } = useSeo();
   const manage = can("manage");
   const limits = useLoad(() => seoApi(orgId).limits.get(), [orgId]);
-  const [open, setOpen] = useState<"business" | "checks" | "profile" | null>(null);
+  // `?link=profile` (the dashboard's Connect Google) opens the Google Business Profile straight away.
+  const [params] = useSearchParams();
+  const [open, setOpen] = useState<"business" | "checks" | "profile" | null>(params.get("link") === "profile" && manage ? "profile" : null);
   const toast = useToast();
   const navigate = useNavigate();
   const here = locationApi(orgId, location.id);
@@ -58,7 +62,7 @@ export default function Settings() {
     if (r.error) return toast.error(messageOf(r.error), "Could not change");
     toast.success(status === "active" ? "Checks resumed" : status === "paused" ? "Checks paused" : `${location.name} removed`);
     await reload();
-    if (status === "archived") navigate("/seo");
+    if (status === "archived") navigate("/");
   };
   const change = (section: typeof open, label = "Change") =>
     manage && (
@@ -133,7 +137,12 @@ export default function Settings() {
               </Facts>
             </SettingsSection>
             <SettingsSection
-              title="Google profile"
+              title={
+                <span className="inline-flex items-center gap-2">
+                  <GoogleIcon product="business_profile" size={16} />
+                  Google Business Profile
+                </span>
+              }
               sub="Linking it lets suggestions be applied with one click, and shows calls and clicks from Google."
               action={change("profile", location.profileLinked ? "Change" : "Link profile")}
             >
@@ -142,6 +151,12 @@ export default function Settings() {
               ) : (
                 <p className="text-[13.5px] text-muted">Not linked. Every check works without it.</p>
               )}
+            </SettingsSection>
+            <SettingsSection
+              title="Autopilot"
+              sub="What Marko does on its own. Listings, website fixes and links always wait for you. Applies to every location."
+            >
+              <AutopilotSetting />
             </SettingsSection>
             <SettingsSection
               title="Status"
@@ -445,9 +460,9 @@ function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }
     void link(name || list[0]?.name || "");
   };
   return (
-    <Drawer open={open} onClose={onClose} title="Google profile" onSubmit={submit} feedback={<Feedback {...fb.props} />}>
+    <Drawer open={open} onClose={onClose} title="Google Business Profile" onSubmit={submit} feedback={<Feedback {...fb.props} />}>
       {profiles.error ? (
-        <LoadError what="your Google profiles">{profiles.error}</LoadError>
+        <LoadError what="your Google Business Profiles">{profiles.error}</LoadError>
       ) : !profiles.data ? null : !profiles.data.connected ? (
         <div className="space-y-4">
           <p className="text-[13.5px] text-muted">
@@ -459,7 +474,7 @@ function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }
         </div>
       ) : location.profileLinked ? (
         <div className="space-y-4">
-          <p className="text-[13.5px]">{location.name} is linked to its Google profile.</p>
+          <p className="text-[13.5px]">{location.name} is linked to its Google Business Profile.</p>
           <Button type="button" variant="danger" disabled={busy} onClick={() => void link(null)}>
             Unlink
           </Button>

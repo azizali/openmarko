@@ -286,12 +286,16 @@ export function CategoriesField({
   onChange,
   suggestions,
   note,
+  label = "Categories to track",
+  hint = "Google files every business under categories from a fixed list. Type to find yours; keywords are built from each one kept here.",
 }: {
   orgId: string;
   value: string[];
   onChange: (v: string[]) => void;
   suggestions?: string[];
   note?: string | null;
+  label?: string;
+  hint?: string | null;
 }) {
   const lookup = useCallback(
     async (q: string) => {
@@ -301,10 +305,7 @@ export function CategoriesField({
     [orgId],
   );
   return (
-    <Field
-      label="Categories to track"
-      hint="Google files every business under categories from a fixed list. Type to find yours; keywords are built from each one kept here."
-    >
+    <Field label={label} hint={hint}>
       <ServicesField noun="category" nouns="categories" value={value} onChange={onChange} suggestions={suggestions} lookup={lookup} />
       {/* Not a failure: a note, by the field it's about, on why fewer categories are offered. */}
       {note && (
@@ -327,12 +328,16 @@ export function CitiesField({
   value,
   onChange,
   suggestions,
+  label = "Cities and towns to track",
+  hint = "Where your customers are. Type a name; each comes with its state, like Springfield, IL.",
 }: {
   orgId: string;
   locationId: string;
   value: string[];
   onChange: (v: string[]) => void;
   suggestions?: string[];
+  label?: string;
+  hint?: string | null;
 }) {
   const lookup = useCallback(
     async (q: string) => {
@@ -342,7 +347,7 @@ export function CitiesField({
     [orgId, locationId],
   );
   return (
-    <Field label="Cities and towns to track" hint="Where your customers are. Type a name; each comes with its state, like Springfield, IL.">
+    <Field label={label} hint={hint}>
       <ServicesField noun="city" nouns="cities and towns" value={value} onChange={onChange} suggestions={suggestions} lookup={lookup} />
     </Field>
   );
