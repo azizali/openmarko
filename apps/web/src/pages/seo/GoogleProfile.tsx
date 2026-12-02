@@ -1,15 +1,15 @@
 // Google profile (/seo/profile): how complete the linked Google Business Profile is, as a checklist read from Google each
-// time the page opens: what's there, what's missing, why it matters, and where to put it right (a to-do in the To-do
-// list, the opening hours editor below, or Google itself). Below it, the opening hours and the link customers use to
-// leave a review. Linking the profile is in Search settings.
-import { ExternalLink } from "lucide-react";
+// time the page opens: what's there, what's missing and why it matters, with an editor for each (ProfileEditors.tsx, and
+// the opening hours' in Hours.tsx) and a link to the to-do that would write it. Below it, the opening hours and the
+// link customers use to leave a review. Linking the profile is in Search settings.
 import { useState } from "react";
-import { Badge, Button, Card, CardHeader, Progress, StatusMark } from "../../components/ui";
+import { Badge, Button, Callout, Card, CardHeader, Progress, StatusMark } from "../../components/ui";
 import { LoadError } from "../../components/Feedback";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, type ProfileHealth } from "./api";
 import { Snippet } from "./actions";
 import { OpeningHours } from "./Hours";
+import { EditDrawer, type EditField } from "./ProfileEditors";
 import { Source } from "./parts";
 import { SeoHeader, useSeo, useSeoNavigate } from "./Seo";
 
@@ -21,7 +21,18 @@ type Check = ProfileHealth["checks"][number];
  */
 const reviewAddress = (placeId: string) => `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}`;
 
-function Row({ check, canEdit, onHours }: { check: Check; canEdit: boolean; onHours: () => void }) {
+/** Which editor each check opens. */
+const editorOf: Record<Check["id"], EditField | "hours"> = {
+  category: "category",
+  more_categories: "more_categories",
+  description: "description",
+  services: "services",
+  website: "website",
+  phone: "phone",
+  hours: "hours",
+};
+
+function Row({ check, canEdit, onEdit }: { check: Check; canEdit: boolean; onEdit: () => void }) {
   const go = useSeoNavigate();
   return (
     <li className="flex items-start gap-3 px-4 py-3.5 sm:px-5">
@@ -39,30 +50,17 @@ function Row({ check, canEdit, onHours }: { check: Check; canEdit: boolean; onHo
         </div>
         <p className="mt-0.5 text-[13px]">{check.found}</p>
         {!check.ok && <p className="mt-1 max-w-[68ch] text-[12.5px] text-muted">{check.why}</p>}
-        {!check.ok && (
-          <div className="mt-2 text-[13px]">
-            {check.fix === "todo" &&
-              (check.todo ? (
-                <Button size="sm" onClick={() => go("/seo/plan")}>
-                  See the to-do
-                </Button>
-              ) : (
-                <span className="text-muted">A to-do will appear after the next check.</span>
-              ))}
-            {check.fix === "hours" && canEdit && (
-              <Button size="sm" onClick={onHours}>
-                Set hours
+        {(canEdit || (!check.ok && check.todo)) && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {canEdit && (
+              <Button size="sm" variant={check.ok ? "ghost" : "secondary"} onClick={onEdit}>
+                {check.ok ? "Edit" : check.id === "hours" ? "Set hours" : "Add"}
               </Button>
             )}
-            {check.fix === "google" && (
-              <a
-                href="https://business.google.com/"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 underline underline-offset-2"
-              >
-                Add it on Google <ExternalLink size={12} aria-hidden />
-              </a>
+            {!check.ok && check.todo && (
+              <Button size="sm" variant="ghost" onClick={() => go("/seo/plan")}>
+                See the to-do
+              </Button>
             )}
           </div>
         )}
@@ -75,8 +73,12 @@ export default function GoogleProfile() {
   const { orgId, location, can } = useSeo();
   const go = useSeoNavigate();
   const health = useLoad(() => locationApi(orgId, location.id).profile.health.get(), [orgId, location.id, location.profileName]);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<EditField | "hours" | null>(null);
   const h = health.data;
+  const saved = async () => {
+    await health.reload();
+    setEditing(null);
+  };
   return (
     <>
       <SeoHeader
@@ -95,14 +97,22 @@ export default function GoogleProfile() {
         <div className="grid gap-4">
           {h.linked && h.profile ? (
             <>
+              {h.profile.pendingEdits && (
+                <Callout>
+                  Google is reviewing a recent change to your profile. It can take a while to show, and for a change to the main category
+                  Google may ask you to verify the business again.
+                </Callout>
+              )}
               <Card pad={false} className="overflow-hidden">
                 <div className="flex items-center gap-4 border-b border-line px-4 py-4 sm:px-5">
-                  <span className="num text-[28px] leading-none font-medium">{h.score}%</span>
+                  <span className="num text-[28px] leading-none font-medium">
+                    {h.score}% <span className="text-[15px] font-normal text-muted">complete</span>
+                  </span>
                   <Progress value={h.score} tone={h.score >= 80 ? "good" : h.score >= 50 ? "warn" : "bad"} className="flex-1" />
                 </div>
                 <ul className="divide-y divide-line">
                   {h.checks.map((c) => (
-                    <Row key={c.id} check={c} canEdit={can("publish")} onHours={() => setEditing(true)} />
+                    <Row key={c.id} check={c} canEdit={can("publish")} onEdit={() => setEditing(editorOf[c.id])} />
                   ))}
                 </ul>
               </Card>
@@ -111,13 +121,10 @@ export default function GoogleProfile() {
                 <OpeningHours
                   profile={h.profile}
                   canEdit={can("publish")}
-                  editing={editing}
-                  onEdit={() => setEditing(true)}
-                  onClose={() => setEditing(false)}
-                  onSaved={async () => {
-                    await health.reload();
-                    setEditing(false);
-                  }}
+                  editing={editing === "hours"}
+                  onEdit={() => setEditing("hours")}
+                  onClose={() => setEditing(null)}
+                  onSaved={saved}
                 />
               </Card>
             </>
@@ -133,6 +140,9 @@ export default function GoogleProfile() {
                 </Button>
               )}
             </Card>
+          )}
+          {h.profile && editing && editing !== "hours" && (
+            <EditDrawer field={editing} profile={h.profile} onClose={() => setEditing(null)} onSaved={saved} />
           )}
           {location.googlePlaceId && (
             <Card>

@@ -319,20 +319,29 @@ the Site audit (and its Key pages) asks for it outright. Check now elsewhere che
 - **Turned off:** the SEO pages leave the bundle and the sidebar; its routes, jobs and tables are gone.
 
 **Google profile (Improve → Google profile, `/seo/profile`).** How complete the linked profile is, read from Google
-each time the page opens: a score (checks passed out of all) and a checklist. The checks (`profile/completeness.ts`) are
-a main category, at least one more category, a description of 250 characters or more, at least one service, a website
-that is the Location's own, a phone number and opening hours. Each failing one says what was found, why it matters
-and where it's put right: a to-do (categories, description and services have rules that write one; the row shows
-"To do" and opens the To-do list), the opening hours editor on the same page, or Google (website, phone and the main
-category aren't set from here yet). It reads, and changes nothing. Search settings only links and unlinks; its Linked
-line points here. Not linked: the page says so and offers the link, and still shows the review link.
+each time the page opens: a score ("86% complete": checks passed out of all) and a checklist. The checks
+(`profile/completeness.ts`) are a main category, at least one more category, a description of 250 characters or more,
+at least one service, a website that is the Location's own, a phone number and opening hours. 250 characters and "at
+least one more category" are this app's rules of thumb, not Google's (Google allows 750 characters and nine more
+categories). Each row says what was found and why it matters, and a member who may publish edits it there (`Edit`,
+or `Add` when it's missing): the main category, more categories, description, services with a description each,
+website, phone (`PUT …/profile/details`, checked by `profile/details.ts` against Google's limits: 750 characters, no
+links in a description, 300 characters a service description, nine more categories) and the hours. Saving publishes at
+once under the business's name; Activity records who. A row whose to-do would write it also links to the To-do list.
+The description and the services can be drafted (`POST …/profile/suggest`): a model writes the draft when the ai module
+has one set up (the kernel's `textModelOf`, metered like a chat message), otherwise, or when its answer breaks a rule
+(too long, a link, not a list), the plain wording of `profile/drafts.ts` is used, and the drawer says which. A draft only
+fills the form; nothing is saved until Save. Changing the main category can move rankings, and Google may hold the change
+for review or ask to verify the business again: the drawer warns before saving, and the page shows a notice while Google
+reports pending edits (`metadata.hasPendingEdits`). Search settings only links and unlinks; its Linked line points
+here. Not linked: the page says so and offers the link, and still shows the review link.
 
 **Opening hours.** With the profile linked, Improve → Google profile shows the hours Google has, the
 usual week and one-off dates (holidays), read from Google each time. Someone who may publish edits both in a drawer:
 a day can be closed or have several periods (a lunch break), a date is closed or open for its own times, and saving
 replaces what the profile has, at once. The server refuses overlapping, backwards or past ones
 (`profile/hours.ts`). Hours that run past midnight are shown but set on Google, because the editor would drop them.
-The app never fills in hours itself, so there is no to-do for them: wrong hours would send customers to a closed
+The app never fills in hours itself, so no to-do or draft writes them: wrong hours would send customers to a closed
 door. A profile with none says so. `PUT …/locations/:id/profile/hours`.
 
 **Review link.** Improve → Google profile shows a link that opens Google's review form for the

@@ -41,9 +41,9 @@ function takeStream(ctx: AppContext): () => void {
     s!.n = Math.max(0, s!.n - 1);
   };
 }
-const tokensOf = (chars: number) => Math.max(1, Math.ceil(chars / 4));
+export const tokensOf = (chars: number) => Math.max(1, Math.ceil(chars / 4));
 /** What a turn is expected to use before it runs: the history it sends, plus room for the answer. */
-const ANSWER_ALLOWANCE = 1000;
+export const ANSWER_ALLOWANCE = 1000;
 
 export async function createConversation(
   ctx: AppContext,

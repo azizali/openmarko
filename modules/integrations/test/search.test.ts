@@ -611,6 +611,7 @@ describe("Google Business Profile", () => {
         phone: null,
         hours: [{ day: "MONDAY", open: "09:00", close: "17:00", closeDay: "MONDAY" }],
         specialHours: [],
+        pendingEdits: false,
       },
     });
     expect(seen[0]!.url).toStartWith("https://mybusinessbusinessinformation.googleapis.com/v1/locations/2?readMask=");
@@ -736,6 +737,52 @@ describe("Google Business Profile opening hours", () => {
     await a.call("profile.manage", { op: "update", location, change: { hours } }, ctx);
     const read = (await a.call("profile.manage", { op: "read", location }, ctx)).output as { profile: { hours: unknown } };
     expect(read.profile.hours).toEqual(hours);
+  });
+});
+
+describe("Google Business Profile details", () => {
+  test("live: a main category change keeps the more categories and the extra phone numbers, and sends the website", async () => {
+    fakeFetch(
+      {
+        categories: {
+          primaryCategory: { name: "categories/gcid:dentist" },
+          additionalCategories: [{ name: "categories/gcid:cosmetic", displayName: "Cosmetic dentist" }],
+        },
+      },
+      { categories: [{ name: "categories/gcid:orthodontist", displayName: "Orthodontist" }] },
+      { phoneNumbers: { primaryPhone: "(512) 555-0100", additionalPhones: ["(512) 555-0111"] } },
+      {},
+    );
+    await adapterFor("google_business")!.call(
+      "profile.manage",
+      {
+        op: "update",
+        location: "accounts/1/locations/2",
+        change: { primaryCategory: "Orthodontist", website: "https://maple.test/", phone: "(512) 555-0199" },
+      },
+      liveCtx("google_business", {}),
+    );
+    const patch = seen.find((x) => x.init.method === "PATCH")!;
+    expect(patch.url).toContain("updateMask=categories,websiteUri,phoneNumbers");
+    expect(JSON.parse(patch.init.body as string)).toEqual({
+      categories: {
+        primaryCategory: { name: "categories/gcid:orthodontist" },
+        additionalCategories: [{ name: "categories/gcid:cosmetic" }],
+      },
+      websiteUri: "https://maple.test/",
+      phoneNumbers: { primaryPhone: "(512) 555-0199", additionalPhones: ["(512) 555-0111"] },
+    });
+  });
+
+  test("live: a change Google is holding for review is read as pending", async () => {
+    fakeFetch({ title: "A", metadata: { hasPendingEdits: true } });
+    const out = await adapterFor("google_business")!.call(
+      "profile.manage",
+      { op: "read", location: "accounts/1/locations/2" },
+      liveCtx("google_business", {}),
+    );
+    expect((out.output as { profile: { pendingEdits: boolean } }).profile.pendingEdits).toBe(true);
+    expect(seen[0]!.url).toContain("metadata");
   });
 });
 

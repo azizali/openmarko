@@ -76,14 +76,14 @@ type ApiLocation = {
   name: string;
   title?: string;
   storefrontAddress?: { addressLines?: string[]; locality?: string };
-  metadata?: { placeId?: string };
+  metadata?: { placeId?: string; hasPendingEdits?: boolean };
   categories?: {
     primaryCategory?: { name?: string; displayName?: string };
     additionalCategories?: { name?: string; displayName?: string }[];
   };
   profile?: { description?: string };
   websiteUri?: string;
-  phoneNumbers?: { primaryPhone?: string };
+  phoneNumbers?: { primaryPhone?: string; additionalPhones?: string[] };
   regularHours?: { periods?: ApiPeriod[] };
   specialHours?: { specialHourPeriods?: ApiSpecialPeriod[] };
   serviceItems?: ApiServiceItem[];
@@ -162,7 +162,7 @@ async function liveRead(c: CallContext, location: string): Promise<Profile> {
   const l = await google<ApiLocation>(
     c,
     "GET",
-    `${INFO}/${v1Name(location)}?readMask=title,categories,profile,websiteUri,phoneNumbers,regularHours,specialHours,serviceItems`,
+    `${INFO}/${v1Name(location)}?readMask=title,categories,profile,websiteUri,phoneNumbers,regularHours,specialHours,serviceItems,metadata`,
   );
   return {
     title: l.title ?? "",
@@ -175,6 +175,7 @@ async function liveRead(c: CallContext, location: string): Promise<Profile> {
     }),
     website: l.websiteUri ?? null,
     phone: l.phoneNumbers?.primaryPhone ?? null,
+    pendingEdits: !!l.metadata?.hasPendingEdits,
     hours: readPeriods(l),
     specialHours: readSpecial(l, new Date().toISOString().slice(0, 10)),
   };
@@ -200,17 +201,28 @@ async function categoryIds(c: CallContext, names: string[]): Promise<{ name: str
 async function liveUpdate(c: CallContext, location: string, change: ProfileChange): Promise<void> {
   const mask: string[] = [];
   const body: Record<string, unknown> = {};
-  if (change.additionalCategories) {
+  if (change.primaryCategory || change.additionalCategories) {
     const current = await google<ApiLocation>(c, "GET", `${INFO}/${v1Name(location)}?readMask=categories`);
-    body.categories = {
-      primaryCategory: current.categories?.primaryCategory,
-      additionalCategories: await categoryIds(c, change.additionalCategories),
-    };
+    // Google takes both together; what isn't being changed is sent as it is.
+    const primary = change.primaryCategory ? (await categoryIds(c, [change.primaryCategory]))[0] : current.categories?.primaryCategory;
+    const additional = change.additionalCategories
+      ? await categoryIds(c, change.additionalCategories)
+      : (current.categories?.additionalCategories ?? []).flatMap((x) => (x.name ? [{ name: x.name }] : []));
+    body.categories = { primaryCategory: primary, additionalCategories: additional };
     mask.push("categories");
   }
   if (change.description !== undefined) {
     body.profile = { description: change.description };
     mask.push("profile.description");
+  }
+  if (change.website !== undefined) {
+    body.websiteUri = change.website;
+    mask.push("websiteUri");
+  }
+  if (change.phone !== undefined) {
+    const current = await google<ApiLocation>(c, "GET", `${INFO}/${v1Name(location)}?readMask=phoneNumbers`);
+    body.phoneNumbers = { primaryPhone: change.phone, additionalPhones: current.phoneNumbers?.additionalPhones ?? [] };
+    mask.push("phoneNumbers");
   }
   if (change.services) {
     const current = await google<ApiLocation>(c, "GET", `${INFO}/${v1Name(location)}?readMask=categories,serviceItems`);
@@ -327,8 +339,8 @@ const stubBiz = (location: string) => {
   return b;
 };
 
-/** Hours a stub profile was given, so a change reads back as it does from Google. Lost on restart, like all stub state. */
-const stubHours = new Map<string, Pick<Profile, "hours" | "specialHours">>();
+/** What a stub profile was given, so a change reads back as it does from Google. Lost on restart, like all stub state. */
+const stubEdits = new Map<string, Partial<Profile>>();
 const weekdayHours = (): OpenPeriod[] => weekdays.slice(0, 5).map((day) => ({ day, open: "09:00", close: "17:00", closeDay: day }));
 
 function stubCall(input: ProfileInput): ProfileOutput {
@@ -353,17 +365,29 @@ function stubCall(input: ProfileInput): ProfileOutput {
           services: [],
           website: b.domain ? `https://${b.domain}/` : null,
           phone: b.phone,
-          ...(stubHours.get(input.location) ?? { hours: hash(`hours|${b.slug}`) > 0.3 ? weekdayHours() : [], specialHours: [] }),
+          hours: hash(`hours|${b.slug}`) > 0.3 ? weekdayHours() : [],
+          specialHours: [],
+          pendingEdits: false,
+          ...stubEdits.get(input.location),
         },
       };
     }
     case "update": {
-      const b = stubBiz(input.location);
-      const kept = stubHours.get(input.location) ?? { hours: hash(`hours|${b.slug}`) > 0.3 ? weekdayHours() : [], specialHours: [] };
-      stubHours.set(input.location, {
-        hours: input.change.hours ?? kept.hours,
-        specialHours: input.change.specialHours ?? kept.specialHours,
-      });
+      stubBiz(input.location);
+      const { change } = input;
+      const edits: Partial<Profile> = {
+        ...(change.primaryCategory !== undefined && { primaryCategory: change.primaryCategory }),
+        ...(change.additionalCategories && { additionalCategories: change.additionalCategories }),
+        ...(change.description !== undefined && { description: change.description }),
+        ...(change.services && { services: change.services }),
+        ...(change.website !== undefined && { website: change.website }),
+        ...(change.phone !== undefined && { phone: change.phone }),
+        ...(change.hours && { hours: change.hours }),
+        ...(change.specialHours && { specialHours: change.specialHours }),
+        // Google holds a main category change for review, so the stub says so, like the real one can.
+        ...(change.primaryCategory !== undefined && { pendingEdits: true }),
+      };
+      stubEdits.set(input.location, { ...stubEdits.get(input.location), ...edits });
       return { ok: true };
     }
     case "post":

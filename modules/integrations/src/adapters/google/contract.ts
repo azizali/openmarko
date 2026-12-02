@@ -28,6 +28,8 @@ export type Profile = {
   hours: OpenPeriod[];
   /** Holiday and other one-day hours, from today on. */
   specialHours: SpecialDay[];
+  /** Google is holding a recent change for review: it can take a while to show, and a main category change can ask to verify again. */
+  pendingEdits: boolean;
 };
 
 /**
@@ -35,7 +37,12 @@ export type Profile = {
  * `hours` and `specialHours` replace what the profile has, which is why they're whole lists.
  */
 export type ProfileChange = {
+  /** The main category, by display name. Changing it can move where the business ranks, and Google may review it. */
+  primaryCategory?: string;
   additionalCategories?: string[];
+  website?: string;
+  /** The main phone number; other numbers the profile has are kept. */
+  phone?: string;
   description?: string;
   services?: ServiceItem[];
   hours?: OpenPeriod[];

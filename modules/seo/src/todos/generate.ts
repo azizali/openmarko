@@ -41,6 +41,7 @@ import { fixFactsFor, latestAudits } from "../audit/results";
 import { pathOf } from "../key-pages/logic";
 import { expireAdded, keyPageFacts, linkFingerprint } from "../key-pages/service";
 import { DESCRIPTION_MIN } from "../profile/completeness";
+import { descriptionDraft, list, serviceBlurb } from "../profile/drafts";
 import { kindInfo, payloadSchemas, type Helps, type Payload, type TodoKind } from "./kinds";
 import { applyTodo } from "./service";
 
@@ -58,8 +59,6 @@ export type Draft<K extends TodoKind = TodoKind> = {
   checkId?: string;
 };
 
-const list = (names: string[]) =>
-  names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 const fmt = (n: number) => n.toLocaleString("en-US");
 
 type Context = {
@@ -240,16 +239,7 @@ function descriptionRule(c: Context): Draft<"profile_change">[] {
   const lower = before.toLowerCase();
   const missing = c.l.services.filter((s) => !lower.includes(s.toLowerCase())).slice(0, 4);
   if (before.length >= DESCRIPTION_MIN && !missing.length) return [];
-  const services = c.l.services.slice(0, 6);
-  const category = (c.profile.primaryCategory ?? "business").toLowerCase();
-  const after = [
-    `${c.l.name} is a ${category}${c.l.city ? ` in ${c.l.city}` : ""}.`,
-    services.length ? `We offer ${list(services.map((s) => s.toLowerCase()))}.` : "",
-    c.profile.phone ? `Call ${c.profile.phone} or book online.` : "Book online or stop by.",
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .slice(0, 750);
+  const after = descriptionDraft(c.l, c.profile);
   if (after.length < 20 || after === before) return [];
   return [
     {
@@ -268,20 +258,13 @@ function descriptionRule(c: Context): Draft<"profile_change">[] {
   ];
 }
 
-/** What a service's description says on the profile: the service, where, and how to reach the business. */
-function serviceBlurb(c: Context, service: string): string {
-  const where = c.l.city ? ` in ${c.l.city}` : "";
-  const call = c.profile?.phone ? `Call ${c.profile.phone} to book.` : "Contact us to book.";
-  return `${c.l.name} offers ${service.toLowerCase()}${where}. ${call}`.slice(0, 300);
-}
-
-/** Services you offer that the profile's Services list lacks. Google matches searches to what the profile says it does. */
 function servicesRule(c: Context): Draft<"profile_change">[] {
   if (!c.profile) return [];
   const listed = new Set(c.profile.services.map((s) => s.label.toLowerCase()));
   const missing = c.l.services.filter((s) => s.length >= 2 && s.length <= 140 && !listed.has(s.toLowerCase())).slice(0, 10);
   if (!missing.length) return [];
-  const after = [...c.profile.services, ...missing.map((label) => ({ label, description: serviceBlurb(c, label) }))];
+  const { phone } = c.profile;
+  const after = [...c.profile.services, ...missing.map((label) => ({ label, description: serviceBlurb(c.l, phone, label) }))];
   return [
     {
       kind: "profile_change",

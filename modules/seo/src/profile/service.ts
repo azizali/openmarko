@@ -16,6 +16,7 @@ import {
   type SpecialDay,
 } from "@app/integrations";
 import { getLocation, linkProfile, unlinkConnection, type LocationRow } from "../locations/service";
+import { checkDetails } from "./details";
 import { checkHours, checkSpecialHours } from "./hours";
 import { places, profileMetrics, profileSearchTerms } from "../schema";
 
@@ -126,6 +127,44 @@ export async function changeHours(
       resourceType: "seo_location",
       resourceId: l.id,
       summary: `Changed ${l.name}'s ${checked.hours ? "opening hours" : "special hours"} on its Google Business Profile`,
+    }),
+  );
+}
+
+/** The names of what a change sets, as the Activity line says them. */
+const fieldNames: [keyof ProfileChange, string][] = [
+  ["primaryCategory", "main category"],
+  ["additionalCategories", "more categories"],
+  ["description", "description"],
+  ["services", "services"],
+  ["website", "website"],
+  ["phone", "phone number"],
+];
+
+/**
+ * Sets the profile's main category, more categories, description, services, website and/or phone, each replacing what
+ * the profile has. Checked first (details.ts): it goes out under the business's name at once. A new main category that
+ * is already one of the more categories moves out of that list, which Google would otherwise refuse.
+ */
+export async function changeDetails(ctx: AppContext, l: LocationRow, by: string | null, change: ProfileChange): Promise<void> {
+  const now = await readProfile(ctx, l);
+  if (!now) throw conflict("Link this location's Google Business Profile first.", { needs: "profile.manage" });
+  const checked = checkDetails(change, now.primaryCategory);
+  if (checked.primaryCategory && !checked.additionalCategories) {
+    const rest = now.additionalCategories.filter((c) => c.toLowerCase() !== checked.primaryCategory!.toLowerCase());
+    if (rest.length !== now.additionalCategories.length) checked.additionalCategories = rest;
+  }
+  await changeProfile(ctx, l, checked);
+  const set = fieldNames.filter(([k]) => checked[k] !== undefined).map(([, name]) => name);
+  await ctx.db.transaction((tx) =>
+    logActivity(tx, {
+      organizationId: l.organizationId,
+      actorType: "member",
+      actorId: by,
+      action: "seo.publish",
+      resourceType: "seo_location",
+      resourceId: l.id,
+      summary: `Changed ${l.name}'s ${set.join(", ")} on its Google Business Profile`,
     }),
   );
 }

@@ -12,7 +12,7 @@ Your product's logic is a module: `modules/<id>/` with `src/schema.ts`, `src/mod
 6. A page in `apps/web/src/pages/`, a route in `App.tsx`, a sidebar entry in `components/Layout.tsx`. If the module is optional, put the page behind `__MODULE_<ID>__ && import(...)`.
 7. Tests in `test/`: `createTestDb()`, `ownerSession()`, `requester(buildApi(ctx, compose(ctx)))`.
 
-Reach other modules through their `index.ts` only. Reach billing and knowledge through `billingOf(ctx)` and `knowledgeOf(ctx)`, never by import, so they can be off.
+Reach other modules through their `index.ts` only. Reach billing, knowledge and the models through `billingOf(ctx)`, `knowledgeOf(ctx)` and `textModelOf(ctx)` (one question to a model, metered; the SEO drafts use it), never by import, so they can be off.
 
 ## A new provider
 

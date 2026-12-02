@@ -555,6 +555,79 @@ describe("todos", () => {
     expect(health.checks.find((c: { id: string }) => c.id === "phone").todo).toBeNull();
   });
 
+  test("with the profile linked, its details are set and read back, and a main category change is held for review", async () => {
+    const url = `${base(owner)}/locations/${locationId}/profile`;
+    const read = async () => (await call("GET", url, { headers: owner.headers })).body.profile;
+    const before = await read();
+    const set = await call("PUT", `${url}/details`, {
+      headers: owner.headers,
+      body: {
+        description: "We are a family dentist in South Congress, here for checkups, whitening and same-day emergency visits.",
+        services: [{ label: "Whitening", description: "One visit." }],
+        website: "maple.test",
+        phone: "(512) 555-0199",
+      },
+    });
+    expect(set.status).toBe(200);
+    const after = await read();
+    expect(after).toMatchObject({
+      website: "https://maple.test/",
+      phone: "(512) 555-0199",
+      services: [{ label: "Whitening", description: "One visit." }],
+    });
+    expect(after.pendingEdits).toBe(false);
+
+    // A main category that is already a more category moves out of that list; Google is holding the change for review.
+    const more = before.additionalCategories[0];
+    if (more) {
+      expect((await call("PUT", `${url}/details`, { headers: owner.headers, body: { primaryCategory: more } })).status).toBe(200);
+      const moved = await read();
+      expect(moved.primaryCategory).toBe(more);
+      expect(moved.additionalCategories).not.toContain(more);
+      expect(moved.pendingEdits).toBe(true);
+    }
+
+    for (const body of [{ website: "no way" }, { phone: "12" }, { description: "See https://x.test" }]) {
+      expect((await call("PUT", `${url}/details`, { headers: owner.headers, body })).status).toBe(422);
+    }
+  });
+
+  test("a draft description or services comes from a model when there is one, and from plain wording when not", async () => {
+    const url = `${base(owner)}/locations/${locationId}/profile/suggest`;
+    const plain = await call("POST", url, { headers: owner.headers, body: { field: "description" } });
+    expect(plain.status).toBe(200);
+    expect(plain.body).toMatchObject({ field: "description", by: "template" });
+    expect(plain.body.text.length).toBeGreaterThan(20);
+
+    const asked: string[] = [];
+    t.ctx.textModel = {
+      complete: async ({ system, prompt }) => {
+        asked.push(system.slice(0, 20));
+        return system.includes("JSON")
+          ? `Here you go: [{"label":"Teeth whitening","description":"Whitening in Austin."}]`
+          : `We are a family dentist in Austin. ${prompt.length > 0 ? "We offer checkups, whitening and emergency visits for the whole family." : ""} Come and see us.`;
+      },
+    };
+    try {
+      const d = await call("POST", url, { headers: owner.headers, body: { field: "description" } });
+      expect(d.body).toMatchObject({ by: "model" });
+      const s = await call("POST", url, { headers: owner.headers, body: { field: "services" } });
+      expect(s.body).toEqual({
+        field: "services",
+        by: "model",
+        services: [{ label: "Teeth whitening", description: "Whitening in Austin." }],
+      });
+
+      // A model's answer Google would refuse (a link) is replaced by the plain draft.
+      t.ctx.textModel = { complete: async () => "Visit https://example.com for everything." };
+      const bad = await call("POST", url, { headers: owner.headers, body: { field: "description" } });
+      expect(bad.body.by).toBe("template");
+    } finally {
+      t.ctx.textModel = undefined;
+    }
+    expect(asked).toHaveLength(2);
+  });
+
   test("the plays say how many to-dos each made", async () => {
     const res = await call("GET", `${base(owner)}/locations/${locationId}/plays`, { headers: owner.headers });
     expect(res.status).toBe(200);

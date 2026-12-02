@@ -14,6 +14,7 @@ const full: Profile = {
   phone: "(512) 555-0100",
   hours: [{ day: "MONDAY", open: "09:00", close: "17:00", closeDay: "MONDAY" }],
   specialHours: [],
+  pendingEdits: false,
 };
 const failing = (p: Profile, site: string | null = "maple.test") =>
   profileChecks(p, site)

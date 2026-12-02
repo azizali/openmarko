@@ -25,7 +25,16 @@ import {
   searchCityList,
 } from "./onboarding/service";
 import { profileHealth } from "./profile/completeness";
-import { changeHours, disconnectGoogle, linkLocationProfile, readProfile, profileLocations, syncProfileMetrics } from "./profile/service";
+import {
+  changeDetails,
+  changeHours,
+  disconnectGoogle,
+  linkLocationProfile,
+  readProfile,
+  profileLocations,
+  syncProfileMetrics,
+} from "./profile/service";
+import { suggestDescription, suggestServices } from "./profile/suggest";
 import { aiPage } from "./results/ai";
 import { competitorsPage } from "./results/competitors";
 import { competitorGaps, topCompetitors } from "./results/gaps";
@@ -654,6 +663,50 @@ export function seoRoutes(ctx: AppContext) {
         {
           params: loc,
           detail: { summary: "How complete the linked Google Business Profile is: each check, what was found, and its open to-do" },
+        },
+      )
+      .post(
+        "/locations/:locationId/profile/suggest",
+        async ({ caller, params, body }) => {
+          await gate(caller, "publish");
+          const l = await getLocation(ctx, caller.orgId, params.locationId);
+          const profile = await readProfile(ctx, l);
+          if (!profile) throw new AppError(409, "needs_connection", "Link this location's Google Business Profile first.");
+          return body.field === "description"
+            ? { field: "description" as const, ...(await suggestDescription(ctx, l, profile)) }
+            : { field: "services" as const, ...(await suggestServices(ctx, l, profile)) };
+        },
+        {
+          params: loc,
+          body: t.Object({ field: t.Union([t.Literal("description"), t.Literal("services")]) }),
+          detail: {
+            summary: "A draft description or list of services for the profile, written by a model when one is set up (nothing is changed)",
+          },
+        },
+      )
+      .put(
+        "/locations/:locationId/profile/details",
+        async ({ caller, params, body }) => {
+          await gate(caller, "publish");
+          await changeDetails(ctx, await getLocation(ctx, caller.orgId, params.locationId), caller.userId, body);
+          return { ok: true };
+        },
+        {
+          params: loc,
+          body: t.Object({
+            primaryCategory: t.Optional(t.String({ maxLength: 200 })),
+            additionalCategories: t.Optional(t.Array(t.String({ maxLength: 200 }), { maxItems: 20 })),
+            description: t.Optional(t.String({ maxLength: 2000 })),
+            services: t.Optional(
+              t.Array(t.Object({ label: t.String({ maxLength: 300 }), description: t.String({ maxLength: 1000 }) }), { maxItems: 200 }),
+            ),
+            website: t.Optional(t.String({ maxLength: 500 })),
+            phone: t.Optional(t.String({ maxLength: 50 })),
+          }),
+          detail: {
+            summary:
+              "Set the profile's main and more categories, description, services, website and/or phone on the Google Business Profile",
+          },
         },
       )
       .put(
