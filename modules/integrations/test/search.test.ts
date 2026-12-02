@@ -741,6 +741,31 @@ describe("Google Business Profile opening hours", () => {
 });
 
 describe("Google Business Profile details", () => {
+  test("live: more categories are sent by id only, without repeating the main category", async () => {
+    fakeFetch(
+      {
+        categories: {
+          primaryCategory: { name: "categories/gcid:dentist", displayName: "Dentist", serviceTypes: [{ serviceTypeId: "x" }] },
+        },
+      },
+      { categories: [{ name: "categories/gcid:cosmetic", displayName: "Cosmetic dentist" }] },
+      { categories: [{ name: "categories/gcid:dentist", displayName: "Dentist" }] },
+      {},
+    );
+    await adapterFor("google_business")!.call(
+      "profile.manage",
+      { op: "update", location: "accounts/1/locations/2", change: { additionalCategories: ["Cosmetic dentist", "Dentist"] } },
+      liveCtx("google_business", {}),
+    );
+    const patch = seen.find((x) => x.init.method === "PATCH")!;
+    expect(JSON.parse(patch.init.body as string)).toEqual({
+      categories: {
+        primaryCategory: { name: "categories/gcid:dentist" },
+        additionalCategories: [{ name: "categories/gcid:cosmetic" }],
+      },
+    });
+  });
+
   test("live: a main category change keeps the more categories and the extra phone numbers, and sends the website", async () => {
     fakeFetch(
       {
@@ -800,6 +825,19 @@ describe("Google Business Profile errors and pages", () => {
       { op: "read", location: "accounts/1/locations/2" },
       liveCtx("google_business", {}),
     );
+
+  test("a 400 says which field Google objected to", async () => {
+    answers({
+      status: 400,
+      body: {
+        error: {
+          message: "Request contains an invalid argument.",
+          details: [{ fieldViolations: [{ field: "categories.additional_categories[0]", description: "not allowed for this business" }] }],
+        },
+      },
+    });
+    await expect(read()).rejects.toThrow(/categories.additional_categories\[0\]: not allowed for this business/);
+  });
 
   test("a rate limit is retried after a pause, then succeeds", async () => {
     retryDelay.ms = 1;

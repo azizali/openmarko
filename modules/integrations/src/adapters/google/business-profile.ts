@@ -26,7 +26,13 @@ const ACCOUNTS = "https://mybusinessaccountmanagement.googleapis.com/v1";
 const V4 = "https://mybusiness.googleapis.com/v4";
 const PERF = "https://businessprofileperformance.googleapis.com/v1";
 
-type GoogleError = { error?: { status?: string; message?: string; details?: { reason?: string }[] } };
+type GoogleError = {
+  error?: {
+    status?: string;
+    message?: string;
+    details?: { reason?: string; fieldViolations?: { field?: string; description?: string }[] }[];
+  };
+};
 
 /** Wait before retrying a rate-limited call. Overridable so tests don't sleep. */
 export const retryDelay = { ms: 2000 };
@@ -64,7 +70,17 @@ async function google<T>(c: CallContext, method: string, url: string, body?: unk
   if (res.status === 403)
     throw new AppError(409, "needs_connection", "This Google account can't change that profile. Connect an account that manages it.");
   if (res.status === 404) throw new AppError(404, "not_found", "Google has no such profile, post or review.");
-  throw new AppError(502, "provider_failed", `Google answered ${res.status}${err?.message ? `: ${err.message}` : "."}`);
+  // A 400 says only "invalid argument"; which field and why is in the details.
+  const why = err?.details
+    ?.flatMap((d) => d.fieldViolations ?? [])
+    .map((v) => [v.field, v.description].filter(Boolean).join(": "))
+    .filter(Boolean)
+    .join("; ");
+  throw new AppError(
+    502,
+    "provider_failed",
+    `Google answered ${res.status}${err?.message ? `: ${err.message}` : "."}${why ? ` (${why})` : ""}`,
+  );
 }
 
 /** `accounts/1/locations/2` → `locations/2`, what the v1 APIs take. */
@@ -204,11 +220,19 @@ async function liveUpdate(c: CallContext, location: string, change: ProfileChang
   if (change.primaryCategory || change.additionalCategories) {
     const current = await google<ApiLocation>(c, "GET", `${INFO}/${v1Name(location)}?readMask=categories`);
     // Google takes both together; what isn't being changed is sent as it is.
-    const primary = change.primaryCategory ? (await categoryIds(c, [change.primaryCategory]))[0] : current.categories?.primaryCategory;
-    const additional = change.additionalCategories
+    // Only the id of each is sent: what else a read returns (display names, service types) is Google's own to set.
+    const currentPrimary = current.categories?.primaryCategory?.name;
+    const primary = change.primaryCategory
+      ? (await categoryIds(c, [change.primaryCategory]))[0]
+      : currentPrimary
+        ? { name: currentPrimary }
+        : undefined;
+    const wanted = change.additionalCategories
       ? await categoryIds(c, change.additionalCategories)
       : (current.categories?.additionalCategories ?? []).flatMap((x) => (x.name ? [{ name: x.name }] : []));
-    body.categories = { primaryCategory: primary, additionalCategories: additional };
+    // The main category isn't also a "more" one, and none is listed twice.
+    const additional = wanted.filter((x, i) => x.name !== primary?.name && wanted.findIndex((y) => y.name === x.name) === i);
+    body.categories = { ...(primary && { primaryCategory: primary }), additionalCategories: additional };
     mask.push("categories");
   }
   if (change.description !== undefined) {

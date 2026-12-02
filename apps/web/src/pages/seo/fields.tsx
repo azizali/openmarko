@@ -1,9 +1,9 @@
 // Form fields SEO setup and SEO settings share: the business's services, and how its checks run (within the Plan),
 // plus connecting Google and a sentence saying what the checks cover.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Check, ChevronDown, Plus, X } from "lucide-react";
-import { Button, Checkbox, Field, Input, Segmented, StatusMark, cn, fieldClass } from "../../components/ui";
+import { Button, Checkbox, Field, Input, SearchInput, Segmented, StatusMark, cn, fieldClass } from "../../components/ui";
 import { Feedback, useFeedback } from "../../components/Feedback";
 import { api, messageOf } from "../../lib/api";
 import { engineNames, locationApi, seoApi, type Engine, type Limits } from "./api";
@@ -250,7 +250,7 @@ export function ListPicker({
       {open && (
         <div className="absolute z-30 mt-1 w-full rounded-lg border border-line bg-surface shadow-lg">
           <div className="border-b border-line p-2">
-            <Input
+            <SearchInput
               ref={search}
               size="sm"
               value={typed}
@@ -260,42 +260,52 @@ export function ListPicker({
                 e.preventDefault();
                 if (asTyped) toggle(asTyped);
               }}
-              placeholder={`Search ${nouns}`}
-              aria-label={`Search ${nouns}`}
+              placeholder={`Search all of Google's ${nouns}`}
+              aria-label={`Search all of Google's ${nouns}`}
             />
           </div>
           <ul role="listbox" aria-multiselectable={!single} aria-label={nouns} className="max-h-64 overflow-y-auto p-1">
-            {!searching && matches.length > 0 && value.length === 0 && (
-              <li role="presentation" className="px-2 pt-1 pb-0.5 text-[11.5px] font-medium tracking-wide text-muted uppercase">
-                Suggested
-              </li>
-            )}
-            {rows.map((name) => {
+            {rows.map((name, i) => {
               const on = has(name);
               const blocked = full && !on;
+              // Before anything is typed the list is in two parts, each with its heading.
+              const heading = searching
+                ? null
+                : i === 0 && on
+                  ? `Chosen (${value.length})`
+                  : !on && (i === 0 || has(rows[i - 1]!))
+                    ? "Suggested"
+                    : null;
               return (
-                <li key={name} role="option" aria-selected={on} aria-disabled={blocked}>
-                  <label
-                    className={cn(
-                      "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13.5px]",
-                      blocked ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-hover",
-                    )}
-                  >
-                    {single ? (
-                      <span className="grid size-4 shrink-0 place-items-center">{on && <Check size={14} aria-hidden />}</span>
-                    ) : (
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        disabled={blocked}
-                        onChange={() => toggle(name)}
-                        className="size-4 shrink-0 cursor-pointer rounded border-line-strong accent-[var(--ink)]"
-                      />
-                    )}
-                    {single && <input type="radio" checked={on} onChange={() => toggle(name)} className="sr-only" />}
-                    <span>{name}</span>
-                  </label>
-                </li>
+                <Fragment key={name}>
+                  {heading && (
+                    <li role="presentation" className="px-2 pt-2 pb-0.5 text-[11.5px] font-medium tracking-wide text-muted uppercase">
+                      {heading}
+                    </li>
+                  )}
+                  <li role="option" aria-selected={on} aria-disabled={blocked}>
+                    <label
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13.5px]",
+                        blocked ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-hover",
+                      )}
+                    >
+                      {single ? (
+                        <span className="grid size-4 shrink-0 place-items-center">{on && <Check size={14} aria-hidden />}</span>
+                      ) : (
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          disabled={blocked}
+                          onChange={() => toggle(name)}
+                          className="size-4 shrink-0 cursor-pointer rounded border-line-strong accent-[var(--ink)]"
+                        />
+                      )}
+                      {single && <input type="radio" checked={on} onChange={() => toggle(name)} className="sr-only" />}
+                      <span>{name}</span>
+                    </label>
+                  </li>
+                </Fragment>
               );
             })}
             {asTyped && (
