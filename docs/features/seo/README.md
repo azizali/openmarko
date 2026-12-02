@@ -428,6 +428,6 @@ and check one real response of each kind against the parsers in `modules/integra
 
 ## Later
 
-Search Console and Analytics (clicks and calls behind each keyword), a message to ask customers for a review, articles, drafts written by
+Search Console and Analytics (clicks and calls behind each keyword), a message to ask customers for a review, an alert when a low-star review arrives (it needs the notification system in [the backlog](../../backlog.md)), articles, drafts written by
 a model rather than templates, and a real map under the grid. The other Actions tools from ADR 0037: Backlinks (the link gap against competitors), and Content (pages to write or refresh, drafted
 through `llm.complete`). Applying a site fix to a connected site (WordPress, Webflow) instead of marking it done.
