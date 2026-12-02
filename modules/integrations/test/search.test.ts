@@ -766,6 +766,25 @@ describe("Google Business Profile details", () => {
     });
   });
 
+  test("live: a category with several words is looked up by its first word, reading on until the full name appears", async () => {
+    fakeFetch(
+      { categories: { primaryCategory: { name: "categories/gcid:restaurant" } } },
+      { categories: [{ name: "categories/gcid:halal_deli", displayName: "Halal deli" }], nextPageToken: "p2" },
+      { categories: [{ name: "categories/gcid:halal_restaurant", displayName: "Halal restaurant" }] },
+      {},
+    );
+    await adapterFor("google_business")!.call(
+      "profile.manage",
+      { op: "update", location: "accounts/1/locations/2", change: { additionalCategories: ["Halal restaurant"] } },
+      liveCtx("google_business", {}),
+    );
+    expect(seen[1]!.url).toContain(`filter=${encodeURIComponent("displayName=Halal")}`);
+    expect(seen[2]!.url).toContain("pageToken=p2");
+    expect(JSON.parse(seen.find((x) => x.init.method === "PATCH")!.init.body as string).categories.additionalCategories).toEqual([
+      { name: "categories/gcid:halal_restaurant" },
+    ]);
+  });
+
   test("live: a main category change keeps the more categories and the extra phone numbers, and sends the website", async () => {
     fakeFetch(
       {

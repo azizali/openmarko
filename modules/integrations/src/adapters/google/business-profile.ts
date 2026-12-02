@@ -197,17 +197,27 @@ async function liveRead(c: CallContext, location: string): Promise<Profile> {
   };
 }
 
-/** Google names categories by id (`categories/gcid:dentist`); a change names them as people read them. */
+/**
+ * Google names categories by id (`categories/gcid:dentist`); a change names them as people read them. Google's list takes
+ * one word as its `displayName` filter (a phrase is refused), so the name's first word is looked up and the list is read
+ * until the full name turns up.
+ */
 async function categoryIds(c: CallContext, names: string[]): Promise<{ name: string }[]> {
   const out: { name: string }[] = [];
   for (const displayName of names) {
-    const filter = encodeURIComponent(`displayName=${displayName}`);
-    const { categories = [] } = await google<{ categories?: { name: string; displayName: string }[] }>(
-      c,
-      "GET",
-      `${INFO}/categories?regionCode=US&languageCode=en&view=BASIC&filter=${filter}`,
-    );
-    const hit = categories.find((x) => x.displayName.toLowerCase() === displayName.toLowerCase()) ?? categories[0];
+    const word = displayName.trim().split(/\s+/)[0]!;
+    let hit: { name: string } | undefined;
+    for (let page = "", pages = 0; !hit && pages < 10; pages++) {
+      const q = `regionCode=US&languageCode=en&view=BASIC&pageSize=100&filter=${encodeURIComponent(`displayName=${word}`)}${page && `&pageToken=${encodeURIComponent(page)}`}`;
+      const res = await google<{ categories?: { name: string; displayName: string }[]; nextPageToken?: string }>(
+        c,
+        "GET",
+        `${INFO}/categories?${q}`,
+      );
+      hit = res.categories?.find((x) => x.displayName.toLowerCase() === displayName.trim().toLowerCase());
+      if (!res.nextPageToken) break;
+      page = res.nextPageToken;
+    }
     if (!hit) throw new AppError(422, "invalid", `Google has no category called "${displayName}".`);
     out.push({ name: hit.name });
   }
