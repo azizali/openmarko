@@ -33,7 +33,9 @@ export function GapCard({ gap, compact }: { gap: Gap; compact?: boolean }) {
         </div>
         {!compact && (
           <button
-            onClick={() => ask(gap.id === "reviews" || gap.id === "categories" ? "Why is Bright Smile ahead of me?" : "What should I do this week?")}
+            onClick={() =>
+              ask(gap.id === "reviews" || gap.id === "categories" ? "Why is Bright Smile ahead of me?" : "What should I do this week?")
+            }
             className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-hover hover:text-fg"
             aria-label={`Ask about ${gap.title}`}
           >
@@ -51,7 +53,7 @@ export function GapCard({ gap, compact }: { gap: Gap; compact?: boolean }) {
           {state === "done" || state === "approved" ? (
             <Check size={14} className="shrink-0 text-good" aria-hidden />
           ) : state === "draft" ? (
-            <Sparkles size={14} className="shrink-0 text-accent" aria-hidden />
+            <Sparkles size={14} className="shrink-0 text-muted" aria-hidden />
           ) : null}
           <span className={cn(state === "done" || state === "approved" ? "text-muted" : "text-fg")}>{gap.fix}</span>
         </p>
@@ -203,7 +205,9 @@ export function ConnectPrompt({ inline }: { inline?: boolean }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-4 py-3">
         <p className="flex min-w-0 flex-1 basis-56 items-center gap-2 text-[13.5px]">
           <Plug size={15} className="shrink-0 text-muted" aria-hidden />
-          Connect Google to see clicks, calls and visits.
+          {connected.gbp
+            ? "Connect the rest to see which searches and visits come from your website."
+            : "Connect Google to see clicks, calls and visits."}
         </p>
         <div className="flex flex-wrap gap-2">
           {missing.map((i) => (

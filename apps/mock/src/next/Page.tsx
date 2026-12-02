@@ -2,7 +2,17 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronLeft } from "lucide-react";
 
-export function Page({ title, back, aside, children }: { title: string; back?: { to: string; label: string }; aside?: ReactNode; children: ReactNode }) {
+export function Page({
+  title,
+  back,
+  aside,
+  children,
+}: {
+  title: string;
+  back?: { to: string; label: string };
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:py-8">
       {back && (

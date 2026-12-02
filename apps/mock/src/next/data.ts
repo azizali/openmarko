@@ -53,7 +53,17 @@ export const scores: { channel: Channel; label: string; value: string; delta: nu
   { channel: "profile", label: "Profile", value: "72", delta: 9, unit: "", of: "out of 100" },
 ];
 
-export type TaskKind = "post" | "review_reply" | "review_ask" | "category" | "description" | "page" | "faq" | "listing" | "tracking" | "link";
+export type TaskKind =
+  | "post"
+  | "review_reply"
+  | "review_ask"
+  | "category"
+  | "description"
+  | "page"
+  | "faq"
+  | "listing"
+  | "tracking"
+  | "link";
 
 export const taskKinds: { id: TaskKind; label: string; mode: Mode; manual?: boolean }[] = [
   { id: "post", label: "Google posts", mode: "auto" },
@@ -299,3 +309,25 @@ export type IntegrationId = (typeof integrations)[number]["id"];
 // Top-3 share on Maps, one point a week for 12 weeks.
 export const mapsTrend = [24, 25, 25, 27, 28, 28, 30, 31, 33, 34, 36, 38];
 export const rivalTrend = [52, 52, 53, 53, 54, 54, 55, 55, 55, 56, 56, 57];
+
+// What the Google Business Profile Performance API returns: daily counts per metric (calls, directions, website
+// clicks, messages, bookings; views split by Maps/Search and mobile/desktop) and monthly search terms. Google
+// reports with a few days' delay. Last 28 days against the 28 before; `weeks` is the last 12 weeks, oldest first.
+export const profileStats = {
+  through: "Nov 28",
+  actions: [
+    { id: "calls", label: "Calls", now: 64, before: 51, weeks: [9, 11, 10, 12, 11, 13, 12, 12, 14, 15, 16, 19] },
+    { id: "directions", label: "Direction requests", now: 118, before: 97, weeks: [20, 21, 23, 22, 24, 25, 24, 27, 26, 29, 31, 32] },
+    { id: "website", label: "Website clicks", now: 143, before: 150, weeks: [36, 38, 35, 37, 39, 38, 40, 37, 38, 36, 35, 34] },
+    { id: "messages", label: "Messages", now: 12, before: 8, weeks: [1, 2, 1, 2, 2, 2, 3, 2, 2, 3, 3, 4] },
+    { id: "bookings", label: "Bookings", now: 9, before: 6, weeks: [1, 1, 2, 1, 1, 2, 2, 1, 2, 2, 2, 3] },
+  ],
+  views: { now: 5210, before: 4630, maps: { mobile: 2480, desktop: 610 }, search: { mobile: 1590, desktop: 530 } },
+  searches: [
+    { term: "dentist near me", views: 1840 },
+    { term: "maple and main dental", views: 620 },
+    { term: "emergency dentist", views: 410 },
+    { term: "invisalign austin", views: 260 },
+    { term: "dentist south congress", views: 190 },
+  ],
+};

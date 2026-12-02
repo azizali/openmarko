@@ -96,7 +96,10 @@ function Rival({ r }: { r: (typeof rivals)[number] }) {
                   <Check size={14} aria-hidden /> Fixing
                 </span>
               ) : st === "draft" ? (
-                <Link to="/next" className="inline-flex h-8 items-center rounded-lg bg-ink px-3 text-[13px] font-medium text-on-ink hover:opacity-90">
+                <Link
+                  to="/next"
+                  className="inline-flex h-8 items-center rounded-lg bg-ink px-3 text-[13px] font-medium text-on-ink hover:opacity-90"
+                >
                   Review fix
                 </Link>
               ) : (
@@ -127,4 +130,3 @@ function Rival({ r }: { r: (typeof rivals)[number] }) {
     </Page>
   );
 }
-

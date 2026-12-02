@@ -37,19 +37,26 @@ function Chat({ onClose }: { onClose?: () => void }) {
     <div className="flex h-full flex-col bg-surface">
       <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line px-4">
         <p className="flex items-center gap-2 font-medium">
-          <span className="grid size-7 place-items-center rounded-full bg-accent-soft text-accent">
+          <span className="grid size-7 place-items-center rounded-full bg-hover text-fg">
             <Sparkles size={14} aria-hidden />
           </span>
           Ask Marko
         </p>
         <div className="flex items-center gap-1">
           {messages.length > 0 && (
-            <button onClick={() => set({ messages: [] })} className="rounded-md px-2 py-1 text-[12.5px] text-muted hover:bg-hover hover:text-fg">
+            <button
+              onClick={() => set({ messages: [] })}
+              className="rounded-md px-2 py-1 text-[12.5px] text-muted hover:bg-hover hover:text-fg"
+            >
               Clear
             </button>
           )}
           {onClose && (
-            <button onClick={onClose} aria-label="Close chat" className="grid size-8 place-items-center rounded-lg text-muted hover:bg-hover">
+            <button
+              onClick={onClose}
+              aria-label="Close chat"
+              className="grid size-8 place-items-center rounded-lg text-muted hover:bg-hover"
+            >
               <X size={18} />
             </button>
           )}
@@ -76,7 +83,10 @@ function Chat({ onClose }: { onClose?: () => void }) {
           <div className="space-y-4">
             {messages.map((m) =>
               m.from === "you" ? (
-                <p key={m.id} className="anim-fade ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-ink px-3 py-2 text-[13.5px] text-on-ink">
+                <p
+                  key={m.id}
+                  className="anim-fade ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-ink px-3 py-2 text-[13.5px] text-on-ink"
+                >
                   {m.text}
                 </p>
               ) : m.pending ? (
@@ -128,7 +138,12 @@ function Chat({ onClose }: { onClose?: () => void }) {
             placeholder="Ask about rankings, rivals, content"
             className="h-11 min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-subtle"
           />
-          <button type="submit" aria-label="Send" className="grid size-8 place-items-center rounded-lg bg-ink text-on-ink disabled:opacity-40" disabled={!text.trim()}>
+          <button
+            type="submit"
+            aria-label="Send"
+            className="grid size-8 place-items-center rounded-lg bg-ink text-on-ink disabled:opacity-40"
+            disabled={!text.trim()}
+          >
             <ArrowUp size={16} />
           </button>
         </form>
@@ -200,8 +215,11 @@ export default function Shell() {
         {nav.slice(0, 2).map((n) => (
           <Tab key={n.to} {...n} />
         ))}
-        <button onClick={() => set({ chatOpen: true })} className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-accent">
-          <span className="grid size-9 place-items-center rounded-full bg-accent text-white">
+        <button
+          onClick={() => set({ chatOpen: true })}
+          className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-fg"
+        >
+          <span className="grid size-9 place-items-center rounded-full bg-ink text-on-ink">
             <Sparkles size={17} aria-hidden />
           </span>
           Ask
@@ -219,7 +237,9 @@ function Tab({ to, label, icon: Icon, end }: (typeof nav)[number]) {
     <NavLink
       to={to}
       end={end}
-      className={({ isActive }) => cn("flex flex-col items-center justify-center gap-1 text-[11px] text-muted", isActive && "font-medium text-fg")}
+      className={({ isActive }) =>
+        cn("flex flex-col items-center justify-center gap-1 text-[11px] text-muted", isActive && "font-medium text-fg")
+      }
     >
       <Icon size={19} aria-hidden />
       {label}

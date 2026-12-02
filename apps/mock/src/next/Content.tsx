@@ -12,7 +12,14 @@ export default function Content() {
   const [state, setState] = useState<Record<string, ContentItem["state"]>>({});
 
   return (
-    <Page title="Content" aside={<Button tone="ink" size="sm">Plan January</Button>}>
+    <Page
+      title="Content"
+      aside={
+        <Button tone="ink" size="sm">
+          Plan January
+        </Button>
+      }
+    >
       <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
         {kinds.map((k) => (
           <button
@@ -71,7 +78,7 @@ export default function Content() {
       </div>
 
       <p className="mt-6 flex items-center gap-1.5 text-[13px] text-muted">
-        <Sparkles size={13} className="text-accent" aria-hidden />
+        <Sparkles size={13} className="text-muted" aria-hidden />
         Topics come from your keywords and what competitors post.
       </p>
     </Page>

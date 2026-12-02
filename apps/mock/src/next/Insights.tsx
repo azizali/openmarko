@@ -7,6 +7,7 @@ import { Page } from "./Page";
 import { set, useStore } from "./store";
 import { Card, channelMeta, Trend } from "./ui";
 import { ConnectPrompt, GapCard } from "./widgets";
+import { ProfileResults } from "./Profile";
 
 function FirstCheck() {
   const { firstCheck } = useStore();
@@ -22,7 +23,7 @@ function FirstCheck() {
   }, [firstCheck, n]);
   if (!firstCheck) return null;
   return (
-    <Card className="mb-6 p-4" >
+    <Card className="mb-6 p-4">
       <div className="flex items-center justify-between text-[13.5px]">
         <span className="font-medium">First check running</span>
         <span className="num text-muted">{n} of 5</span>
@@ -35,7 +36,7 @@ function FirstCheck() {
 }
 
 export default function Insights() {
-  const { gapState } = useStore();
+  const { gapState, connected } = useStore();
   const waiting = gaps.filter((g) => gapState[g.id] === "draft").length;
 
   return (
@@ -63,6 +64,12 @@ export default function Insights() {
           );
         })}
       </div>
+
+      {connected.gbp && (
+        <div className="mt-6">
+          <ProfileResults />
+        </div>
+      )}
 
       <div className="mt-6">
         <ConnectPrompt />

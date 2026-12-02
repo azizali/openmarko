@@ -60,7 +60,7 @@ export function VersusBar({ you, them, leader }: { you: number; them: number; le
       <div className="flex items-center gap-2">
         <span className="w-12 shrink-0 text-muted">You</span>
         <div className="h-2 flex-1 rounded-full bg-hover">
-          <div className="h-2 rounded-full bg-accent" style={{ width: `${Math.max((you / max) * 100, 2)}%` }} />
+          <div className="h-2 rounded-full bg-ink" style={{ width: `${Math.max((you / max) * 100, 2)}%` }} />
         </div>
         <span className="num w-10 shrink-0 text-right font-medium">{you}</span>
       </div>
@@ -115,8 +115,8 @@ export function Trend({ you, them, height = 120 }: { you: number[]; them: number
     <svg viewBox={`0 0 ${w} ${h}`} className="w-full" role="img" aria-label="Top-3 share on Maps over 12 weeks">
       <line x1={pad} x2={w - 90} y1={h - pad} y2={h - pad} stroke="var(--border)" />
       <path d={path(them)} fill="none" stroke="var(--border-strong)" strokeWidth={2} />
-      <path d={path(you)} fill="none" stroke="var(--accent)" strokeWidth={2.5} />
-      <circle cx={x(last)} cy={y(you[last])} r={3.5} fill="var(--accent)" />
+      <path d={path(you)} fill="none" stroke="var(--ink)" strokeWidth={2.5} />
+      <circle cx={x(last)} cy={y(you[last])} r={3.5} fill="var(--ink)" />
       <text x={x(last) + 8} y={y(you[last]) + 4} fontSize={11} fill="var(--text)" fontWeight={600}>
         You {you[last]}%
       </text>
