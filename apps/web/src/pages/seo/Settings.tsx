@@ -30,6 +30,7 @@ import { EngineName, GridThumb } from "./parts";
 import { SeoHeader, useSeo } from "./Seo";
 import { AutoApplySetting } from "./autoApply";
 import { Snippet } from "./actions";
+import { OpeningHours } from "./Hours";
 import {
   CategoriesField,
   ChecksFields,
@@ -185,6 +186,7 @@ export default function Settings() {
               ) : (
                 <p className="text-[13.5px] text-muted">Not linked. Every check works without it.</p>
               )}
+              {location.profileLinked && <OpeningHours canEdit={can("publish")} />}
               {location.googlePlaceId && <ReviewLink placeId={location.googlePlaceId} />}
             </SettingsSection>
             <SettingsSection

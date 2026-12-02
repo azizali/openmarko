@@ -6,6 +6,15 @@ export type ProfileLocation = { name: string; title: string; address: string | n
 /** One service the business lists on its profile, with what it says about it (Google allows 300 characters). */
 export type ServiceItem = { label: string; description: string };
 
+export const weekdays = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"] as const;
+export type Day = (typeof weekdays)[number];
+
+/** One stretch the business is open. Times are "HH:MM" on a 24-hour clock; a close of "24:00" is midnight at day's end. */
+export type OpenPeriod = { day: Day; open: string; close: string; closeDay: Day };
+
+/** A date the usual hours don't apply to: closed, or open for a different stretch. `date` is YYYY-MM-DD. */
+export type SpecialDay = { date: string; closed: boolean; open: string | null; close: string | null };
+
 export type Profile = {
   title: string;
   primaryCategory: string | null;
@@ -15,12 +24,23 @@ export type Profile = {
   services: ServiceItem[];
   website: string | null;
   phone: string | null;
-  /** Opening hours are set. */
-  hasHours: boolean;
+  /** The usual weekly hours: empty when none are set. A day may have several periods, or none (closed). */
+  hours: OpenPeriod[];
+  /** Holiday and other one-day hours, from today on. */
+  specialHours: SpecialDay[];
 };
 
-/** A change to apply. Categories are display names ("Emergency dental service"). `services` replaces the written ones. */
-export type ProfileChange = { additionalCategories?: string[]; description?: string; services?: ServiceItem[] };
+/**
+ * A change to apply. Categories are display names ("Emergency dental service"). `services` replaces the written ones.
+ * `hours` and `specialHours` replace what the profile has, which is why they're whole lists.
+ */
+export type ProfileChange = {
+  additionalCategories?: string[];
+  description?: string;
+  services?: ServiceItem[];
+  hours?: OpenPeriod[];
+  specialHours?: SpecialDay[];
+};
 
 export type DailyMetrics = {
   /** YYYY-MM-DD */

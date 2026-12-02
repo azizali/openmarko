@@ -8,7 +8,18 @@
 import { AppError } from "@app/kernel";
 import type { Adapter, CallContext } from "../types";
 import { hash, stubBusinesses, stubPlaceId } from "../search/stub-world";
-import type { DailyMetrics, Profile, ProfileChange, ProfileInput, ProfileLocation, ProfileOutput, ServiceItem } from "./contract";
+import {
+  weekdays,
+  type DailyMetrics,
+  type OpenPeriod,
+  type Profile,
+  type ProfileChange,
+  type ProfileInput,
+  type ProfileLocation,
+  type ProfileOutput,
+  type ServiceItem,
+  type SpecialDay,
+} from "./contract";
 
 const INFO = "https://mybusinessbusinessinformation.googleapis.com/v1";
 const ACCOUNTS = "https://mybusinessaccountmanagement.googleapis.com/v1";
@@ -73,9 +84,49 @@ type ApiLocation = {
   profile?: { description?: string };
   websiteUri?: string;
   phoneNumbers?: { primaryPhone?: string };
-  regularHours?: { periods?: unknown[] };
+  regularHours?: { periods?: ApiPeriod[] };
+  specialHours?: { specialHourPeriods?: ApiSpecialPeriod[] };
   serviceItems?: ApiServiceItem[];
 };
+
+type ApiTime = { hours?: number; minutes?: number };
+type ApiDate = { year: number; month: number; day: number };
+type ApiPeriod = { openDay: string; openTime?: ApiTime; closeDay: string; closeTime?: ApiTime };
+type ApiSpecialPeriod = { startDate: ApiDate; endDate?: ApiDate; closed?: boolean; openTime?: ApiTime; closeTime?: ApiTime };
+
+const pad = (n: number) => String(n).padStart(2, "0");
+/** Google's `{hours, minutes}` as "HH:MM"; an absent field is zero. */
+const clock = (t?: ApiTime) => `${pad(t?.hours ?? 0)}:${pad(t?.minutes ?? 0)}`;
+const apiTime = (hhmm: string): ApiTime => {
+  const [hours, minutes] = hhmm.split(":").map(Number);
+  return { hours, minutes };
+};
+const isoDate = (d: ApiDate) => `${d.year}-${pad(d.month)}-${pad(d.day)}`;
+const apiDate = (iso: string): ApiDate => {
+  const [year, month, day] = iso.split("-").map(Number);
+  return { year: year!, month: month!, day: day! };
+};
+
+const readPeriods = (l: ApiLocation): OpenPeriod[] =>
+  (l.regularHours?.periods ?? []).flatMap((p) => {
+    const day = weekdays.find((d) => d === p.openDay);
+    const closeDay = weekdays.find((d) => d === p.closeDay);
+    return day && closeDay ? [{ day, open: clock(p.openTime), close: clock(p.closeTime), closeDay }] : [];
+  });
+
+/** A holiday period over several dates is listed one date at a time. Only dates from `today` on are kept. */
+const readSpecial = (l: ApiLocation, today: string): SpecialDay[] =>
+  (l.specialHours?.specialHourPeriods ?? []).flatMap((p) => {
+    const first = isoDate(p.startDate);
+    const last = p.endDate ? isoDate(p.endDate) : first;
+    const out: SpecialDay[] = [];
+    for (let d = new Date(`${first}T00:00:00Z`); d <= new Date(`${last}T00:00:00Z`) && out.length < 366; d.setUTCDate(d.getUTCDate() + 1)) {
+      const date = d.toISOString().slice(0, 10);
+      if (date >= today)
+        out.push({ date, closed: !!p.closed, open: p.closed ? null : clock(p.openTime), close: p.closed ? null : clock(p.closeTime) });
+    }
+    return out;
+  });
 
 /** A service as Google has it: a fixed type (`structuredServiceItem`) or one the owner wrote (`freeFormServiceItem`). */
 type ApiServiceItem = {
@@ -111,7 +162,7 @@ async function liveRead(c: CallContext, location: string): Promise<Profile> {
   const l = await google<ApiLocation>(
     c,
     "GET",
-    `${INFO}/${v1Name(location)}?readMask=title,categories,profile,websiteUri,phoneNumbers,regularHours,serviceItems`,
+    `${INFO}/${v1Name(location)}?readMask=title,categories,profile,websiteUri,phoneNumbers,regularHours,specialHours,serviceItems`,
   );
   return {
     title: l.title ?? "",
@@ -124,7 +175,8 @@ async function liveRead(c: CallContext, location: string): Promise<Profile> {
     }),
     website: l.websiteUri ?? null,
     phone: l.phoneNumbers?.primaryPhone ?? null,
-    hasHours: !!l.regularHours?.periods?.length,
+    hours: readPeriods(l),
+    specialHours: readSpecial(l, new Date().toISOString().slice(0, 10)),
   };
 }
 
@@ -170,6 +222,23 @@ async function liveUpdate(c: CallContext, location: string, change: ProfileChang
       ...change.services.map((s) => ({ freeFormServiceItem: { category, label: { displayName: s.label, description: s.description } } })),
     ];
     mask.push("serviceItems");
+  }
+  if (change.hours) {
+    body.regularHours = {
+      periods: change.hours.map((p) => ({ openDay: p.day, openTime: apiTime(p.open), closeDay: p.closeDay, closeTime: apiTime(p.close) })),
+    };
+    mask.push("regularHours");
+  }
+  if (change.specialHours) {
+    body.specialHours = {
+      specialHourPeriods: change.specialHours.map((d) => ({
+        startDate: apiDate(d.date),
+        endDate: apiDate(d.date),
+        closed: d.closed,
+        ...(d.closed ? {} : { openTime: apiTime(d.open ?? "00:00"), closeTime: apiTime(d.close ?? "00:00") }),
+      })),
+    };
+    mask.push("specialHours");
   }
   if (!mask.length) return;
   await google(c, "PATCH", `${INFO}/${v1Name(location)}?updateMask=${mask.join(",")}`, body);
@@ -258,6 +327,10 @@ const stubBiz = (location: string) => {
   return b;
 };
 
+/** Hours a stub profile was given, so a change reads back as it does from Google. Lost on restart, like all stub state. */
+const stubHours = new Map<string, Pick<Profile, "hours" | "specialHours">>();
+const weekdayHours = (): OpenPeriod[] => weekdays.slice(0, 5).map((day) => ({ day, open: "09:00", close: "17:00", closeDay: day }));
+
 function stubCall(input: ProfileInput): ProfileOutput {
   switch (input.op) {
     case "locations":
@@ -280,13 +353,19 @@ function stubCall(input: ProfileInput): ProfileOutput {
           services: [],
           website: b.domain ? `https://${b.domain}/` : null,
           phone: b.phone,
-          hasHours: hash(`hours|${b.slug}`) > 0.3,
+          ...(stubHours.get(input.location) ?? { hours: hash(`hours|${b.slug}`) > 0.3 ? weekdayHours() : [], specialHours: [] }),
         },
       };
     }
-    case "update":
-      stubBiz(input.location);
+    case "update": {
+      const b = stubBiz(input.location);
+      const kept = stubHours.get(input.location) ?? { hours: hash(`hours|${b.slug}`) > 0.3 ? weekdayHours() : [], specialHours: [] };
+      stubHours.set(input.location, {
+        hours: input.change.hours ?? kept.hours,
+        specialHours: input.change.specialHours ?? kept.specialHours,
+      });
       return { ok: true };
+    }
     case "post":
       return { post: `${input.location}/localPosts/stub_${crypto.randomUUID()}` };
     case "deletePost":

@@ -3,17 +3,20 @@
 // reading and changing the profile, and the daily calls, clicks and views shown on the overview's results card.
 
 import { and, eq, gte, sql } from "drizzle-orm";
-import { conflict, type AppContext } from "@app/kernel";
+import { conflict, logActivity, type AppContext } from "@app/kernel";
 import {
   disconnect,
   invoke,
   listConnections,
   type DailyMetrics,
+  type OpenPeriod,
   type Profile,
   type ProfileChange,
   type ProfileLocation,
+  type SpecialDay,
 } from "@app/integrations";
 import { getLocation, linkProfile, unlinkConnection, type LocationRow } from "../locations/service";
+import { checkHours, checkSpecialHours } from "./hours";
 import { places, profileMetrics, profileSearchTerms } from "../schema";
 
 /** The Organization's Google Business Profile Connection, or null. */
@@ -96,6 +99,35 @@ const linked = (l: LocationRow) => {
 export async function changeProfile(ctx: AppContext, l: LocationRow, change: ProfileChange): Promise<void> {
   const g = linked(l);
   await invoke(ctx, l.organizationId, "profile.manage", { op: "update", location: g.location, change }, { connectionId: g.connectionId });
+}
+
+/**
+ * Sets the opening hours, the usual week and/or one-off dates (each replaces what the profile has). Checked first: what
+ * is sent goes out under the business's name at once, so a list that overlaps or runs backwards is refused.
+ */
+export async function changeHours(
+  ctx: AppContext,
+  l: LocationRow,
+  by: string | null,
+  change: { hours?: OpenPeriod[]; specialHours?: SpecialDay[] },
+  now = new Date(),
+): Promise<void> {
+  const checked = {
+    ...(change.hours && { hours: checkHours(change.hours) }),
+    ...(change.specialHours && { specialHours: checkSpecialHours(change.specialHours, isoDay(now)) }),
+  };
+  await changeProfile(ctx, l, checked);
+  await ctx.db.transaction((tx) =>
+    logActivity(tx, {
+      organizationId: l.organizationId,
+      actorType: "member",
+      actorId: by,
+      action: "seo.publish",
+      resourceType: "seo_location",
+      resourceId: l.id,
+      summary: `Changed ${l.name}'s ${checked.hours ? "opening hours" : "special hours"} on its Google Business Profile`,
+    }),
+  );
 }
 
 export async function publishPost(ctx: AppContext, l: LocationRow, text: string): Promise<string> {

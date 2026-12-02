@@ -589,7 +589,7 @@ describe("Google Business Profile", () => {
       title: "Maple & Main Dental",
       categories: { primaryCategory: { displayName: "Dentist" }, additionalCategories: [{ displayName: "Cosmetic dentist" }] },
       profile: { description: "A family practice." },
-      regularHours: { periods: [{}] },
+      regularHours: { periods: [{ openDay: "MONDAY", openTime: { hours: 9 }, closeDay: "MONDAY", closeTime: { hours: 17 } }] },
       serviceItems: [
         { structuredServiceItem: { serviceTypeId: "job_type_id:cleaning" } },
         { freeFormServiceItem: { category: "categories/gcid:dentist", label: { displayName: "Whitening", description: "In one visit." } } },
@@ -609,7 +609,8 @@ describe("Google Business Profile", () => {
         services: [{ label: "Whitening", description: "In one visit." }],
         website: null,
         phone: null,
-        hasHours: true,
+        hours: [{ day: "MONDAY", open: "09:00", close: "17:00", closeDay: "MONDAY" }],
+        specialHours: [],
       },
     });
     expect(seen[0]!.url).toStartWith("https://mybusinessbusinessinformation.googleapis.com/v1/locations/2?readMask=");
@@ -655,6 +656,86 @@ describe("Google Business Profile", () => {
     expect(out.output).toEqual({
       days: [{ day: "2026-11-01", calls: 3, websiteClicks: 0, directionRequests: 0, impressionsMaps: 50, impressionsSearch: 0 }],
     });
+  });
+});
+
+describe("Google Business Profile opening hours", () => {
+  test("live: reads the week and one-off dates, a period over several dates one date at a time, and drops dates gone by", async () => {
+    const day = (y: number, m: number, d: number) => ({ year: y, month: m, day: d });
+    fakeFetch({
+      title: "A",
+      regularHours: {
+        periods: [
+          { openDay: "FRIDAY", openTime: { hours: 18 }, closeDay: "SATURDAY", closeTime: { hours: 2, minutes: 30 } },
+          { openDay: "NOPE", closeDay: "MONDAY" },
+        ],
+      },
+      specialHours: {
+        specialHourPeriods: [
+          { startDate: day(2020, 1, 1), closed: true },
+          { startDate: day(2999, 12, 24), endDate: day(2999, 12, 25), closed: true },
+          { startDate: day(2999, 12, 31), openTime: { hours: 9 }, closeTime: { hours: 13, minutes: 30 } },
+        ],
+      },
+    });
+    const out = await adapterFor("google_business")!.call(
+      "profile.manage",
+      { op: "read", location: "accounts/1/locations/2" },
+      liveCtx("google_business", {}),
+    );
+    const { hours, specialHours } = (out.output as { profile: { hours: unknown; specialHours: unknown } }).profile;
+    expect(hours).toEqual([{ day: "FRIDAY", open: "18:00", close: "02:30", closeDay: "SATURDAY" }]);
+    expect(specialHours).toEqual([
+      { date: "2999-12-24", closed: true, open: null, close: null },
+      { date: "2999-12-25", closed: true, open: null, close: null },
+      { date: "2999-12-31", closed: false, open: "09:00", close: "13:30" },
+    ]);
+  });
+
+  test("live: a change sends the whole week and the dates, each with its mask", async () => {
+    fakeFetch({});
+    await adapterFor("google_business")!.call(
+      "profile.manage",
+      {
+        op: "update",
+        location: "accounts/1/locations/2",
+        change: {
+          hours: [{ day: "MONDAY", open: "09:00", close: "24:00", closeDay: "MONDAY" }],
+          specialHours: [
+            { date: "2026-12-25", closed: true, open: null, close: null },
+            { date: "2026-12-24", closed: false, open: "09:00", close: "13:30" },
+          ],
+        },
+      },
+      liveCtx("google_business", {}),
+    );
+    const patch = seen.find((x) => x.init.method === "PATCH")!;
+    expect(patch.url).toContain("updateMask=regularHours,specialHours");
+    const body = JSON.parse(patch.init.body as string);
+    expect(body.regularHours.periods).toEqual([
+      { openDay: "MONDAY", openTime: { hours: 9, minutes: 0 }, closeDay: "MONDAY", closeTime: { hours: 24, minutes: 0 } },
+    ]);
+    expect(body.specialHours.specialHourPeriods).toEqual([
+      { startDate: { year: 2026, month: 12, day: 25 }, endDate: { year: 2026, month: 12, day: 25 }, closed: true },
+      {
+        startDate: { year: 2026, month: 12, day: 24 },
+        endDate: { year: 2026, month: 12, day: 24 },
+        closed: false,
+        openTime: { hours: 9, minutes: 0 },
+        closeTime: { hours: 13, minutes: 30 },
+      },
+    ]);
+  });
+
+  test("the stub reads back the hours it was given", async () => {
+    const a = adapterFor("google_business")!;
+    const ctx = { ...stubCtx(), provider: "google_business" as const };
+    const { locations } = (await a.call("profile.manage", { op: "locations" }, ctx)).output as { locations: { name: string }[] };
+    const location = locations[0]!.name;
+    const hours = [{ day: "SUNDAY" as const, open: "10:00", close: "14:00", closeDay: "SUNDAY" as const }];
+    await a.call("profile.manage", { op: "update", location, change: { hours } }, ctx);
+    const read = (await a.call("profile.manage", { op: "read", location }, ctx)).output as { profile: { hours: unknown } };
+    expect(read.profile.hours).toEqual(hours);
   });
 });
 

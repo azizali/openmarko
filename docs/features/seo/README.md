@@ -318,6 +318,14 @@ the Site audit (and its Key pages) asks for it outright. Check now elsewhere che
   to-dos).
 - **Turned off:** the SEO pages leave the bundle and the sidebar; its routes, jobs and tables are gone.
 
+**Opening hours.** With the profile linked, Search settings → Google Business Profile shows the hours Google has, the
+usual week and one-off dates (holidays), read from Google each time. Someone who may publish edits both in a drawer:
+a day can be closed or have several periods (a lunch break), a date is closed or open for its own times, and saving
+replaces what the profile has, at once. The server refuses overlapping, backwards or past ones
+(`profile/hours.ts`). Hours that run past midnight are shown but set on Google, because the editor would drop them.
+The app never fills in hours itself, so there is no to-do for them: wrong hours would send customers to a closed
+door. A profile with none says so. `PUT …/locations/:id/profile/hours`.
+
 **Review link.** Search settings → Google Business Profile shows a link that opens Google's review form for the
 business (`search.google.com/local/writereview?placeid=<place id>`), with a Copy button, to send customers in a text,
 email or on a card. It needs only the business's Google place id, so it works before the profile is linked and with no

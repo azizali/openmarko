@@ -4,6 +4,7 @@
 //   GET /api/v1/admin/seo/costs             what search data costs, for app admins
 
 import { Elysia, t } from "elysia";
+import { weekdays } from "@app/integrations";
 import { AppError, ids, invalid, safeEqual, type AppContext } from "@app/kernel";
 import { requireAllowed, type Caller } from "@app/shared";
 import { assertFeatureOn } from "@app/features";
@@ -23,7 +24,7 @@ import {
   searchCategories,
   searchCityList,
 } from "./onboarding/service";
-import { disconnectGoogle, linkLocationProfile, profileLocations, syncProfileMetrics } from "./profile/service";
+import { changeHours, disconnectGoogle, linkLocationProfile, readProfile, profileLocations, syncProfileMetrics } from "./profile/service";
 import { aiPage } from "./results/ai";
 import { competitorsPage } from "./results/competitors";
 import { competitorGaps, topCompetitors } from "./results/gaps";
@@ -78,6 +79,7 @@ export function seoRoutes(ctx: AppContext) {
     requireAllowed(caller, SEO, action);
     await assertFeatureOn(ctx, caller.orgId, FEATURE);
   };
+  const dayType = t.UnionEnum([...weekdays]);
   const loc = ids("locationId");
   const actor = (caller: Caller) => ({ organizationId: caller.orgId, userId: caller.userId, actorType: "member" as const });
 
@@ -633,6 +635,36 @@ export function seoRoutes(ctx: AppContext) {
           return profileLocations(ctx, caller.orgId);
         },
         { params: ids(), detail: { summary: "The Google Business Profile locations the connected account manages" } },
+      )
+      .get(
+        "/locations/:locationId/profile",
+        async ({ caller, params }) => {
+          await gate(caller, "view");
+          return { profile: await readProfile(ctx, await getLocation(ctx, caller.orgId, params.locationId)) };
+        },
+        { params: loc, detail: { summary: "The Location's Google Business Profile as Google has it now (null when not linked)" } },
+      )
+      .put(
+        "/locations/:locationId/profile/hours",
+        async ({ caller, params, body }) => {
+          await gate(caller, "publish");
+          await changeHours(ctx, await getLocation(ctx, caller.orgId, params.locationId), caller.userId, body);
+          return { ok: true };
+        },
+        {
+          params: loc,
+          body: t.Object({
+            hours: t.Optional(
+              t.Array(t.Object({ day: dayType, open: t.String(), close: t.String(), closeDay: dayType }), { maxItems: 28 }),
+            ),
+            specialHours: t.Optional(
+              t.Array(t.Object({ date: t.String(), closed: t.Boolean(), open: t.Nullable(t.String()), close: t.Nullable(t.String()) }), {
+                maxItems: 100,
+              }),
+            ),
+          }),
+          detail: { summary: "Set the usual weekly opening hours and/or one-off dates on the Google Business Profile" },
+        },
       )
       .delete(
         "/profile/connection",

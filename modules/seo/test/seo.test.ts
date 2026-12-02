@@ -516,6 +516,32 @@ describe("todos", () => {
     expect((await call("POST", `${base(owner)}/todos/${change.id}/undo`, { headers: owner.headers })).status).toBe(200);
   });
 
+  test("with the profile linked, opening hours are read, set and read back; a list that overlaps is refused", async () => {
+    const url = `${base(owner)}/locations/${locationId}/profile`;
+    const read = async () => (await call("GET", url, { headers: owner.headers })).body.profile;
+    expect((await read()).hours).toBeArray();
+
+    const week = [
+      { day: "MONDAY", open: "08:00", close: "12:00", closeDay: "MONDAY" },
+      { day: "MONDAY", open: "13:00", close: "17:00", closeDay: "MONDAY" },
+    ];
+    const set = await call("PUT", `${url}/hours`, {
+      headers: owner.headers,
+      body: { hours: week, specialHours: [{ date: "2999-12-25", closed: true, open: null, close: null }] },
+    });
+    expect(set.status).toBe(200);
+    const now = await read();
+    expect(now.hours).toEqual(week);
+    expect(now.specialHours).toEqual([{ date: "2999-12-25", closed: true, open: null, close: null }]);
+
+    const bad = await call("PUT", `${url}/hours`, {
+      headers: owner.headers,
+      body: { hours: [week[0], { day: "MONDAY", open: "11:00", close: "15:00", closeDay: "MONDAY" }] },
+    });
+    expect(bad.status).toBe(422);
+    expect((await read()).hours).toEqual(week);
+  });
+
   test("the plays say how many to-dos each made", async () => {
     const res = await call("GET", `${base(owner)}/locations/${locationId}/plays`, { headers: owner.headers });
     expect(res.status).toBe(200);
