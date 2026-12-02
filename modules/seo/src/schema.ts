@@ -1,7 +1,7 @@
 // The SEO module's tables, in three layers (docs/features/seo/data-model.md):
 //   1. The public catalog: Google businesses, their ratings over time, keyword volumes. Shared by every
 //      Organization, with no organization_id: a row says nothing about who tracks it.
-//   2. What an Organization tracks: Locations, Websites, keywords, questions, competitor exceptions, suggestions.
+//   2. What an Organization tracks: Locations, Websites, keywords, questions, competitor exceptions, to-dos.
 //   3. Results: what each check found. Summaries (map_scans, map_standings, serp_results, ai_answers, site_audits,
 //      audit_issues) are written once when results arrive, so pages read small tables.
 // Rule for organization_id: a table routes query directly carries it; a pure child row cascades from its parent.
@@ -230,7 +230,7 @@ export const keywords = seo.table(
      */
     maps: boolean("maps").notNull().default(true),
     organic: boolean("organic").notNull().default(true),
-    source: text("source").notNull(), // 'onboarding' | 'suggestion' | 'manual'
+    source: text("source").notNull(), // 'onboarding' | 'to-do' | 'manual'
     createdBy: text("created_by"),
     createdAt: createdAt(),
   },
@@ -280,7 +280,7 @@ export const questions = seo.table(
       .references(() => locations.id, { onDelete: "cascade" }),
     text: text("text").notNull(),
     active: boolean("active").notNull().default(true),
-    source: text("source").notNull(), // 'onboarding' | 'suggestion' | 'manual'
+    source: text("source").notNull(), // 'onboarding' | 'to-do' | 'manual'
     createdBy: text("created_by"),
     createdAt: createdAt(),
   },
@@ -636,10 +636,13 @@ export const auditLinks = seo.table(
   (t) => [primaryKey({ columns: [t.checkId, t.fromUrl, t.toUrl] })],
 );
 
-// ---------- Suggestions ----------
+// ---------- To-dos ----------
 
-/** What to do next. Applying one goes through an automation Task, which keeps what Undo needs. */
-export const suggestions = seo.table(
+/**
+ * What to do next. Applying one goes through an automation Task, which keeps what Undo needs. The table and its
+ * indexes keep their first name, `suggestions` (the app calls them to-dos), so renaming them needs no migration.
+ */
+export const todos = seo.table(
   "suggestions",
   {
     id: uuid("id").primaryKey(),
@@ -654,7 +657,7 @@ export const suggestions = seo.table(
     why: text("why").notNull(),
     evidence: jsonb("evidence").$type<string[]>().notNull(),
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
-    /** Kind and subject: a dismissed or applied suggestion doesn't come back. */
+    /** Kind and subject: a dismissed or applied to-do doesn't come back. */
     fingerprint: text("fingerprint").notNull(),
     status: text("status").notNull(), // 'open' | 'applied' | 'dismissed' | 'expired'
     /** Higher first. */

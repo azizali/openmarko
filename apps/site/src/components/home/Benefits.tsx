@@ -148,7 +148,7 @@ function WhyAhead() {
   );
 }
 
-/** A suggestion that applies itself, shows Undo, and goes back: a 3.6 s loop that starts again on hover. */
+/** A to-do that applies itself, shows Undo, and goes back: a 3.6 s loop that starts again on hover. */
 function ApplyLoop() {
   return (
     <div className="apply-loop flex w-full max-w-[340px] flex-col gap-2 rounded-[14px] border border-line bg-surface p-[18px]">
@@ -194,7 +194,7 @@ export function FeatureRows() {
       <Row
         i={3}
         title="Fix it in one click"
-        body="A short list each week, each with its reason. Apply one, undo it, or let Autopilot handle a kind of fix for you."
+        body="A short list each week, each with its reason. Apply one, undo it, or let Auto-apply handle a kind of fix for you."
       >
         <ApplyLoop />
       </Row>

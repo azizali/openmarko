@@ -76,7 +76,7 @@ describe("SEO tools in a member's chat", () => {
     expect(err.message).toContain("Search → Overview");
   });
 
-  test("a launched business: overview, rankings, AI answers, competitors and suggestions", async () => {
+  test("a launched business: overview, rankings, AI answers, competitors and to-dos", async () => {
     const place = (await call("POST", `${base(owner)}/find`, { headers: owner.headers, body: { query: "Maple Main Dental" } })).body[0];
     locationId = (
       await call("POST", `${base(owner)}/locations`, {
@@ -119,7 +119,7 @@ describe("SEO tools in a member's chat", () => {
     expect(ai.questions[0].question).toBe("Who is the best dentist in austin?"); // stored as a question
 
     for (const channel of ["maps", "google", "ai"]) expect(await run("seo.competitors", { channel })).toHaveProperty("competitors");
-    const plan = await run("seo.suggestions");
+    const plan = await run("seo.todos");
     const fix = plan.open.find((x: { from: string }) => x.from === "audit");
     expect(fix).toMatchObject({ kind: "site_fix", doneByHand: true });
     expect(Array.isArray(fix.improves)).toBe(true);
@@ -185,27 +185,27 @@ describe("SEO tools in a member's chat", () => {
     });
   });
 
-  test("a suggestion is proposed, not applied; applying its Task anywhere marks it applied, and Undo puts it back", async () => {
+  test("a to-do is proposed, not applied; applying its Task anywhere marks it applied, and Undo puts it back", async () => {
     const tasks = `/api/v1/organizations/${owner.orgId}/tasks`;
-    const plan = await run("seo.suggestions", { location: "maple" });
+    const plan = await run("seo.todos", { location: "maple" });
     const handDone = plan.open.find((x: { doneByHand: boolean }) => x.doneByHand);
-    expect((await run("seo.apply_suggestion", { suggestion: handDone.id }).catch((e) => e)).message).toContain("done by hand");
+    expect((await run("seo.apply_todo", { todo: handDone.id }).catch((e) => e)).message).toContain("done by hand");
 
     const pick = plan.open.find((x: { kind: string }) => x.kind === "track_keyword" || x.kind === "track_question");
     expect(pick).toBeDefined();
-    const r = await run("seo.apply_suggestion", { suggestion: pick.id });
+    const r = await run("seo.apply_todo", { todo: pick.id });
     expect(r).toMatchObject({ applied: false, title: pick.title });
     // Asked twice, it's the same Task.
-    expect((await run("seo.apply_suggestion", { suggestion: pick.id })).taskId).toBe(r.taskId);
-    const stillOpen = (await run("seo.suggestions", { location: "maple" })).open.map((x: { id: string }) => x.id);
+    expect((await run("seo.apply_todo", { todo: pick.id })).taskId).toBe(r.taskId);
+    const stillOpen = (await run("seo.todos", { location: "maple" })).open.map((x: { id: string }) => x.id);
     expect(stillOpen).toContain(pick.id);
 
     expect((await call("POST", `${tasks}/${r.taskId}/apply`, { headers: owner.headers })).status).toBe(200);
-    const list = (await call("GET", `${base(owner)}/locations/${locationId}/suggestions`, { headers: owner.headers })).body;
+    const list = (await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers })).body;
     expect(list.done.map((x: { id: string }) => x.id)).toContain(pick.id);
 
     expect((await call("POST", `${tasks}/${r.taskId}/undo`, { headers: owner.headers })).status).toBe(200);
-    const back = (await call("GET", `${base(owner)}/locations/${locationId}/suggestions`, { headers: owner.headers })).body;
+    const back = (await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers })).body;
     expect(back.open.map((x: { id: string }) => x.id)).toContain(pick.id);
   });
 });

@@ -73,11 +73,11 @@ The widget the chat button inside the app answers as. The nearest choice wins: t
 An Organization's documents, chunked and embedded, searched by meaning and by words.
 
 **Task**:
-A change the app or a person proposes, applied with one click and undone with another. Autopilot applies it on its own when the Organization allows that Action.
+A change the app or a person proposes, applied with one click and undone with another. Auto-apply applies it on its own when the Organization allows that Action. People see Tasks as **Changes** on the Automation page; the word Task is for the code and these docs.
 
-**Autopilot**:
-Per Action, what the assistant may do on its own: Autopilot (`on`, applied at once), Draft for me (`ask`, the default: the Task waits for Apply) or Off. Set per Organization.
-_Avoid_: automation level, auto-apply
+**Auto-apply**:
+Per Action, what the assistant may do on its own: **On** (applied at once), **Ask me first** (`ask`, the default: the Task waits for Apply) or **Off**. Set per Organization. The stored setting and Role resource keep the id `autopilot`.
+_Avoid_: Autopilot, automation level
 
 **Dashboard**:
 The app's first page (`/`): where the business stands and what was done this week. With SEO, one Location's five figures, what to connect, what to do next, what was done this week and what's behind the numbers. There is no separate SEO overview.
@@ -113,19 +113,19 @@ One look at where a Location shows: Google Maps (a grid of searches around it), 
 _Avoid_: scan (except for one keyword's map grid)
 
 **Site audit**:
-A crawl of a Location's Website and the issues found in it, each with its severity, the checks it holds back and how to fix it. Its errors and warnings become Suggestions. Health (0 to 100) sums it up.
+A crawl of a Location's Website and the issues found in it, each with its severity, the checks it holds back and how to fix it. Its errors and warnings become To-dos. Health (0 to 100) sums it up.
 _Avoid_: site scan, SEO audit (for the whole SEO section)
 
 **Key page**:
-A page of a Location's Website it most wants customers to land on, chosen by a Member for some tracked keywords. Pages of the site about those keywords should link to it; the links to add (a Suggestion, done by hand) come from the Site audit's crawl.
+A page of a Location's Website it most wants customers to land on, chosen by a Member for some tracked keywords. Pages of the site about those keywords should link to it; the links to add (a To-do, done by hand) come from the Site audit's crawl.
 _Avoid_: money page, landing page (an ad's), link building (that's links from other sites: backlinks)
 
 **Rankings**:
 The half of SEO that says where a Location stands and who beats it: Google Maps, Google search, AI answers, Competitors.
 _Avoid_: monitoring
 
-**Action plan**:
-A Location's open Suggestions from every source (the Site audit, Key pages, the Google Business Profile, what to track, where to get listed), most useful first. The half of SEO it heads, with the Site audit, is **Actions** in the sidebar.
+**To-do list**:
+A Location's open To-dos from every source (the Site audit, Key pages, the Google Business Profile, what to track, where to get listed), most useful first. It heads **Improve** in the sidebar, with Plays and the Site audit.
 
 **Grid**:
 The spots around a Location that Google Maps is searched from, 5, 7 or 9 a side. "Top 3 in 31 of 49 spots" counts them.
@@ -137,6 +137,10 @@ A business or site that shows up for a Location's keywords or questions. Found, 
 What a Location asks the AI assistants, the way a customer would ask it.
 _Avoid_: prompt (in what people read)
 
-**Suggestion**:
-Something to do next for a Location, made from what the checks found, saying what it was based on. Applying one is a Task, so it can be undone. People see it as "an action" in the Action plan; that's not a Role's Action.
-_Avoid_: recommendation, insight, action item
+**Play**:
+A known way to rank a business better on Google, run as a rule over a Location's data: it makes To-dos, or is a step or a piece of help. Listed in `modules/seo/src/plays.ts` and [docs/features/seo/plays.md](features/seo/plays.md).
+_Avoid_: playbook, recipe, formula
+
+**To-do**:
+Something to do next for a Location, made from what the checks found, saying what it was based on. Applying one is a Task, so it can be undone. People see it as a to-do in the To-do list. In code it is `Todo`; the table keeps its first name, `suggestions`. Not a Role's Action.
+_Avoid_: suggestion, recommendation, insight, action item

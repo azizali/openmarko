@@ -1,5 +1,5 @@
-// Under the dashboard's figures (Dashboard.tsx): What to do next, the Action plan's first few actions with the site's
-// health in their line (actions.tsx; the rest, with filters and what was done, are on the Action plan), and Behind the
+// Under the dashboard's figures (Dashboard.tsx): What to do next, the To-do list's first few actions with the site's
+// health in their line (actions.tsx; the rest, with filters and what was done, are on the To-do list), and Behind the
 // numbers, a section per check (its first keywords, each assistant, who leads each channel) with the Google Business
 // Profile's results under them.
 import type { ReactNode } from "react";
@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { Card, cn, fmt } from "../../components/ui";
 import { GoogleIcon } from "../../components/GoogleMarks";
-import { type Overview as OverviewData, type Suggestion } from "./api";
+import { type Overview as OverviewData, type Todo } from "./api";
 import { CheckIcon, EngineName, GridThumb } from "./parts";
 import { ActionList } from "./actions";
 import { useSeo, useSeoHref } from "./Seo";
@@ -217,11 +217,11 @@ function Delta({ now, before }: { now: number; before: number }) {
 }
 // ---------- What to do next ----------
 
-/** How many actions the dashboard shows: the rest are on the Action plan. */
+/** How many actions the dashboard shows: the rest are on the To-do list. */
 const FIRST = 3;
 
-/** The first few actions, best first, with the way to the Action plan and the site's health in a line. */
-export function NextSteps({ open, site, onChange }: { open: Suggestion[]; site: OverviewData["site"]; onChange: () => Promise<void> }) {
+/** The first few actions, best first, with the way to the To-do list and the site's health in a line. */
+export function NextSteps({ open, site, onChange }: { open: Todo[]; site: OverviewData["site"]; onChange: () => Promise<void> }) {
   const href = useSeoHref();
   return (
     <>

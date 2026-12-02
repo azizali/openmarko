@@ -98,3 +98,16 @@ describe("changes over 30 days", () => {
     expect(s.values[0]).toBeNull();
   });
 });
+
+describe("plays", () => {
+  test("each play names the rule that makes it, and the planned ones name what is left", async () => {
+    const { plays } = await import("../src/plays");
+    const source = await Bun.file(new URL("../src/todos/generate.ts", import.meta.url)).text();
+    expect(new Set(plays.map((p) => p.id)).size).toBe(plays.length);
+    for (const p of plays) {
+      if (p.rule) expect(source).toContain(`function ${p.rule}(`);
+      if (p.status !== "built") expect(p.remaining).toBeTruthy();
+      if (p.status === "built") expect(p.rule).toBeTruthy();
+    }
+  });
+});

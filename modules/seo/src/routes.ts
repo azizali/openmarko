@@ -33,8 +33,9 @@ import { overview } from "./results/overview";
 import { placeInsight } from "./results/place";
 import { auditIssue, auditPage } from "./audit/results";
 import { declineKeyPage, keyPagesView, removeKeyPage, setKeyPage } from "./key-pages/service";
-import { refreshLinksToAdd } from "./suggestions/generate";
-import { actionFor, applySuggestion, dismissSuggestion, listSuggestions, undoSuggestion } from "./suggestions/service";
+import { plays } from "./plays";
+import { refreshLinksToAdd } from "./todos/generate";
+import { actionFor, applyTodo, dismissTodo, listTodos, playsFor, undoTodo } from "./todos/service";
 import {
   addKeywords,
   addQuestions,
@@ -83,6 +84,23 @@ export function seoRoutes(ctx: AppContext) {
   const member = new Elysia({ name: "seo" }).group("/api/v1/organizations/:orgId/seo", (g) =>
     g
       .use(ctx.orgGuard!)
+      // ---------- Plays ----------
+      .get(
+        "/plays",
+        async ({ caller }) => {
+          await gate(caller, "view");
+          return plays;
+        },
+        { detail: { summary: "The plays: the ways to rank better the app knows, and how far each is built" } },
+      )
+      .get(
+        "/locations/:locationId/plays",
+        async ({ caller, params }) => {
+          await gate(caller, "view");
+          return playsFor(ctx, caller.orgId, params.locationId);
+        },
+        { params: loc, detail: { summary: "The plays, with how many to-dos each made for this location" } },
+      )
       // ---------- Locations ----------
       .get(
         "/locations",
@@ -567,45 +585,45 @@ export function seoRoutes(ctx: AppContext) {
           detail: { summary: "Stop a page being a key page" },
         },
       )
-      // ---------- Suggestions ----------
+      // ---------- To-dos ----------
       .get(
-        "/locations/:locationId/suggestions",
+        "/locations/:locationId/todos",
         async ({ caller, params }) => {
           await gate(caller, "view");
-          return listSuggestions(ctx, caller.orgId, params.locationId);
+          return listTodos(ctx, caller.orgId, params.locationId);
         },
         { params: loc, detail: { summary: "What to do next, and what was done in the last 30 days" } },
       )
       .post(
-        "/suggestions/:suggestionId/apply",
+        "/todos/:todoId/apply",
         async ({ caller, params, body }) => {
-          await gate(caller, await actionFor(ctx, caller.orgId, params.suggestionId));
-          await applySuggestion(ctx, actor(caller), params.suggestionId, body ?? undefined);
+          await gate(caller, await actionFor(ctx, caller.orgId, params.todoId));
+          await applyTodo(ctx, actor(caller), params.todoId, body ?? undefined);
           return { ok: true };
         },
         {
-          params: ids("suggestionId"),
+          params: ids("todoId"),
           body: t.Optional(t.Object({ text: t.Optional(t.String({ maxLength: 1500 })) })),
-          detail: { summary: "Apply a suggestion (a post's text can be edited first)" },
+          detail: { summary: "Apply a to-do (a post's text can be edited first)" },
         },
       )
       .post(
-        "/suggestions/:suggestionId/dismiss",
+        "/todos/:todoId/dismiss",
         async ({ caller, params }) => {
           await gate(caller, "track");
-          await dismissSuggestion(ctx, caller.orgId, caller.userId, params.suggestionId);
+          await dismissTodo(ctx, caller.orgId, caller.userId, params.todoId);
           return { ok: true };
         },
-        { params: ids("suggestionId"), detail: { summary: "Not now: the suggestion leaves the list" } },
+        { params: ids("todoId"), detail: { summary: "Not now: the to-do leaves the list" } },
       )
       .post(
-        "/suggestions/:suggestionId/undo",
+        "/todos/:todoId/undo",
         async ({ caller, params }) => {
-          await gate(caller, await actionFor(ctx, caller.orgId, params.suggestionId));
-          await undoSuggestion(ctx, actor(caller), params.suggestionId);
+          await gate(caller, await actionFor(ctx, caller.orgId, params.todoId));
+          await undoTodo(ctx, actor(caller), params.todoId);
           return { ok: true };
         },
-        { params: ids("suggestionId"), detail: { summary: "Undo an applied suggestion" } },
+        { params: ids("todoId"), detail: { summary: "Undo an applied to-do" } },
       )
       // ---------- Google Business Profile ----------
       .get(

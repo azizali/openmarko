@@ -130,7 +130,7 @@ const industryFaqs = (ind: Industry) => [
   },
   {
     q: `Will you change my profile without asking?`,
-    a: "No. Every fix waits for you to apply it, and every applied change can be undone. Autopilot stays off until you turn it on, one kind of change at a time.",
+    a: "No. Every fix waits for you to apply it, and every applied change can be undone. Auto-apply stays off until you turn it on, one kind of change at a time.",
   },
   {
     q: "I have more than one location. Does that work?",

@@ -1,6 +1,6 @@
 // Who may do what in SEO, and what the Plan allows. One permission resource, `seo`, with an action per level:
 //   view     see every page
-//   track    add or remove keywords, questions and competitors; act on "track" and "get listed" suggestions
+//   track    add or remove keywords, questions and competitors; act on "track" and "get listed" to-dos
 //   publish  apply changes and posts to the Google Business Profile, and undo them (they go out under the business's name)
 //   manage   add Locations, change what checks cost (grid, how often, engines), link the Google Business Profile
 // The Plan sells SEO through limits (Q5, Q9): Locations, keywords and questions per Location, grid size, checks
@@ -17,7 +17,7 @@ export const seoPermissions: DeclaredResource = {
   label: "SEO",
   group: "seo",
   actions: [
-    { id: "view", label: "See rankings, answers, competitors and suggestions", tier: "view" },
+    { id: "view", label: "See rankings, answers, competitors and to-dos", tier: "view" },
     { id: "track", label: "Track keywords, questions and competitors", tier: "edit" },
     { id: "publish", label: "Apply changes and posts to the Google Business Profile", tier: "publish" },
     { id: "manage", label: "Add locations, change checks, link the Google Business Profile", tier: "manage" },

@@ -28,7 +28,7 @@ import { useLoad } from "../../lib/useLoad";
 import { locationApi, seoApi, type Engine, type Limits } from "./api";
 import { EngineName, GridThumb } from "./parts";
 import { SeoHeader, useSeo } from "./Seo";
-import { AutopilotSetting } from "./autopilot";
+import { AutoApplySetting } from "./autoApply";
 import {
   CategoriesField,
   ChecksFields,
@@ -143,7 +143,7 @@ export default function Settings() {
                   Google Business Profile
                 </span>
               }
-              sub="Linking it lets suggestions be applied with one click, and shows calls and clicks from Google."
+              sub="Linking it lets to-dos be applied with one click, and shows calls and clicks from Google."
               action={change("profile", location.profileLinked ? "Change" : "Link profile")}
             >
               {location.profileLinked ? (
@@ -153,10 +153,10 @@ export default function Settings() {
               )}
             </SettingsSection>
             <SettingsSection
-              title="Autopilot"
+              title="Auto-apply"
               sub="What Marko does on its own. Listings, website fixes and links always wait for you. Applies to every location."
             >
-              <AutopilotSetting />
+              <AutoApplySetting />
             </SettingsSection>
             <SettingsSection
               title="Status"
@@ -381,7 +381,7 @@ function BusinessDrawer({ open, onClose }: { open: boolean; onClose: () => void 
         </Field>
         <CategoriesField orgId={orgId} value={form.categories} onChange={(categories) => setForm({ ...form, categories })} />
         <CitiesField orgId={orgId} locationId={location.id} value={form.cities} onChange={(cities) => setForm({ ...form, cities })} />
-        <Field label="Services" hint="Keyword and question ideas, and suggestions, come from these.">
+        <Field label="Services" hint="Keyword and question ideas, and to-dos, come from these.">
           <ServicesField value={form.services} onChange={(services) => setForm({ ...form, services })} />
         </Field>
       </div>
@@ -466,7 +466,7 @@ function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }
       ) : !profiles.data ? null : !profiles.data.connected ? (
         <div className="space-y-4">
           <p className="text-[13.5px] text-muted">
-            Every check works without it. Connect your Google Business Profile to apply suggestions to it and see calls and clicks.
+            Every check works without it. Connect your Google Business Profile to apply to-dos to it and see calls and clicks.
           </p>
           <Button type="button" variant="primary" disabled={busy} onClick={() => void connect()}>
             Connect Google
@@ -499,7 +499,7 @@ function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }
         </div>
       )}
       <p className={cn("mt-6 text-[12.5px] text-muted", !profiles.data && "hidden")}>
-        Changes and posts only go out when someone applies a suggestion.
+        Changes and posts only go out when someone applies a to-do.
       </p>
     </Drawer>
   );

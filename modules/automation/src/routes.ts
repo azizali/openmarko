@@ -10,10 +10,10 @@ import {
   listSchedules,
   listTasks,
   proposeTask,
-  readAutopilot,
+  readAutoApply,
   removeSchedule,
   revertTask,
-  setAutopilot,
+  setAutoApply,
   setSchedule,
 } from "./service";
 import { tasks } from "./schema";
@@ -56,20 +56,20 @@ export function automationRoutes(ctx: AppContext) {
         { detail: { summary: "List runs (scheduled and manual jobs) with their cost" } },
       )
       .get(
-        "/autopilot",
+        "/auto-apply",
         async ({ caller }) => {
           requireAllowed(caller, "autopilot", "view");
-          return readAutopilot(ctx, caller.orgId);
+          return readAutoApply(ctx, caller.orgId);
         },
         { detail: { summary: "Per action, what the assistant may do on its own (an action left out asks first)" } },
       )
       .put(
-        "/autopilot",
+        "/auto-apply",
         async ({ caller, body }) => {
           requireAllowed(caller, "autopilot", "edit");
           // Only an action a Role can be given: "resource.action".
           if (!/^[a-z_]+\.[a-z_]+$/.test(body.action)) throw new AppError(422, "invalid", "Name the action as resource.action.");
-          return setAutopilot(ctx, caller.orgId, body.action, body.level, caller.userId);
+          return setAutoApply(ctx, caller.orgId, body.action, body.level, caller.userId);
         },
         {
           body: t.Object({
@@ -151,7 +151,7 @@ export function automationRoutes(ctx: AppContext) {
             preview: t.Optional(t.Union([t.Object({ label: t.String(), before: t.Optional(t.String()), after: t.String() }), t.Null()])),
             payload: t.Record(t.String(), t.Unknown()),
           }),
-          detail: { summary: "Propose a Task (applied at once if Autopilot is On for its Action)" },
+          detail: { summary: "Propose a Task (applied at once if Auto-apply is On for its Action)" },
         },
       )
       .post(

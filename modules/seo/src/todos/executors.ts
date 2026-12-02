@@ -1,15 +1,16 @@
-// How each kind of suggestion is applied and undone, as automation Task executors (ADR 0005). `apply` makes the
-// change and returns what `revert` needs; the Task keeps it. Task payloads carry the suggestion's payload plus its
-// Location and suggestion ids; a keyword or question the assistant proposes tracking (ADR 0036) has no suggestion.
-// Whichever way a suggestion's Task is applied or undone (the Action plan, the Automation page, the chat), the
-// suggestion follows: applied, or back in the list.
+// How each kind of to-do is applied and undone, as automation Task executors (ADR 0005). `apply` makes the
+// change and returns what `revert` needs; the Task keeps it. Task payloads carry the to-do's payload plus its
+// Location and to-do ids; a keyword or question the assistant proposes tracking (ADR 0036) has no to-do.
+// Whichever way a to-do's Task is applied or undone (the To-do list, the Automation page, the chat), the
+// to-do follows: applied, or back in the list.
 
 import { and, eq, inArray } from "drizzle-orm";
 import { invalid } from "@app/kernel";
+import type { ServiceItem } from "@app/integrations";
 import { registerExecutor as register, type Executor } from "@app/automation";
 import { getLocation } from "../locations/service";
 import { changeProfile, deletePost, publishPost, readProfile } from "../profile/service";
-import { keywords, questions, suggestions } from "../schema";
+import { keywords, questions, todos } from "../schema";
 import { addKeywords, addQuestions } from "../tracking/service";
 import { queueScopedCheck } from "../checks/jobs";
 import { payloadSchemas } from "./kinds";
@@ -19,23 +20,23 @@ const common = (p: Record<string, unknown>): { locationId: string } => {
   return { locationId: p.locationId };
 };
 
-/** Registers a Task kind whose Task keeps its suggestion, when it has one, in step with it. */
+/** Registers a Task kind whose Task keeps its to-do, when it has one, in step with it. */
 function registerExecutor(kind: string, ex: Executor): void {
   const follow = (task: Parameters<Executor["apply"]>[1]) => {
-    const id = task.payload.suggestionId;
-    return typeof id === "string" ? and(eq(suggestions.id, id), eq(suggestions.organizationId, task.organizationId)) : null;
+    const id = task.payload.todoId;
+    return typeof id === "string" ? and(eq(todos.id, id), eq(todos.organizationId, task.organizationId)) : null;
   };
   register(kind, {
     apply: async (ctx, task) => {
       const revert = await ex.apply(ctx, task);
       const where = follow(task);
-      if (where) await ctx.db.update(suggestions).set({ status: "applied", taskId: task.id, decidedAt: new Date() }).where(where);
+      if (where) await ctx.db.update(todos).set({ status: "applied", taskId: task.id, decidedAt: new Date() }).where(where);
       return revert;
     },
     revert: async (ctx, task) => {
       await ex.revert(ctx, task);
       const where = follow(task);
-      if (where) await ctx.db.update(suggestions).set({ status: "open", taskId: null, decidedBy: null, decidedAt: null }).where(where);
+      if (where) await ctx.db.update(todos).set({ status: "open", taskId: null, decidedBy: null, decidedAt: null }).where(where);
     },
   });
 }
@@ -74,13 +75,17 @@ export function registerExecutors(): void {
       const { locationId } = common(task.payload);
       const change = payloadSchemas.profile_change.parse(task.payload);
       const l = await getLocation(ctx, task.organizationId, locationId);
-      // What Google has now, not what the suggestion saw: Undo puts back exactly that.
+      // What Google has now, not what the to-do saw: Undo puts back exactly that.
       const now = await readProfile(ctx, l);
       if (!now) throw invalid("Link this location's Google Business Profile first.");
       if (change.field === "categories") {
         const additional = change.after.filter((c) => c.toLowerCase() !== (now.primaryCategory ?? "").toLowerCase());
         await changeProfile(ctx, l, { additionalCategories: additional });
         return { additionalCategories: now.additionalCategories };
+      }
+      if (change.field === "services") {
+        await changeProfile(ctx, l, { services: change.after });
+        return { services: now.services };
       }
       await changeProfile(ctx, l, { description: change.after });
       return { description: now.description ?? "" };
@@ -91,6 +96,7 @@ export function registerExecutors(): void {
       const before = task.revert ?? {};
       if (Array.isArray(before.additionalCategories))
         await changeProfile(ctx, l, { additionalCategories: before.additionalCategories as string[] });
+      else if (Array.isArray(before.services)) await changeProfile(ctx, l, { services: before.services as ServiceItem[] });
       else if (typeof before.description === "string") await changeProfile(ctx, l, { description: before.description });
     },
   });

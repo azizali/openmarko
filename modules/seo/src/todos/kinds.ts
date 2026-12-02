@@ -1,18 +1,20 @@
-// The kinds of suggestion: what each one carries, which check it should move, the action applying it needs, and the
-// automation Task kind that applies it. Payloads are checked by zod when a suggestion is written and when it's applied.
+// The kinds of to-do: what each one carries, which check it should move, the action applying it needs, and the
+// automation Task kind that applies it. Payloads are checked by zod when a to-do is written and when it's applied.
 
 import { z } from "zod";
 import type { SeoAction } from "../access";
 
-export const suggestionKinds = ["track_keyword", "track_question", "profile_change", "post", "listing", "site_fix", "add_link"] as const;
-export type SuggestionKind = (typeof suggestionKinds)[number];
+export const todoKinds = ["track_keyword", "track_question", "profile_change", "post", "listing", "site_fix", "add_link"] as const;
+export type TodoKind = (typeof todoKinds)[number];
 
-/** The check a suggestion should move. */
+/** The check a to-do should move. */
 export type Helps = "maps" | "keywords" | "ai";
 const helps = z.enum(["maps", "keywords", "ai"]);
 
-/** Where a suggestion comes from, as the Action plan groups them. */
+/** Where a to-do comes from, as the To-do list groups them. */
 export type Source = "tracking" | "profile" | "listings" | "audit" | "key_pages";
+
+const serviceItems = z.array(z.object({ label: z.string().min(2).max(140), description: z.string().max(300) }));
 
 export const payloadSchemas = {
   track_keyword: z.object({ term: z.string().min(2), monthlySearches: z.number().nullable() }),
@@ -20,6 +22,8 @@ export const payloadSchemas = {
   profile_change: z.discriminatedUnion("field", [
     z.object({ field: z.literal("categories"), before: z.array(z.string()), after: z.array(z.string()) }),
     z.object({ field: z.literal("description"), before: z.string(), after: z.string().min(20).max(750) }),
+    // Google allows 300 characters a service description and 140 a name.
+    z.object({ field: z.literal("services"), before: serviceItems, after: serviceItems.min(1) }),
   ]),
   post: z.object({ text: z.string().min(20).max(1500) }),
   listing: z.object({ domain: z.string(), citedIn: z.number(), answers: z.number() }),
@@ -40,17 +44,17 @@ export const payloadSchemas = {
     to: z.string(),
     from: z.array(z.object({ url: z.string(), title: z.string().nullable() })).min(1),
   }),
-} satisfies Record<SuggestionKind, z.ZodType>;
+} satisfies Record<TodoKind, z.ZodType>;
 
-export type Payload<K extends SuggestionKind> = z.infer<(typeof payloadSchemas)[K]>;
+export type Payload<K extends TodoKind> = z.infer<(typeof payloadSchemas)[K]>;
 
 /**
  * Per kind: the check it moves (a site fix's own `helps` says which, per issue), the action applying it needs, the
  * Task kind that applies it, whether it needs the Google Business Profile linked, and whether it's done by hand. A kind done
- * by hand is only marked done, so Autopilot never applies it: nobody has done the work.
+ * by hand is only marked done, so Auto-apply never applies it: nobody has done the work.
  */
 export const kindInfo: Record<
-  SuggestionKind,
+  TodoKind,
   { helps: Helps; source: Source; action: SeoAction; task: string; needsProfile: boolean; byHand: boolean }
 > = {
   track_keyword: { helps: "keywords", source: "tracking", action: "track", task: "seo.track_keyword", needsProfile: false, byHand: false },

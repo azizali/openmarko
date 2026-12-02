@@ -1,7 +1,7 @@
 // What SEO offers a member's chat (ADR 0036): read tools over the same services the pages use, each trimmed to a
 // summary a model can reason over. Each asks for SEO's `view` and SEO being on for the Organization. A tool works on
 // one Location: the one named, else the one on the member's page (`?location=`), else the only one there is.
-// Changes (tracking a keyword or a question, applying a suggestion) are proposed as automation Tasks: Autopilot for
+// Changes (tracking a keyword or a question, applying a to-do) are proposed as automation Tasks: Auto-apply for
 // the action, or a member, applies them, and they can be undone.
 import { z } from "zod";
 import { assertFeatureOn } from "@app/features";
@@ -17,7 +17,7 @@ import { mapsKeyword, mapsSummary } from "./results/maps";
 import { keywordsPage } from "./results/keywords";
 import { aiPage } from "./results/ai";
 import { channels, competitorsPage } from "./results/competitors";
-import { actionFor, listSuggestions, proposeSuggestion } from "./suggestions/service";
+import { actionFor, listTodos, proposeTodo } from "./todos/service";
 import { auditIssue, auditPage } from "./audit/results";
 import { keyPagesView } from "./key-pages/service";
 import { pathOf } from "./key-pages/logic";
@@ -66,7 +66,7 @@ export const listBusinesses = defineTool({
 export const seoOverview = defineTool({
   name: "seo.overview",
   description:
-    "Where a business stands now, with changes over 30 days: Google Maps (share of the map grid in the top 3), Google search (keywords on the first page), AI answers (how often assistants name it), competitors, open suggestions per channel, and its Google Business Profile's calls, clicks and views. Start here for 'how am I doing?'.",
+    "Where a business stands now, with changes over 30 days: Google Maps (share of the map grid in the top 3), Google search (keywords on the first page), AI answers (how often assistants name it), competitors, open to-dos per channel, and its Google Business Profile's calls, clicks and views. Start here for 'how am I doing?'.",
   input: z.object({ location }),
   requires,
   effect: "read",
@@ -90,7 +90,7 @@ export const seoOverview = defineTool({
       },
       aiAnswers: { named: o.ai.named, of: o.ai.total, change30d: change(o.ai.named, o.ai.namedBefore), byAssistant: o.ai.byEngine },
       competitors: o.competitors,
-      openSuggestions: o.openSuggestions,
+      openTodos: o.openTodos,
       googleProfile: o.profile,
       usage: o.usage,
     };
@@ -271,16 +271,16 @@ export const competitors = defineTool({
   },
 });
 
-export const suggestions = defineTool({
-  name: "seo.suggestions",
+export const todos = defineTool({
+  name: "seo.todos",
   description:
-    "The Action plan: what to do next for a business, best first. Each says what it would improve (maps, keywords, ai; a website fix can improve several), where it came from (audit: the site audit; profile: the Google Business Profile; tracking: a keyword or question to track; listings: a site to get listed on), why, and what it was based on. Ones done by hand (website fixes, listings) are marked done rather than applied. seo.apply_suggestion applies one by its id.",
+    "The To-do list: what to do next for a business, best first. Each says what it would improve (maps, keywords, ai; a website fix can improve several), where it came from (audit: the site audit; profile: the Google Business Profile; tracking: a keyword or question to track; listings: a site to get listed on), why, and what it was based on. Ones done by hand (website fixes, listings) are marked done rather than applied. seo.apply_to-do applies one by its id.",
   input: z.object({ location }),
   requires,
   effect: "read",
   run: async (ctx, caller, input, call) => {
     const l = await locationFor(ctx, caller, input.location, call);
-    const { open } = await listSuggestions(ctx, caller.orgId, l.id);
+    const { open } = await listTodos(ctx, caller.orgId, l.id);
     return {
       business: l.name,
       open: open.slice(0, 12).map((s) => ({
@@ -300,7 +300,7 @@ export const suggestions = defineTool({
 export const siteAudit = defineTool({
   name: "seo.site_audit",
   description:
-    "The latest site audit of the business's website: its health out of 100 and the change since the audit before, and each kind of issue found, worst first, with its severity, how many pages (or services, or AI crawlers) it's on, which rankings it holds back, and whether its fix is in the Action plan. Use seo.site_audit_issue for how to fix one.",
+    "The latest site audit of the business's website: its health out of 100 and the change since the audit before, and each kind of issue found, worst first, with its severity, how many pages (or services, or AI crawlers) it's on, which rankings it holds back, and whether its fix is in the To-do list. Use seo.site_audit_issue for how to fix one.",
   input: z.object({ location }),
   requires,
   effect: "read",
@@ -356,7 +356,7 @@ export const siteAuditIssue = defineTool({
 export const keyPages = defineTool({
   name: "seo.key_pages",
   description:
-    "The business's key pages (the pages of its website it most wants customers to land on, each for some tracked keywords), from the latest site audit's crawl: how many of the site's pages link to each, and the links to add to it (pages about its keywords that don't link there yet; an Action plan item with its id). Also the pages worth making key pages. Members choose key pages in Site audit → Key pages; adding links is done by hand on the site and marked done.",
+    "The business's key pages (the pages of its website it most wants customers to land on, each for some tracked keywords), from the latest site audit's crawl: how many of the site's pages link to each, and the links to add to it (pages about its keywords that don't link there yet; a To-do list item with its id). Also the pages worth making key pages. Members choose key pages in Site audit → Key pages; adding links is done by hand on the site and marked done.",
   input: z.object({ location }),
   requires,
   effect: "read",
@@ -381,7 +381,7 @@ export const keyPages = defineTool({
         foundInCrawl: !!k.url,
         keywords: k.keywords.map((kw) => kw.term),
         pagesLinkingToIt: k.linksIn,
-        linksToAdd: k.toAdd ? { suggestionId: k.toAdd.id, linkWords: k.keyword, linkFrom: k.from.map((f) => pathOf(f.url)) } : null,
+        linksToAdd: k.toAdd ? { todoId: k.toAdd.id, linkWords: k.keyword, linkFrom: k.from.map((f) => pathOf(f.url)) } : null,
       })),
       suggestedKeyPages: p.ideas.map((i) => ({ page: i.path, title: i.title, forKeywords: i.keywords.map((k) => k.term) })),
     };
@@ -392,7 +392,7 @@ export const keyPages = defineTool({
 
 const tracks = { resource: "seo", action: "track" };
 const waits =
-  "It only proposes the change: unless Autopilot applies it at once (`applied: true`), it waits for a member to Apply it. Say which, and never call a proposal applied.";
+  "It only proposes the change: unless Auto-apply applies it at once (`applied: true`), it waits for a member to Apply it. Say which, and never call a proposal applied.";
 
 /** Proposes a Task the assistant asked for in chat, on a Location. */
 async function proposeFromChat(
@@ -473,21 +473,17 @@ export const trackQuestion = defineTool({
   },
 });
 
-export const applySuggestion = defineTool({
-  name: "seo.apply_suggestion",
-  description: `Proposes applying one suggestion from the Action plan, by its id from seo.suggestions: tracking a keyword or question, a change to the Google Business Profile (needs it linked), or a post. ${waits} Undo is on the Action plan. Website fixes, links to add and listings are done by hand and can't be applied: give the member the steps (seo.site_audit_issue), and say they mark it done on Search → Actions → Action plan.`,
-  input: z.object({ suggestion: z.uuid().describe("The suggestion's id, from seo.suggestions.") }),
+export const applyTodo = defineTool({
+  name: "seo.apply_todo",
+  description: `Proposes applying one to-do from the To-do list, by its id from seo.todos: tracking a keyword or question, a change to the Google Business Profile (needs it linked), or a post. ${waits} Undo is on the Action plan. Website fixes, links to add and listings are done by hand and can't be applied: give the member the steps (seo.site_audit_issue), and say they mark it done on Search → Actions → Action plan.`,
+  input: z.object({ todo: z.uuid().describe("The to-do's id, from seo.todos.") }),
   requires: tracks,
   effect: "propose",
   run: async (ctx, caller, input) => {
     await assertFeatureOn(ctx, caller.orgId, FEATURE);
     // A change to the Google Business Profile, or a post, needs `publish` too.
-    requireAllowed(caller, SEO, await actionFor(ctx, caller.orgId, input.suggestion));
-    const r = await proposeSuggestion(
-      ctx,
-      { organizationId: caller.orgId, userId: caller.userId, actorType: "assistant" },
-      input.suggestion,
-    );
+    requireAllowed(caller, SEO, await actionFor(ctx, caller.orgId, input.todo));
+    const r = await proposeTodo(ctx, { organizationId: caller.orgId, userId: caller.userId, actorType: "assistant" }, input.todo);
     return { taskId: r.id, applied: r.applied, title: r.title };
   },
 });
@@ -500,11 +496,11 @@ export const seoTools = [
   searchRankings,
   aiAnswers,
   competitors,
-  suggestions,
+  todos,
   siteAudit,
   siteAuditIssue,
   keyPages,
   trackKeyword,
   trackQuestion,
-  applySuggestion,
+  applyTodo,
 ];

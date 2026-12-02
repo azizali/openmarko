@@ -103,7 +103,7 @@ export const features = [
   },
   {
     title: "Automation that asks first",
-    body: "Scheduled runs, tasks with Apply and Undo, and an autopilot your customers control per action.",
+    body: "Scheduled runs, tasks with Apply and Undo, and an auto-apply your customers control per action.",
   },
 ];
 
@@ -166,7 +166,7 @@ export const faqs = [
   },
   {
     q: "Will you change anything without asking?",
-    a: "No. Every suggestion waits for you to apply it, and every applied change can be undone. Autopilot is off until you turn it on, one kind of change at a time.",
+    a: "No. Every to-do waits for you to apply it, and every applied change can be undone. Auto-apply is off until you turn it on, one kind of change at a time.",
   },
   {
     q: "Which AI assistants do you check?",

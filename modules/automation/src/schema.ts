@@ -86,7 +86,7 @@ export const tasks = automation.table(
     preview: jsonb("preview").$type<{ label: string; before?: string; after: string } | null>(),
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
     revert: jsonb("revert").$type<Record<string, unknown> | null>(),
-    autopilot: boolean("autopilot").notNull().default(false),
+    autoApply: boolean("autopilot").notNull().default(false),
     createdByType: text("created_by_type").notNull(), // 'member' | 'assistant' | 'system'
     createdBy: text("created_by"),
     appliedBy: text("applied_by"),

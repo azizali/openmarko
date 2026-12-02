@@ -17,8 +17,8 @@ Perplexity), who beats it keyword by keyword, and what to do next.
 
 Where the business stands overall is the app's **Dashboard** (`/`); `/seo` opens it. In the sidebar Search is three
 rows (ADR 0037): **Rankings**, where you stand and who beats you
-(Google Maps, Google search, AI answers, Competitors as tabs); **Actions**, what to change to move them (the **Action
-plan**, one queue of every suggestion from every source, and the **Site audit** that feeds it, with
+(Google Maps, Google search, AI answers, Competitors as tabs); **Improve**, what to change to move them (the **To-do
+list**, one queue of every to-do from every source, **Plays**, and the **Site audit** that feeds it, with
 its **Key pages**, as tabs); and Search settings. Built from the mock at `apps/mock/src/pages/seo`.
 
 ## Who uses it
@@ -41,9 +41,9 @@ changes what checks cost and links the Google Business Profile.
      are built from them; changing categories, areas or services offers **Update ideas**. **How it's checked** is
      folded to one line. **Looks right** saves the business and its checks; the picks are kept for the browser tab.
   3. **Connect**: optionally the Google Business Profile.
-  4. **Autopilot**: what Marko may do on its own, per action: tracking new keywords and questions (`seo.track`,
-     Autopilot by default) and changing the Google Business Profile and posting (`seo.publish`, Draft for me by default), each
-     Autopilot, Draft for me or Off (`PUT /autopilot`). Only members with Autopilot's Edit change them. **Start first
+  4. **Auto-apply**: what Marko may do on its own, per action: tracking new keywords and questions (`seo.track`,
+     Auto-apply by default) and changing the Google Business Profile and posting (`seo.publish`, Draft for me by default), each
+     Auto-apply, Draft for me or Off (`PUT /autoApply`). Only members with Auto-apply's Edit change them. **Start first
      check** switches at once to "Starting your first check": it saves the levels, keywords, questions and kept
      competitors together, then launches.
   Then the first check runs on the priority queue and the screen follows it to a first look, with **Open the
@@ -56,18 +56,18 @@ changes what checks cost and links the Google Business Profile.
   offers the step that fills it instead: Add keywords, Add questions, **Connect** (the Google Business Profile), Audit
   now, or Add your website. While the profile isn't linked, a row says "Connect Google to see clicks, calls and
   visits." with a **Google Business Profile** button; connecting signs in to Google if needed and opens Search
-  settings with the profile to pick (`?link=profile`). Under them, **What to do next** (the Action plan's first three,
-  with "All 12 actions" and the site's health in its line) and **Done this week** (what you or Autopilot did from the
-  Action plan in the last seven days, each with Undo), beside **Behind the numbers** (a section per check, titled
+  settings with the profile to pick (`?link=profile`). Under them, **What to do next** (the To-do list's first three,
+  with "All 12 actions" and the site's health in its line) and **Done this week** (what you or Auto-apply did from the
+  To-do list in the last seven days, each with Undo), beside **Behind the numbers** (a section per check, titled
   and with its columns named: the first keywords on Maps and search, each assistant, who leads each channel; then the
   Google Business Profile's results: calls, website clicks, direction requests, views, and the searches that showed
   it). The header has the Location switcher (with several) and Check now. While the first check runs, a card above
-  the figures shows it kind by kind (how many results are in, then the suggestions being written), and each figure
+  the figures shows it kind by kind (how many results are in, then the to-dos being written), and each figure
   still waiting for its first results says "Checking…" rather than offering a step. With none launched, it offers setup.
   Google's own marks (`components/GoogleMarks.tsx`) stand beside Google Business Profile wherever it's named, and are
   ready for Search Console and Analytics, which aren't connected yet.
-- **Google Maps ranking, Google search ranking and AI answers** end their header line with how many open suggestions would move
-  that check ("· 3 suggestions"), linking to them on the Action plan; there's no link when there are none. Each opens
+- **Google Maps ranking, Google search ranking and AI answers** end their header line with how many open to-dos would move
+  that check ("· 3 to-dos"), linking to them on the To-do list; there's no link when there are none. Each opens
   with a **scorecard** (`Scorecard` in `parts.tsx`): the dashboard's figure for that check, the same number, words,
   mark, colour and change in 30 days, so the page reads as that figure opened up; beside it the last 13 weeks as a bar
   a week in the check's colour (the `history` its results route returns), then what the figure is made of: every grid
@@ -119,38 +119,38 @@ changes what checks cost and links the Google Business Profile.
   (`/seo/competitors/:id`) opens on a tile per channel (how often they're ahead, in the channel's colour), then **They
   have, you don't**: their Google Business Profile beside yours (reviews, new
   reviews a month, rating, categories, a website, a claimed profile; a fact either side lacks is left out), each gap
-  with what to do about it and, for categories, the Action plan's fix when there is one; then **Where you're ahead**.
+  with what to do about it and, for categories, the To-do list's fix when there is one; then **Where you're ahead**.
   Counts are drawn as a pair of bars, them in the competitors' colour and you in the brand's. Under those, one card
   with a section per channel they show up in, their result beside yours for every keyword or question (the ones they
   win first, marked), each linking to that keyword's page (on Maps, drawn for them); their Google Business Profile is
   linked beside the badges when they have one. The comparison uses only what's already gathered; their service pages, posts and
   directory listings aren't compared, since that would need requests per competitor.
-- **Settings** (`/seo/settings`): one card of sections (business details; checks within the Plan, with the grid's shape and each assistant's mark; the Google Business Profile link; Autopilot, the same two choices as setup's step, saved as each is changed and applying to every Location; pause; remove), each with its one action, and the grid size and reach edited with the same map preview as setup. With two or more Locations, a list beside the settings picks which one you're viewing, and
+- **Settings** (`/seo/settings`): one card of sections (business details; checks within the Plan, with the grid's shape and each assistant's mark; the Google Business Profile link; Auto-apply, the same two choices as setup's step, saved as each is changed and applying to every Location; pause; remove), each with its one action, and the grid size and reach edited with the same map preview as setup. With two or more Locations, a list beside the settings picks which one you're viewing, and
   Select pauses, resumes or removes several together.
-- **Action plan** (`/seo/plan`): every open suggestion, most useful first, from every source: the site audit, key
+- **To-do list** (`/seo/plan`): every open to-do, most useful first, from every source: the site audit, key
   pages, the Google Business Profile (categories, description, posts), what to track, and where to get listed. Two filters: the check it should
   move (`?helps=maps|keywords|ai`, where each Rankings page's "· 3 actions" link lands; a site fix moving two checks
   shows under both) and where it came from (`?from=audit|key_pages|profile|tracking|listings`). Done in the last 30 days is
   listed under it, with Undo. The dashboard shows the first three.
 - **Site audit** (`/seo/site-audit`): one table of each kind of issue the latest audit of the Location's website found,
   worst first: severity, how many pages (or services, or AI crawlers) it's on, the change since the audit before, the
-  checks it holds back, and where its fix stands in the Action plan. The header's line is the site's health (0 to
+  checks it holds back, and where its fix stands in the To-do list. The header's line is the site's health (0 to
   100). An issue (`/seo/site-audit/:code`) shows why it matters, how to fix it with what to paste (local business
   markup built from the Location and its Google Business Profile, robots.txt lines, an llms.txt), since when it's been found,
   and every page it's on, with Mark as done. **Audit now** in the header crawls the site; scheduled cycles audit it
   once a week at most. A Location with no website has nothing to audit and says so.
 - **Key pages** (Site audit → Key pages, `/seo/site-audit?view=key-pages`): the pages of the website the Location most
   wants customers to land on, each for some tracked keywords (ADR 0038). One table: each key page, the keywords it's
-  for, how many of the site's pages link to it, and its links to add; a row opens the links to add as the Action plan
+  for, how many of the site's pages link to it, and its links to add; a row opens the links to add as the To-do list
   card (the pages to link from and the link to paste), with Change keywords and Remove. Below it, up to three
   suggested key pages (the page Google shows for a keyword no key page is for), each with Make it a key page or No.
   Add a key page opens a panel: the page (from the crawled ones, or typed) and the tracked keywords it's for. Until the
   audit has read the site's links it says so, with Audit now.
-- **Suggestions**, each saying what it was based on: add categories competitors ahead of you list; get listed on a site
+- **To-dos**, each saying what it was based on: add categories competitors ahead of you list; get listed on a site
   AI answers cite; track a keyword your profile is found for or a competitor ranks for; say your services in your
   description; track a "People also ask" question; post on your profile; fix the website (one per kind of error or
   warning the site audit found); link to a key page from the pages about its keywords. Applying one is an automation Task, so it shows in Activity and can be undone;
-  Autopilot can apply a kind on its own, except the ones done by hand (getting listed, fixing the website, adding links), which are
+  Auto-apply can apply a kind on its own, except the ones done by hand (getting listed, fixing the website, adding links), which are
   only ever marked done by a person.
 - **SEO costs** (Settings → App admin): this month's search-data spend per Organization, and each Location's monthly cost.
 
@@ -168,7 +168,7 @@ numbers as the pages, for members whose Role has SEO's View (ADR 0036, `modules/
 | `seo.search_rankings` | each search keyword: searches a month, position, change, who is first, map pack and AI Overview |
 | `seo.ai_answers` | each question per assistant: named or not, who else is named, which sites are cited |
 | `seo.competitors` | who is ahead on a channel, and on how many keywords |
-| `seo.suggestions` | the Action plan: open suggestions, with every ranking they'd improve, where they came from, and why |
+| `seo.todos` | the To-do list: open to-dos, with every ranking they'd improve, where they came from, and why |
 | `seo.site_audit` | the website's health and each kind of issue, with how many pages, what it holds back, and its plan state |
 | `seo.site_audit_issue` | one issue: why it matters, the steps, what to paste, and its pages |
 | `seo.key_pages` | each key page: its keywords, pages linking to it, and its links to add; and the pages suggested as key pages |
@@ -177,25 +177,25 @@ A tool works on the business it's asked about (by name), else the one on the mem
 only one; with several and none named, it asks which.
 
 Three tools change things, for members with SEO's Track. Each proposes an automation Task and changes nothing
-itself: Autopilot for the action applies it at once, or it waits for Apply (in the chat's card, on Automation, or on
-the Action plan), and it can be undone.
+itself: Auto-apply for the action applies it at once, or it waits for Apply (in the chat's card, on Automation, or on
+the To-do list), and it can be undone.
 
 | Tool | Proposes |
 |---|---|
 | `seo.track_keyword` | tracking a keyword on Google Maps and Google search (refused when it's tracked already) |
 | `seo.track_question` | asking the AI assistants a question (refused when it's asked already) |
-| `seo.apply_suggestion` | applying a suggestion by its id; a Google Business Profile change or post also needs Publish |
+| `seo.apply_todo` | applying a to-do by its id; a Google Business Profile change or post also needs Publish |
 
 Website fixes, links to add and listings are done by hand, so the assistant can't apply them: it gives the steps and says to mark
-it done on the Action plan. However a suggestion's Task is applied or undone (the Action plan, Automation, the chat),
-the suggestion follows it: applied, or back in the list. Asking twice for the same suggestion returns the Task
+it done on the To-do list. However a to-do's Task is applied or undone (the To-do list, Automation, the chat),
+the to-do follows it: applied, or back in the list. Asking twice for the same to-do returns the Task
 already waiting.
 
-## How suggestions are made
+## How to-dos are made
 
 No model writes them: everything is rules and templates over data the providers return, so it is predictable and cheap.
 This is where to improve it. Code: `modules/seo/src/onboarding/service.ts` (Setup) and
-`modules/seo/src/suggestions/generate.ts` (after every check).
+`modules/seo/src/todos/generate.ts` (after every check).
 
 **Two different things, kept apart.** *Categories* are a finite list Google defines ("Dentist", "Cosmetic dentist"); a
 business lists one primary and some additional ones, and a category can be applied to its profile. *Keywords* are
@@ -243,7 +243,7 @@ launch, so Back and on again keeps it.
 it's no longer tracked and stops counting against the Plan. Stopping a keyword or a question happens at once with an
 **Undo** in the message, rather than an "Are you sure?".
 
-**After every check** (each suggestion states its evidence and has a fingerprint, so one applied, dismissed or made
+**After every check** (each to-do states its evidence and has a fingerprint, so one applied, dismissed or made
 pointless never returns):
 
 | Rule | Reads | Suggests |
@@ -252,15 +252,18 @@ pointless never returns):
 | listing | AI answers keep citing a directory | get listed there |
 | keyword | what your profile is found for, or a competitor's site ranks for | track the keyword |
 | description | the profile's description misses tracked services | say them (profile change) |
+| services | services you offer that the profile's Services list lacks | list them, each with a description (profile change) |
 | question | Google's "People also ask" for your keywords | track the question |
 | post | no post on the profile in a month | post |
 | site | the latest site audit's errors and warnings | fix the website, one per kind of issue |
 | link | the key pages, and the latest crawl's pages and links | add links to a key page |
 
+The rules are the app's **plays**; [plays.md](plays.md) lists them all, built and planned, and says how to add one.
+
 A **site fix** is about the customer's own website, so the app can't make it: it carries the steps and what to paste,
 and applying it marks it done. Its fingerprint names the audit where the issue's current run of audits began: while
-audits keep finding it, it's one suggestion (an open one takes the latest counts); when an audit no longer finds it, an
-open one expires; if it comes back later, that's a new suggestion, even if the old one was marked done.
+audits keep finding it, it's one to-do (an open one takes the latest counts); when an audit no longer finds it, an
+open one expires; if it comes back later, that's a new to-do, even if the old one was marked done.
 
 A **link to add** (`key-pages/logic.ts`, pure) is per key page. The pages to link from (three at most, the most
 linked-to first) are the live pages about one of its keywords that don't link to it yet, and the words to link with
@@ -300,8 +303,8 @@ the Site audit (and its Key pages) asks for it outright. Check now elsewhere che
   keyword. They would feed the `keyword` rule, and replace the guessed seeds with the site's own queries.
 - Read Google's category list from the Business Profile API (`categories.list`) instead of DataForSEO, once the Google
   Cloud project has access to it.
-- A model to word questions and services from the full profile (`llm.complete`), and to rank suggestions.
-- Use the saved categories and cities in suggestions (Setup and Settings already do).
+- A model to word questions and services from the full profile (`llm.complete`), and to rank to-dos.
+- Use the saved categories and cities in to-dos (Setup and Settings already do).
 
 ## How it connects
 
@@ -309,7 +312,7 @@ the Site audit (and its Key pages) asks for it outright. Check now elsewhere che
   (stubs until set live in Admin → Connections; DataForSEO also gives the business's full profile, `places.details`); `GOOGLE_CLIENT_ID`/`SECRET` with Business Profile API access for live
   profile changes (without them, connecting Google makes a stub).
 - **Feeds:** Activity (every change), automation Runs (every check cycle, with its cost), automation Tasks (applied
-  suggestions).
+  to-dos).
 - **Turned off:** the SEO pages leave the bundle and the sidebar; its routes, jobs and tables are gone.
 
 ## What's live and what's stubbed

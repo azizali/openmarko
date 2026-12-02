@@ -1,4 +1,4 @@
-// The Action plan (/seo/plan): everything that should move the Location's rankings, best first, from every source:
+// The To-do list (/seo/plan): everything that should move the Location's rankings, best first, from every source:
 // the site audit, the Google Business Profile (categories, description, posts), what to track, and where to get listed. Two
 // filters narrow it: the check an action should move (`?helps=`, where each Rankings page's "· 3 actions" link
 // lands) and where it came from. What was done in the last 30 days is listed under it, with Undo.
@@ -20,7 +20,7 @@ const sourceOrder: Source[] = ["audit", "key_pages", "profile", "tracking", "lis
 export default function Plan() {
   const { orgId, location } = useSeo();
   const [params, setParams] = useSearchParams();
-  const plan = useLoad(() => locationApi(orgId, location.id).suggestions.get(), [orgId, location.id]);
+  const plan = useLoad(() => locationApi(orgId, location.id).todos.get(), [orgId, location.id]);
   // Actions are written when a cycle ends, an audit's included.
   useAfterCheck(everyKind, plan.reload);
 
@@ -53,12 +53,12 @@ export default function Plan() {
             : "What should move your rankings, most useful first."
         }
       />
-      <LoadError what="the Action plan">{plan.error}</LoadError>
+      <LoadError what="the To-do list">{plan.error}</LoadError>
       {plan.data && (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
             <Segmented<HelpsFilter>
-              label="Actions for"
+              label="To-dos for"
               value={helps}
               onChange={(v) => set("helps", v)}
               options={[
@@ -70,7 +70,7 @@ export default function Plan() {
             />
             {sources.length > 1 && (
               <Segmented<SourceFilter>
-                label="Actions from"
+                label="To-dos from"
                 value={from}
                 onChange={(v) => set("from", v)}
                 options={[

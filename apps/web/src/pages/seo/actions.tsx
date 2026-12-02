@@ -1,4 +1,4 @@
-// Actions: the suggestions every Improve tool writes, as cards to act on. The Action plan (/seo/plan) lists them all
+// Actions: the to-dos every Improve tool writes, as cards to act on. The To-do list (/seo/plan) lists them all
 // with filters; the overview shows the first few. Each card says what to do, why, which checks it should move and
 // where it came from, and is applied with its button right on the card. One done by hand (a listing, a site fix, links) is
 // marked done instead. An applied one stays in place saying so, with Undo, and is listed under Done from the next visit.
@@ -8,16 +8,16 @@ import { Check, ChevronRight, Copy } from "lucide-react";
 import { Badge, Button, Card, Textarea, cn } from "../../components/ui";
 import { Feedback, useFeedback, useToast } from "../../components/Feedback";
 import { fmtDate, messageOf } from "../../lib/api";
-import { seoApi, type Suggestion } from "./api";
+import { seoApi, type Todo } from "./api";
 import { CheckIcon } from "./parts";
 import { useSeo, useSeoHref, useSeoNavigate } from "./Seo";
 
 export type Helps = "maps" | "keywords" | "ai";
-export type Source = Suggestion["source"];
+export type Source = Todo["source"];
 
 /** Where an action should move you, as its card says it: "for Google Maps and AI answers". */
 export const helpsNames: Record<Helps, string> = { maps: "Google Maps", keywords: "Google search", ai: "AI answers" };
-/** Where actions come from, as the Action plan's filter names them. */
+/** Where actions come from, as the To-do list's filter names them. */
 export const sourceNames: Record<Source, string> = {
   audit: "Site audit",
   profile: "Google Business Profile",
@@ -71,34 +71,34 @@ const kinds: Record<string, { label: string; action: string; done: string; needs
     needs: "track",
   },
 };
-export const kindOf = (s: Suggestion) => kinds[s.kind] ?? kinds.listing!;
+export const kindOf = (s: Todo) => kinds[s.kind] ?? kinds.listing!;
 
 const list = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 /** "Google Maps and AI answers": every check an action should move. */
-export const helpsLine = (s: Suggestion) => list(s.helpsAll.map((h) => helpsNames[h as Helps] ?? h));
+export const helpsLine = (s: Todo) => list(s.helpsAll.map((h) => helpsNames[h as Helps] ?? h));
 
 /**
  * Actions as cards, keeping the ones applied on this visit where they were (saying what happened, with Undo) instead of
  * jumping to Done. `empty` is what to say when none are shown.
  */
-export function ActionList({ open, onChange, empty }: { open: Suggestion[]; onChange: () => Promise<void>; empty: ReactNode }) {
-  const [settled, setSettled] = useState<Record<string, { s: Suggestion; at: number }>>({});
-  const shown: { s: Suggestion; applied: boolean }[] = open.filter((s) => !settled[s.id]).map((s) => ({ s, applied: false }));
+export function ActionList({ open, onChange, empty }: { open: Todo[]; onChange: () => Promise<void>; empty: ReactNode }) {
+  const [settled, setSettled] = useState<Record<string, { s: Todo; at: number }>>({});
+  const shown: { s: Todo; applied: boolean }[] = open.filter((s) => !settled[s.id]).map((s) => ({ s, applied: false }));
   for (const { s, at } of Object.values(settled).toSorted((a, b) => a.at - b.at))
     shown.splice(Math.min(at, shown.length), 0, { s, applied: true });
 
-  const applied = async (s: Suggestion) => {
+  const applied = async (s: Todo) => {
     setSettled((m) => ({ ...m, [s.id]: { s, at: shown.findIndex((x) => x.s.id === s.id) } }));
     await onChange();
   };
-  const undone = async (s: Suggestion) => {
+  const undone = async (s: Todo) => {
     setSettled((m) => Object.fromEntries(Object.entries(m).filter(([id]) => id !== s.id)));
     await onChange();
   };
   return (
     <div className="space-y-3">
       {shown.map(({ s, applied: isApplied }) => (
-        <SuggestionCard key={s.id} s={s} applied={isApplied} onApplied={applied} onUndone={undone} onChange={onChange} />
+        <TodoCard key={s.id} s={s} applied={isApplied} onApplied={applied} onUndone={undone} onChange={onChange} />
       ))}
       {shown.length === 0 && <Card className="text-center">{empty}</Card>}
     </div>
@@ -110,17 +110,17 @@ export function ActionList({ open, onChange, empty }: { open: Suggestion[]; onCh
  * to edit before it goes out; a site fix's steps and what to paste) opens under Details. Once applied it says so in
  * place, with Undo.
  */
-function SuggestionCard({
+function TodoCard({
   s,
   applied,
   onApplied,
   onUndone,
   onChange,
 }: {
-  s: Suggestion;
+  s: Todo;
   applied: boolean;
-  onApplied: (s: Suggestion) => Promise<void>;
-  onUndone: (s: Suggestion) => Promise<void>;
+  onApplied: (s: Todo) => Promise<void>;
+  onUndone: (s: Todo) => Promise<void>;
   onChange: () => Promise<void>;
 }) {
   const { orgId, location, can } = useSeo();
@@ -134,7 +134,7 @@ function SuggestionCard({
   const [busy, setBusy] = useState(false);
   const allowed = can(k.needs);
   const blocked = s.needsProfile && !location.profileLinked;
-  const one = seoApi(orgId).suggestions({ suggestionId: s.id });
+  const one = seoApi(orgId).todos({ todoId: s.id });
 
   const act = async (what: "apply" | "dismiss") => {
     setBusy(true);
@@ -263,12 +263,17 @@ function HelpsIcon({ helps }: { helps: string }) {
   return <CheckIcon check={helps in helpsNames ? (helps as Helps) : "maps"} size={13} />;
 }
 
-type ProfileChange = { field: "categories"; before: string[]; after: string[] } | { field: "description"; before: string; after: string };
+type Service = { label: string; description: string };
+type ProfileChange =
+  | { field: "categories"; before: string[]; after: string[] }
+  | { field: "description"; before: string; after: string }
+  | { field: "services"; before: Service[]; after: Service[] };
 
-const shown = (v: string | string[]) => (Array.isArray(v) ? v.join(", ") : v) || "Nothing yet";
+const shown = (v: string | string[] | Service[]) =>
+  (Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : x.label)).join(", ") : v) || "Nothing yet";
 
 function BeforeAfter({ payload }: { payload: ProfileChange }) {
-  const label = payload.field === "categories" ? "Categories" : "Description";
+  const label = { categories: "Categories", services: "Services", description: "Description" }[payload.field];
   return (
     <div className="mt-4 grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
       <div>
@@ -377,14 +382,14 @@ export function Snippet({ label, text }: { label: string; text: string }) {
 }
 
 /** What was done in the last 30 days, each with Undo. */
-/** What was done, with Undo. `title` names the list (the Action plan's "Done (3)"); `empty` stands in for an empty one. */
+/** What was done, with Undo. `title` names the list (the To-do list's "Done (3)"); `empty` stands in for an empty one. */
 export function DoneList({
   done,
   onChange,
   title = `Done (${done.length})`,
   empty,
 }: {
-  done: Suggestion[];
+  done: Todo[];
   onChange: () => Promise<void>;
   title?: ReactNode;
   empty?: ReactNode;
@@ -392,9 +397,9 @@ export function DoneList({
   const { orgId, can } = useSeo();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
-  const undo = async (s: Suggestion) => {
+  const undo = async (s: Todo) => {
     setBusy(s.id);
-    const r = await seoApi(orgId).suggestions({ suggestionId: s.id }).undo.post();
+    const r = await seoApi(orgId).todos({ todoId: s.id }).undo.post();
     setBusy(null);
     if (r.error) return toast.error(messageOf(r.error), "Could not undo");
     toast.success("Undone", s.title);

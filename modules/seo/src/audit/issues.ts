@@ -6,7 +6,7 @@
 // missing title on 40 pages is one fix (a template), not 40. Errors cost 10, warnings 4, notices 1.
 
 import type { AuditPage, AuditResult } from "@app/integrations";
-import type { Helps } from "../suggestions/kinds";
+import type { Helps } from "../todos/kinds";
 
 export type Severity = "error" | "warning" | "notice";
 export type IssueGroup = "local" | "ai" | "crawl" | "onpage" | "speed";

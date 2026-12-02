@@ -1,6 +1,6 @@
 // Site audit → Key pages (/seo/site-audit?view=key-pages): the pages the Location most wants customers to land on,
 // each for some tracked keywords, and the links other pages should add to them. One table, a row per key page (its
-// keywords, how many pages link to it, the links to add); a row opens what to do about it, as the Action plan card.
+// keywords, how many pages link to it, the links to add); a row opens what to do about it, as the To-do list card.
 // Below, up to three pages worth making key pages, from the page Google shows for a keyword: accept or turn down.
 // A member adds or changes one in a side panel. Everything is read from the site audit's crawl.
 import { ChevronRight, Plus } from "lucide-react";
@@ -68,7 +68,7 @@ export default function KeyPages() {
           <p className="text-[14px] font-medium">No key pages yet</p>
           <p className="mt-1 text-[13px] text-muted">
             {data.ideas.length
-              ? "Start with the suggestions below, or add one."
+              ? "Start with the to-dos below, or add one."
               : "Add the pages that sell what you do: a service, booking, a price list."}
           </p>
         </Card>
@@ -164,7 +164,7 @@ function ToAddState({ k }: { k: KeyPage }) {
   return <span className="text-[12.5px] text-good">None needed</span>;
 }
 
-/** What to do about one key page: its links to add (the Action plan card), else why there are none. */
+/** What to do about one key page: its links to add (the To-do list card), else why there are none. */
 function KeyPageDetail({
   k,
   manage,

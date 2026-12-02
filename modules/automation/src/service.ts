@@ -145,28 +145,28 @@ export async function advanceSchedule(ctx: AppContext, s: typeof schedules.$infe
     .where(eq(schedules.id, s.id));
 }
 
-// ---------- Autopilot (ADR 0005) ----------
+// ---------- Auto-apply (ADR 0005) ----------
 
-export const autopilotLevels = ["off", "ask", "on"] as const;
-export type AutopilotLevel = (typeof autopilotLevels)[number];
+export const autoApplyLevels = ["off", "ask", "on"] as const;
+export type AutoApplyLevel = (typeof autoApplyLevels)[number];
 /** Per action, what the assistant may do alone. Declared in the module's manifest. */
-export const autopilotSchema = z.record(z.string(), z.enum(autopilotLevels));
+export const autoApplySchema = z.record(z.string(), z.enum(autoApplyLevels));
 
 /** Per action, what the assistant may do alone. Default: ask first. */
-export async function autopilotFor(ctx: AppContext, orgId: string, action: string): Promise<AutopilotLevel> {
-  const s = await readSetting<Record<string, AutopilotLevel>>(ctx, "organization", orgId, "autopilot");
+export async function autoApplyFor(ctx: AppContext, orgId: string, action: string): Promise<AutoApplyLevel> {
+  const s = await readSetting<Record<string, AutoApplyLevel>>(ctx, "organization", orgId, "autopilot");
   return s?.value[action] ?? "ask";
 }
 
 /** Every action's level that's been set; an action left out asks first. */
-export async function readAutopilot(ctx: AppContext, orgId: string): Promise<Record<string, AutopilotLevel>> {
-  const s = await readSetting<Record<string, AutopilotLevel>>(ctx, "organization", orgId, "autopilot");
+export async function readAutoApply(ctx: AppContext, orgId: string): Promise<Record<string, AutoApplyLevel>> {
+  const s = await readSetting<Record<string, AutoApplyLevel>>(ctx, "organization", orgId, "autopilot");
   return s?.value ?? {};
 }
 
 /** Sets what the assistant may do alone for one action, keeping the others. */
-export async function setAutopilot(ctx: AppContext, orgId: string, action: string, level: AutopilotLevel, by: string | null) {
-  const levels = { ...(await readAutopilot(ctx, orgId)), [action]: level };
+export async function setAutoApply(ctx: AppContext, orgId: string, action: string, level: AutoApplyLevel, by: string | null) {
+  const levels = { ...(await readAutoApply(ctx, orgId)), [action]: level };
   await writeSetting(ctx, "organization", orgId, "autopilot", levels, { by });
   return levels;
 }
@@ -215,11 +215,11 @@ export type TaskInput = {
 
 /**
  * Proposes a task. A second proposal for the same source while one is still open returns the open task.
- * If Autopilot is On for this action, the task is applied straight away and logged.
+ * If Auto-apply is On for this action, the task is applied straight away and logged.
  */
 export async function proposeTask(ctx: AppContext, input: TaskInput): Promise<{ id: string; applied: boolean }> {
   executorFor(input.kind);
-  const level = await autopilotFor(ctx, input.organizationId, input.action);
+  const level = await autoApplyFor(ctx, input.organizationId, input.action);
   const id = newId();
   const [row] = await ctx.db
     .insert(tasks)
@@ -239,7 +239,7 @@ export async function proposeTask(ctx: AppContext, input: TaskInput): Promise<{ 
       sourceId: input.sourceId ?? null,
       preview: input.preview ?? null,
       payload: input.payload,
-      autopilot: level === "on",
+      autoApply: level === "on",
       createdByType: input.createdByType,
       createdBy: input.createdBy ?? null,
     })

@@ -77,7 +77,7 @@ function MapsList() {
       <SeoHeader
         tab="maps"
         sub={`Your rank from ${location.gridSize * location.gridSize} spots within ${miles(location.gridRadiusM)}, as a customer searching there sees it.`}
-        suggestions="maps"
+        todos="maps"
         actions={can("track") && <NewButton onClick={() => setAdding(true)}>Add keywords</NewButton>}
       />
       {summary.error ? (

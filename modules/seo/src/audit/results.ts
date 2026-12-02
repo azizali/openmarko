@@ -1,12 +1,12 @@
 // What the Site audit pages read (/seo/site-audit and /seo/site-audit/:code): the latest audit of a Location's
-// website against the one before it, each kind of issue with its fix and where it stands in the Action plan, and the
+// website against the one before it, each kind of issue with its fix and where it stands in the To-do list, and the
 // pages each issue was found on. Reads only: filing writes these tables (checks/file-audit.ts). Kept as services so
 // the assistant's tools can read the same thing.
 
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { notFound, type AppContext, type Db } from "@app/kernel";
 import { getLocation, type LocationRow } from "../locations/service";
-import { auditIssues, auditPages, places, siteAudits, suggestions, websites } from "../schema";
+import { auditIssues, auditPages, places, siteAudits, todos, websites } from "../schema";
 import { fixFor, type FixFacts } from "./fixes";
 import { groupNames, issueOf, issues, sortFindings, type IssueCode, type IssueInfo } from "./issues";
 
@@ -37,18 +37,18 @@ export async function fixFactsFor(db: Db, l: LocationRow, homeUrl: string | null
   };
 }
 
-/** Where each kind of issue stands in the Action plan: its newest site fix suggestion. */
+/** Where each kind of issue stands in the To-do list: its newest site fix to-do. */
 async function plannedFixes(db: Db, locationId: string) {
   const rows = await db
     .select({
-      id: suggestions.id,
-      status: suggestions.status,
-      code: sql<string>`${suggestions.payload}->>'code'`,
-      decidedAt: suggestions.decidedAt,
+      id: todos.id,
+      status: todos.status,
+      code: sql<string>`${todos.payload}->>'code'`,
+      decidedAt: todos.decidedAt,
     })
-    .from(suggestions)
-    .where(and(eq(suggestions.locationId, locationId), eq(suggestions.kind, "site_fix")))
-    .orderBy(desc(suggestions.createdAt));
+    .from(todos)
+    .where(and(eq(todos.locationId, locationId), eq(todos.kind, "site_fix")))
+    .orderBy(desc(todos.createdAt));
   const byCode = new Map<string, (typeof rows)[number]>();
   for (const r of rows) if (!byCode.has(r.code)) byCode.set(r.code, r);
   return byCode;
@@ -91,7 +91,7 @@ export async function auditPage(ctx: AppContext, orgId: string, locationId: stri
       items: f.items,
       /** How many there were in the audit before; null when it wasn't found then (or there was none). */
       countBefore: before ? (was?.count ?? 0) : null,
-      fix: fix ? { suggestionId: fix.id, state: stateOf(fix.status) } : null,
+      fix: fix ? { todoId: fix.id, state: stateOf(fix.status) } : null,
     };
   });
   return {
@@ -173,7 +173,7 @@ export async function auditIssue(ctx: AppContext, orgId: string, locationId: str
     /** Null when the latest audit didn't find it: fixed. */
     found: finding ? { count: finding.count, items: finding.items, since } : null,
     fix: fixFor(code as IssueCode, finding?.items ?? [], facts),
-    planned: planned ? { suggestionId: planned.id, state: stateOf(planned.status), decidedAt: planned.decidedAt } : null,
+    planned: planned ? { todoId: planned.id, state: stateOf(planned.status), decidedAt: planned.decidedAt } : null,
     pages,
   };
 }

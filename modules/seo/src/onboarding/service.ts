@@ -68,7 +68,7 @@ export type Details = {
 
 /**
  * The business's full profile, and what to offer from it. Costs one request, so the screen asks once per draft. The
- * categories found are kept on the business, so later suggestions compare against the whole list. Without a
+ * categories found are kept on the business, so later to-dos compare against the whole list. Without a
  * details provider the setup still works, from the one category Google Places gave.
  */
 export async function detailsFor(ctx: AppContext, orgId: string, locationId: string): Promise<Details> {
@@ -276,7 +276,7 @@ export type Progress = {
   checks: { kind: string; status: string; calls: number; received: number }[];
 };
 
-/** How far a Run's checks have got, and whether it's done (suggestions included): for the Launch screen. */
+/** How far a Run's checks have got, and whether it's done (to-dos included): for the Launch screen. */
 export async function progressOf(ctx: AppContext, orgId: string, locationId: string, runId: string): Promise<Progress> {
   await getLocation(ctx, orgId, locationId);
   const rows = await ctx.db
@@ -288,7 +288,7 @@ export async function progressOf(ctx: AppContext, orgId: string, locationId: str
     })
     .from(checks)
     .where(and(eq(checks.runId, runId), eq(checks.locationId, locationId)));
-  // Finished when the Run is: that's after the last check is filed and the suggestions are written.
+  // Finished when the Run is: that's after the last check is filed and the to-dos are written.
   const [run] = await ctx.db
     .select({ finishedAt: automationSchema.runs.finishedAt })
     .from(automationSchema.runs)

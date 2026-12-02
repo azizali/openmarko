@@ -1,14 +1,12 @@
 // The app shell: a sidebar with the Organization switcher and the pages the enabled modules add, a command palette
 // (⌘K), the assistant (⌘J), the theme toggle, and the page area. Pages a Role can't see, or a module that's off, never
 // show. On wide screens the sidebar narrows to icons (⌘\ or its button) and remembers it.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import {
   BarChart3,
   BookOpen,
-  Bot,
   Check,
-  ChevronRight,
   ChevronsUpDown,
   CornerDownLeft,
   LayoutGrid,
@@ -22,7 +20,6 @@ import {
   PanelLeftOpen,
   Plus,
   Search,
-  SearchCheck,
   Settings,
   Sparkles,
   Sun,
@@ -44,25 +41,14 @@ type Icon = ComponentType<{
   strokeWidth?: number;
   className?: string;
 }>;
-/**
- * Pages listed together. A group is an expandable parent row by default; a `section` is always open instead, its pages
- * under a small label, for a group that is most of what the app is.
- */
-type NavGroupInfo = { label: string; icon: Icon; section?: boolean };
-const aiGroup: NavGroupInfo = { label: "AI", icon: Bot };
-const seoGroup: NavGroupInfo = {
-  label: "Search",
-  icon: SearchCheck,
-  section: true,
-};
 export type NavItem = {
+  /** Listed under this small heading in the sidebar, with the entries that follow it that share it. */
+  section?: string;
   /** The feature switch (app.config.ts) that shows or hides this entry. */
   feature?: string;
   to: string;
   label: string;
   icon: Icon;
-  /** Listed under this expandable parent in the sidebar. */
-  group?: NavGroupInfo;
   /**
    * The pages this entry stands for, shown as tabs on them (Rankings: Google Maps, Google search…). The entry is the
    * current one on any of them, and each is offered by name in the command palette.
@@ -76,7 +62,7 @@ export type NavItem = {
 /** Every page in the app. Optional modules add theirs only when the build has them. */
 export const nav: NavItem[] = [
   { to: "/", label: "Dashboard", icon: LayoutGrid },
-  // Search (the SEO module), for the Location chosen on the page (where it stands overall is the Dashboard): Rankings, where you stand and who beats
+  // The SEO module, for the Location chosen on the page (where it stands overall is the Dashboard): Rankings, where you stand and who beats
   // you; Actions, what to change to move them; and its settings. Rankings and Actions are one entry each, their pages
   // tabs on the page (ADR 0037), so the sidebar stays four rows however many tools Actions grows.
   ...(modules.seo
@@ -95,10 +81,11 @@ export const nav: NavItem[] = [
           ],
           [
             "/seo/plan",
-            "Actions",
+            "Improve",
             ListTodo,
             [
-              ["/seo/plan", "Action plan"],
+              ["/seo/plan", "To-do list"],
+              ["/seo/plays", "Plays"],
               ["/seo/site-audit", "Site audit"],
             ],
           ],
@@ -108,7 +95,6 @@ export const nav: NavItem[] = [
         to,
         label,
         icon,
-        group: seoGroup,
         within: within?.map(([t, l]) => ({ to: t, label: l })),
         feature: "seo",
         when: (can) => can("seo", "view"),
@@ -125,14 +111,14 @@ export const nav: NavItem[] = [
         } satisfies NavItem,
       ]
     : []),
-  // One group: a Widget answers from the Knowledge bases attached to it.
+  // A Widget answers from the Knowledge bases attached to it.
   ...(modules.ai
     ? [
         {
           to: "/widgets",
           label: "Widgets",
           icon: MessagesSquare,
-          group: aiGroup,
+          section: "AI",
           feature: "assistant",
           when: (can) => can("ai", "configure"),
         } satisfies NavItem,
@@ -144,7 +130,7 @@ export const nav: NavItem[] = [
           to: "/knowledge",
           label: "Knowledge base",
           icon: BookOpen,
-          group: aiGroup,
+          section: "AI",
           feature: "knowledge",
           when: (can) => can("knowledge", "view"),
         } satisfies NavItem,
@@ -194,15 +180,6 @@ function useNarrowSidebar() {
   return [narrow, toggle] as const;
 }
 
-const groupKey = (label: string) => `nav-group-${label}`;
-function storedOpen(label: string) {
-  try {
-    return localStorage.getItem(groupKey(label)) !== "closed";
-  } catch {
-    return true; // storage blocked: expanded, the default
-  }
-}
-
 /** A row in the narrow sidebar: just the icon, its name in the tooltip (RailTips) and for screen readers. */
 const narrowRow = (active: boolean) => cn(navRow(active), "w-9 justify-center px-0 pointer-coarse:w-9");
 
@@ -212,81 +189,12 @@ function SidebarLink({ item, path, narrow }: { item: NavItem; path: string; narr
     <Link
       to={item.to}
       aria-current={here ? "page" : undefined}
-      {...(narrow ? railTip(item.label, { group: item.group?.label }) : {})}
+      {...(narrow ? railTip(item.label) : {})}
       className={narrow ? narrowRow(here) : navRow(here)}
     >
       <item.icon size={15} strokeWidth={1.75} className="shrink-0" />
       <span className={narrow ? "sr-only" : "flex-1 truncate"}>{item.label}</span>
     </Link>
-  );
-}
-
-/** A group in the narrow sidebar: its pages as icons, set apart by a rule instead of a label; their tooltips name it. */
-function NarrowGroup({ info, items, path }: { info: NavGroupInfo; items: NavItem[]; path: string }) {
-  return (
-    <div role="group" aria-label={info.label} className="my-1 flex flex-col items-center gap-px border-y border-line py-1">
-      {items.map((n) => (
-        <SidebarLink key={n.to} item={n} path={path} narrow />
-      ))}
-    </div>
-  );
-}
-
-/** A parent row that expands to its pages. It remembers being collapsed, and opens when you arrive on one of its pages. */
-function NavGroup({ info, items, path }: { info: NavGroupInfo; items: NavItem[]; path: string }) {
-  const [open, setOpen] = useState(() => storedOpen(info.label));
-  const here = items.some((n) => onPath(path, n.to));
-  useEffect(() => {
-    if (here) setOpen(true);
-  }, [here]);
-  const toggle = () => {
-    setOpen(!open);
-    try {
-      localStorage.setItem(groupKey(info.label), open ? "closed" : "open");
-    } catch {
-      // storage blocked: it just won't be remembered
-    }
-  };
-  return (
-    <div>
-      {/* While collapsed, the parent stands in for the page you're on. */}
-      <button type="button" onClick={toggle} aria-expanded={open} className={cn(navRow(here && !open), "w-full text-left")}>
-        <info.icon size={15} strokeWidth={1.75} className="shrink-0" />
-        <span className="flex-1 truncate">{info.label}</span>
-        <ChevronRight size={13} className={cn("shrink-0 text-subtle transition-transform duration-200", open && "rotate-90")} />
-      </button>
-      <div className={cn("grid transition-[grid-template-rows] duration-200 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
-        <div className="min-h-0 overflow-hidden" inert={!open}>
-          <div className="mt-px ml-[15px] flex flex-col gap-px border-l border-line pl-2">
-            {items.map((n) => (
-              <Link
-                key={n.to}
-                to={n.to}
-                aria-current={onPath(path, n.to) ? "page" : undefined}
-                className={cn(navRow(onPath(path, n.to)), "focus-visible:-outline-offset-2")}
-              >
-                <span className="flex-1 truncate">{n.label}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** An always-open group: a small label, then its pages with their icons. */
-function NavSection({ info, items, path }: { info: NavGroupInfo; items: NavItem[]; path: string }) {
-  const id = `nav-section-${info.label.replace(/\W+/g, "-").toLowerCase()}`;
-  return (
-    <div role="group" aria-labelledby={id} className="my-3 flex flex-col gap-px first:mt-0 last:mb-0">
-      <div id={id} className="px-2 pb-1 text-[11px] font-medium tracking-[0.06em] text-subtle uppercase">
-        {info.label}
-      </div>
-      {items.map((n) => (
-        <SidebarLink key={n.to} item={n} path={path} />
-      ))}
-    </div>
   );
 }
 
@@ -621,14 +529,14 @@ export default function Layout() {
       </div>
       <OrgSwitcher />
       <nav className="mt-1 flex flex-1 flex-col gap-px overflow-y-auto" aria-label="Main">
-        {pages.map((n, i) => {
-          if (n.group && pages[i - 1]?.group === n.group) return null; // listed with the first of its group
-          if (n.group?.section)
-            return <NavSection key={n.group.label} info={n.group} items={pages.filter((p) => p.group === n.group)} path={loc.pathname} />;
-          if (n.group)
-            return <NavGroup key={n.group.label} info={n.group} items={pages.filter((p) => p.group === n.group)} path={loc.pathname} />;
-          return <SidebarLink key={n.to} item={n} path={loc.pathname} />;
-        })}
+        {pages.map((n, i) => (
+          <Fragment key={n.to}>
+            {n.section && pages[i - 1]?.section !== n.section && (
+              <div className="mt-3 px-2 pb-1 text-[11px] font-medium tracking-[0.06em] text-subtle uppercase">{n.section}</div>
+            )}
+            <SidebarLink item={n} path={loc.pathname} />
+          </Fragment>
+        ))}
       </nav>
       <div className="flex flex-col gap-1 border-t border-line pt-2">
         {foot.map((n) => (
@@ -682,12 +590,12 @@ export default function Layout() {
         </button>
       )}
       <nav className="mt-1 flex w-full flex-1 flex-col items-center gap-px overflow-y-auto border-t border-line pt-2" aria-label="Main">
-        {pages.map((n, i) => {
-          if (n.group && pages[i - 1]?.group === n.group) return null;
-          if (n.group)
-            return <NarrowGroup key={n.group.label} info={n.group} items={pages.filter((p) => p.group === n.group)} path={loc.pathname} />;
-          return <SidebarLink key={n.to} item={n} path={loc.pathname} narrow />;
-        })}
+        {pages.map((n, i) => (
+          <Fragment key={n.to}>
+            {n.section && pages[i - 1]?.section !== n.section && <div role="separator" className="my-1 w-5 border-t border-line" />}
+            <SidebarLink item={n} path={loc.pathname} narrow />
+          </Fragment>
+        ))}
       </nav>
       <div className="flex w-full flex-col items-center gap-1 border-t border-line pt-2">
         {foot.map((n) => (

@@ -1,24 +1,25 @@
-// Writes a Location's suggestions after each check cycle. Every rule reads data the checks already gathered and
-// says what it was based on (`evidence`); each suggestion has a fingerprint, so one that was applied, dismissed or
+// Writes a Location's to-dos after each check cycle. Every rule reads data the checks already gathered and
+// says what it was based on (`evidence`); each to-do has a fingerprint, so one that was applied, dismissed or
 // made pointless never comes back. Rules, highest value first:
 //   categories   competitors ahead of you on the map list categories your profile lacks        → profile_change
 //   listing      AI answers keep citing a directory                                             → listing
 //   keyword      what your profile is found for (Google) or a competitor's site ranks for     → track_keyword
 //   description  your profile's description misses the services you track (profile linked)   → profile_change
+//   services     services you offer that your profile doesn't list, each with a description      → profile_change
 //   question     Google's "People also ask" for your keywords                                  → track_question
 //   post         you haven't posted on the profile in a month (profile linked)                 → post
 //   site         the latest site audit's errors and warnings, one per kind of issue            → site_fix
 //   link         pages about a key page's keywords that don't link to it                     → add_link
-// When the Organization's Autopilot is On for a suggestion's action, it's applied straight away, unless it's done by
+// When the Organization's Auto-apply is On for a to-do's action, it's applied straight away, unless it's done by
 // hand (a listing, a site fix): marking those done would claim work nobody did.
 //
 // A site fix's fingerprint names the audit where its issue's current streak began. While the issue keeps being found
-// it's the same suggestion (refreshed with the latest counts while open); once an audit no longer finds it, an open
-// one expires, and if the issue comes back later that's a new suggestion, even if the old one was marked done.
+// it's the same to-do (refreshed with the latest counts while open); once an audit no longer finds it, an open
+// one expires, and if the issue comes back later that's a new to-do, even if the old one was marked done.
 
 import { and, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import { newId, type AppContext } from "@app/kernel";
-import { autopilotFor } from "@app/automation";
+import { autoApplyFor } from "@app/automation";
 import { invoke, type KeywordIdea, type Profile } from "@app/integrations";
 import { getLocation, type LocationRow } from "../locations/service";
 import { readProfile } from "../profile/service";
@@ -33,16 +34,16 @@ import {
   standingsOf,
 } from "../results/latest";
 import { normalizeQuestion, normalizeTerm } from "../lib/text";
-import { auditIssues, auditPages, competitorOverrides, places, profileSearchTerms, suggestions, websites } from "../schema";
+import { auditIssues, auditPages, competitorOverrides, places, profileSearchTerms, todos, websites } from "../schema";
 import { fixFor } from "../audit/fixes";
 import { issueOf, issues, sortFindings, type IssueCode } from "../audit/issues";
 import { fixFactsFor, latestAudits } from "../audit/results";
 import { pathOf } from "../key-pages/logic";
 import { expireAdded, keyPageFacts, linkFingerprint } from "../key-pages/service";
-import { kindInfo, payloadSchemas, type Helps, type Payload, type SuggestionKind } from "./kinds";
-import { applySuggestion } from "./service";
+import { kindInfo, payloadSchemas, type Helps, type Payload, type TodoKind } from "./kinds";
+import { applyTodo } from "./service";
 
-export type Draft<K extends SuggestionKind = SuggestionKind> = {
+export type Draft<K extends TodoKind = TodoKind> = {
   kind: K;
   title: string;
   why: string;
@@ -200,14 +201,8 @@ async function keywordRule(ctx: AppContext, orgId: string, c: Context, runId: st
   // What the strongest competitor's website ranks for, at most once a month (it costs a request).
   const [recent] = await ctx.db
     .select({ n: sql<number>`count(*)::int` })
-    .from(suggestions)
-    .where(
-      and(
-        eq(suggestions.locationId, c.l.id),
-        eq(suggestions.kind, "track_keyword"),
-        gte(suggestions.createdAt, sql`now() - interval '30 days'`),
-      ),
-    );
+    .from(todos)
+    .where(and(eq(todos.locationId, c.l.id), eq(todos.kind, "track_keyword"), gte(todos.createdAt, sql`now() - interval '30 days'`)));
   const rival = c.rivals.find((r) => r.domain);
   if (!recent?.n && rival) {
     const ideas = await invoke<{ ideas: KeywordIdea[] }>(
@@ -272,6 +267,40 @@ function descriptionRule(c: Context): Draft<"profile_change">[] {
   ];
 }
 
+/** What a service's description says on the profile: the service, where, and how to reach the business. */
+function serviceBlurb(c: Context, service: string): string {
+  const where = c.l.city ? ` in ${c.l.city}` : "";
+  const call = c.profile?.phone ? `Call ${c.profile.phone} to book.` : "Contact us to book.";
+  return `${c.l.name} offers ${service.toLowerCase()}${where}. ${call}`.slice(0, 300);
+}
+
+/** Services you offer that the profile's Services list lacks. Google matches searches to what the profile says it does. */
+function servicesRule(c: Context): Draft<"profile_change">[] {
+  if (!c.profile) return [];
+  const listed = new Set(c.profile.services.map((s) => s.label.toLowerCase()));
+  const missing = c.l.services.filter((s) => s.length >= 2 && s.length <= 140 && !listed.has(s.toLowerCase())).slice(0, 10);
+  if (!missing.length) return [];
+  const after = [...c.profile.services, ...missing.map((label) => ({ label, description: serviceBlurb(c, label) }))];
+  return [
+    {
+      kind: "profile_change",
+      title: missing.length === 1 ? `Add “${missing[0]}” to your profile's services` : `Add ${missing.length} services to your profile`,
+      why: "Services on your profile, each with a description, are what Google matches searches for that service to.",
+      evidence: [
+        c.profile.services.length
+          ? `Your profile lists ${c.profile.services.length} ${c.profile.services.length === 1 ? "service" : "services"} and not ${list(missing.map((m) => `“${m}”`))}.`
+          : `Your profile lists no services. You offer ${list(missing.map((m) => `“${m}”`))}.`,
+      ],
+      payload: { field: "services", before: c.profile.services, after },
+      fingerprint: `profile_change:services:${missing
+        .map((m) => m.toLowerCase())
+        .sort()
+        .join("|")}`,
+      score: 65,
+    },
+  ];
+}
+
 async function questionRule(ctx: AppContext, c: Context): Promise<Draft<"track_question">[]> {
   const serps = await latestSerps(ctx.db, c.l.id);
   const seen = new Map<string, number>();
@@ -295,11 +324,11 @@ async function postRule(ctx: AppContext, c: Context): Promise<Draft<"post">[]> {
   if (!c.profile) return [];
   const [last] = await ctx.db
     .select({
-      open: sql<number>`count(*) filter (where ${suggestions.status} = 'open')::int`,
-      at: sql<Date | null>`max(${suggestions.decidedAt}) filter (where ${suggestions.status} = 'applied')`,
+      open: sql<number>`count(*) filter (where ${todos.status} = 'open')::int`,
+      at: sql<Date | null>`max(${todos.decidedAt}) filter (where ${todos.status} = 'applied')`,
     })
-    .from(suggestions)
-    .where(and(eq(suggestions.locationId, c.l.id), eq(suggestions.kind, "post")));
+    .from(todos)
+    .where(and(eq(todos.locationId, c.l.id), eq(todos.kind, "post")));
   if (last?.open) return [];
   const lastAt = last?.at ? new Date(last.at) : null;
   if (lastAt && Date.now() - lastAt.getTime() < 28 * 86_400_000) return [];
@@ -327,7 +356,7 @@ async function postRule(ctx: AppContext, c: Context): Promise<Draft<"post">[]> {
   ];
 }
 
-/** The latest site audit's errors and warnings, one suggestion per kind of issue. Notices stay on the audit page. */
+/** The latest site audit's errors and warnings, one to-do per kind of issue. Notices stay on the audit page. */
 async function siteRule(ctx: AppContext, c: Context): Promise<Draft<"site_fix">[]> {
   const audits = await latestAudits(ctx.db, c.l.id);
   const now = audits[0];
@@ -391,7 +420,7 @@ async function siteRule(ctx: AppContext, c: Context): Promise<Draft<"site_fix">[
 }
 
 /**
- * Links worth adding, from the latest crawl: one suggestion per key page, naming up to three pages about its keywords
+ * Links worth adding, from the latest crawl: one to-do per key page, naming up to three pages about its keywords
  * that don't link to it, and the words to link with. While it's open it takes the latest pages; once the crawl finds
  * the links (or the page stops being a key page, or its keywords change) it expires.
  */
@@ -436,14 +465,14 @@ async function expireFixed(ctx: AppContext, locationId: string): Promise<void> {
     (r) => r.code,
   );
   await ctx.db
-    .update(suggestions)
+    .update(todos)
     .set({ status: "expired", decidedAt: new Date() })
     .where(
       and(
-        eq(suggestions.locationId, locationId),
-        eq(suggestions.kind, "site_fix"),
-        eq(suggestions.status, "open"),
-        found.length ? notInArray(sql<string>`${suggestions.payload}->>'code'`, found) : undefined,
+        eq(todos.locationId, locationId),
+        eq(todos.kind, "site_fix"),
+        eq(todos.status, "open"),
+        found.length ? notInArray(sql<string>`${todos.payload}->>'code'`, found) : undefined,
       ),
     );
 }
@@ -451,18 +480,14 @@ async function expireFixed(ctx: AppContext, locationId: string): Promise<void> {
 // ---------- Writing them ----------
 
 /** Runs every rule for a Location and stores what's new. Returns how many were added. */
-export async function generateSuggestions(
-  ctx: AppContext,
-  orgId: string,
-  locationId: string,
-  runId: string | null = null,
-): Promise<number> {
+export async function generateTodos(ctx: AppContext, orgId: string, locationId: string, runId: string | null = null): Promise<number> {
   const c = await gather(ctx, orgId, locationId);
   const drafts: Draft[] = [
     ...categoriesRule(c),
     ...(await listingRule(ctx, c)),
     ...(await keywordRule(ctx, orgId, c, runId)),
     ...descriptionRule(c),
+    ...servicesRule(c),
     ...(await questionRule(ctx, c)),
     ...(await postRule(ctx, c)),
     ...(await siteRule(ctx, c)),
@@ -472,14 +497,14 @@ export async function generateSuggestions(
   return store(ctx, orgId, locationId, drafts);
 }
 
-/** Stores new suggestions, refreshes ones still open, and applies the new ones Autopilot is On for. Returns how many were added. */
+/** Stores new to-dos, refreshes ones still open, and applies the new ones Auto-apply is On for. Returns how many were added. */
 async function store(ctx: AppContext, orgId: string, locationId: string, drafts: Draft[]): Promise<number> {
   let added = 0;
   for (const d of drafts) {
     const payload = payloadSchemas[d.kind].parse(d.payload) as Record<string, unknown>;
     const id = newId();
     const [row] = await ctx.db
-      .insert(suggestions)
+      .insert(todos)
       .values({
         id,
         organizationId: orgId,
@@ -496,19 +521,19 @@ async function store(ctx: AppContext, orgId: string, locationId: string, drafts:
         checkId: d.checkId ?? null,
       })
       .onConflictDoNothing()
-      .returning({ id: suggestions.id });
+      .returning({ id: todos.id });
     if (!row) {
       // Still found: an open site fix takes the latest counts, pages and fix; a link to add, the latest pages.
       if (d.kind === "site_fix" || d.kind === "add_link")
         await ctx.db
-          .update(suggestions)
+          .update(todos)
           .set({ title: d.title, evidence: d.evidence, payload, score: d.score, checkId: d.checkId ?? null })
-          .where(and(eq(suggestions.locationId, locationId), eq(suggestions.fingerprint, d.fingerprint), eq(suggestions.status, "open")));
+          .where(and(eq(todos.locationId, locationId), eq(todos.fingerprint, d.fingerprint), eq(todos.status, "open")));
       continue;
     }
     added++;
-    if (!kindInfo[d.kind].byHand && (await autopilotFor(ctx, orgId, `seo.${kindInfo[d.kind].action}`)) === "on")
-      await applySuggestion(ctx, { organizationId: orgId, userId: null, actorType: "assistant" }, row.id).catch(() => undefined);
+    if (!kindInfo[d.kind].byHand && (await autoApplyFor(ctx, orgId, `seo.${kindInfo[d.kind].action}`)) === "on")
+      await applyTodo(ctx, { organizationId: orgId, userId: null, actorType: "assistant" }, row.id).catch(() => undefined);
   }
   return added;
 }

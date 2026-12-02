@@ -68,11 +68,11 @@ export default function SeoDashboard() {
 function Standing() {
   const { orgId, location, can } = useSeo();
   const overview = useLoad(() => locationApi(orgId, location.id).overview.get(), [orgId, location.id]);
-  const suggestions = useLoad(() => locationApi(orgId, location.id).suggestions.get(), [orgId, location.id]);
+  const todos = useLoad(() => locationApi(orgId, location.id).todos.get(), [orgId, location.id]);
   const reload = async () => {
-    await Promise.all([overview.reload(), suggestions.reload()]);
+    await Promise.all([overview.reload(), todos.reload()]);
   };
-  // Each kind of check reloads the numbers as it finishes, and the suggestions once the cycle has written them.
+  // Each kind of check reloads the numbers as it finishes, and the to-dos once the cycle has written them.
   useAfterCheck(kindsOf.dashboard, reload);
   const o = overview.data;
 
@@ -102,17 +102,17 @@ function Standing() {
           {o && (
             <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
               <section aria-labelledby="next">
-                {suggestions.error ? (
-                  <LoadError what="suggestions">{suggestions.error}</LoadError>
+                {todos.error ? (
+                  <LoadError what="todos">{todos.error}</LoadError>
                 ) : (
-                  suggestions.data && (
+                  todos.data && (
                     <>
-                      <NextSteps open={suggestions.data.open} site={o.site} onChange={reload} />
+                      <NextSteps open={todos.data.open} site={o.site} onChange={reload} />
                       <DoneList
                         title="Done this week"
-                        done={suggestions.data.done.filter((d) => thisWeek(d.decidedAt))}
+                        done={todos.data.done.filter((d) => thisWeek(d.decidedAt))}
                         onChange={reload}
-                        empty="Nothing yet. What you or Autopilot do from the Action plan shows here."
+                        empty="Nothing yet. What you or Auto-apply do from the To-do list shows here."
                       />
                     </>
                   )
@@ -141,7 +141,7 @@ const kindLines: Record<CheckKind, string> = {
 
 /**
  * While the Location's first check runs (no kind has finished before), its progress: a row per kind with how many of
- * its results are in, then the suggestions being written. It goes once every kind is in.
+ * its results are in, then the to-dos being written. It goes once every kind is in.
  */
 function FirstCheck() {
   const status = useCheckStatus();
@@ -188,7 +188,7 @@ function FirstCheck() {
               <span className="size-1.5 rounded-full bg-line-strong" aria-hidden />
             )}
           </span>
-          Writing your first suggestions
+          Writing your first to-dos
         </li>
       </ul>
     </Card>

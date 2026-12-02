@@ -367,7 +367,7 @@ export const providers: Provider[] = [
     category: "Google",
     auth: "oauth",
     attach: "organization",
-    blurb: "Apply suggestions to your Google profile, publish posts, and see calls and clicks from Google.",
+    blurb: "Apply to-dos to your Google profile, publish posts, and see calls and clicks from Google.",
     capabilities: ["profile.manage"],
   }),
 ];

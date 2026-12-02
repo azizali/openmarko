@@ -1,5 +1,5 @@
 // The SEO overview: where the Location stands this week (one number per check with its change, and the three rows
-// that say the most), the results card from its Google Business Profile, the site's health, and the Plan's usage. The suggestions beside it, and
+// that say the most), the results card from its Google Business Profile, the site's health, and the Plan's usage. The to-dos beside it, and
 // what's being checked right now (checks/status.ts), come from their own routes.
 
 import type { AppContext } from "@app/kernel";
@@ -7,7 +7,7 @@ import { planLimits } from "../access";
 import { auditSummary } from "../audit/results";
 import { getLocationView, getLocation } from "../locations/service";
 import { resultsCard } from "../profile/service";
-import { openCounts } from "../suggestions/service";
+import { openCounts } from "../todos/service";
 import { aiPage } from "./ai";
 import { competitorCounts } from "./competitors";
 import { keywordsPage } from "./keywords";
@@ -49,7 +49,7 @@ export async function overview(ctx: AppContext, orgId: string, locationId: strin
     },
     ai: { named: ai.named, total: ai.total, namedBefore: ai.namedBefore, questions: ai.questions.length, byEngine: ai.byEngine },
     competitors,
-    openSuggestions: { maps: open.maps ?? 0, keywords: open.keywords ?? 0, ai: open.ai ?? 0 },
+    openTodos: { maps: open.maps ?? 0, keywords: open.keywords ?? 0, ai: open.ai ?? 0 },
     profile,
     /** The latest site audit, in a line. Null before the first. */
     site,

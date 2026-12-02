@@ -11,7 +11,7 @@ import { Badge, Button, Card, NewButton, Segmented, cn } from "../../components/
 import { LoadError, useToast } from "../../components/Feedback";
 import { messageOf } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
-import { locationApi, type Channel, type CompetitorGaps, type CompetitorsPage, type Suggestion } from "./api";
+import { locationApi, type Channel, type CompetitorGaps, type CompetitorsPage, type Todo } from "./api";
 import { AddCompetitor } from "./AddDrawers";
 import { CheckIcon, Source, Units, stack, type CheckId } from "./parts";
 import { kindsOf, useAfterCheck } from "./checks";
@@ -181,8 +181,8 @@ function ChannelTiles({
   );
 }
 
-/** The Action plan's fix for a gap, when it made one: only categories have a kind of their own (a profile change). */
-const fixFor = (f: Fact, list: Suggestion[]) =>
+/** The To-do list's fix for a gap, when it made one: only categories have a kind of their own (a profile change). */
+const fixFor = (f: Fact, list: Todo[]) =>
   f.key === "categories"
     ? list.find((s) => s.kind === "profile_change" && (s.payload as { field?: string }).field === "categories")
     : undefined;
@@ -307,7 +307,7 @@ function TopList() {
 function Gaps({ facts }: { facts: Fact[] }) {
   const { orgId, location } = useSeo();
   const href = useSeoHref();
-  const plan = useLoad(() => locationApi(orgId, location.id).suggestions.get(), [orgId, location.id]);
+  const plan = useLoad(() => locationApi(orgId, location.id).todos.get(), [orgId, location.id]);
   const behind = facts.filter((f) => f.behind);
   // Only where you're actually ahead: an equal number isn't worth a line.
   const leads = facts.filter((f) => !f.behind && f.them !== f.you);

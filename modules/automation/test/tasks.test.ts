@@ -77,7 +77,7 @@ describe("tasks: Apply and Undo work the same for every source (ADR 0005)", () =
     expect(b.id).toBe(a.id);
   });
 
-  test("Autopilot On for the action applies the task on its own, and logs it", async () => {
+  test("Auto-apply On for the action applies the task on its own, and logs it", async () => {
     await setSetting(t.ctx, owner.orgId, "autopilot", { "seo.publish": "on" });
     const r = await proposeTask(t.ctx, input({ sourceId: crypto.randomUUID(), sourceType: "test", payload: { v: "auto" } }));
     expect(r.applied).toBe(true);

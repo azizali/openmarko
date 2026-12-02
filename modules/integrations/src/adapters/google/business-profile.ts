@@ -1,5 +1,5 @@
 // `profile.manage` through Google's Business Profile APIs: list the locations the signed-in account manages, read a
-// profile, change its categories or description, publish and delete posts, and read daily calls and clicks and the
+// profile, change its categories, description or services, publish and delete posts, and read daily calls and clicks and the
 // searches that showed it. Free to call; Google grants access per Cloud project (an application, reviewed by hand).
 //
 // Live calls follow Google's documented APIs but have not been run against an approved project yet. The stub answers
@@ -8,7 +8,7 @@
 import { AppError } from "@app/kernel";
 import type { Adapter, CallContext } from "../types";
 import { hash, stubBusinesses, stubPlaceId } from "../search/stub-world";
-import type { DailyMetrics, Profile, ProfileChange, ProfileInput, ProfileLocation, ProfileOutput } from "./contract";
+import type { DailyMetrics, Profile, ProfileChange, ProfileInput, ProfileLocation, ProfileOutput, ServiceItem } from "./contract";
 
 const INFO = "https://mybusinessbusinessinformation.googleapis.com/v1";
 const ACCOUNTS = "https://mybusinessaccountmanagement.googleapis.com/v1";
@@ -45,6 +45,13 @@ type ApiLocation = {
   websiteUri?: string;
   phoneNumbers?: { primaryPhone?: string };
   regularHours?: { periods?: unknown[] };
+  serviceItems?: ApiServiceItem[];
+};
+
+/** A service as Google has it: a fixed type (`structuredServiceItem`) or one the owner wrote (`freeFormServiceItem`). */
+type ApiServiceItem = {
+  structuredServiceItem?: unknown;
+  freeFormServiceItem?: { category?: string; label?: { displayName?: string; description?: string } };
 };
 
 async function liveLocations(c: CallContext): Promise<ProfileLocation[]> {
@@ -71,13 +78,17 @@ async function liveRead(c: CallContext, location: string): Promise<Profile> {
   const l = await google<ApiLocation>(
     c,
     "GET",
-    `${INFO}/${v1Name(location)}?readMask=title,categories,profile,websiteUri,phoneNumbers,regularHours`,
+    `${INFO}/${v1Name(location)}?readMask=title,categories,profile,websiteUri,phoneNumbers,regularHours,serviceItems`,
   );
   return {
     title: l.title ?? "",
     primaryCategory: l.categories?.primaryCategory?.displayName ?? null,
     additionalCategories: (l.categories?.additionalCategories ?? []).map((x) => x.displayName ?? "").filter(Boolean),
     description: l.profile?.description ?? null,
+    services: (l.serviceItems ?? []).flatMap((s): ServiceItem[] => {
+      const label = s.freeFormServiceItem?.label;
+      return label?.displayName ? [{ label: label.displayName, description: label.description ?? "" }] : [];
+    }),
     website: l.websiteUri ?? null,
     phone: l.phoneNumbers?.primaryPhone ?? null,
     hasHours: !!l.regularHours?.periods?.length,
@@ -115,6 +126,17 @@ async function liveUpdate(c: CallContext, location: string, change: ProfileChang
   if (change.description !== undefined) {
     body.profile = { description: change.description };
     mask.push("profile.description");
+  }
+  if (change.services) {
+    const current = await google<ApiLocation>(c, "GET", `${INFO}/${v1Name(location)}?readMask=categories,serviceItems`);
+    // A written service belongs to a category: the primary one. Google's own service types stay as they are.
+    const category = current.categories?.primaryCategory?.name;
+    if (!category) throw new AppError(422, "invalid", "Set a main category on the profile before adding services.");
+    body.serviceItems = [
+      ...(current.serviceItems ?? []).filter((s) => s.structuredServiceItem),
+      ...change.services.map((s) => ({ freeFormServiceItem: { category, label: { displayName: s.label, description: s.description } } })),
+    ];
+    mask.push("serviceItems");
   }
   if (!mask.length) return;
   await google(c, "PATCH", `${INFO}/${v1Name(location)}?updateMask=${mask.join(",")}`, body);
@@ -217,6 +239,7 @@ function stubCall(input: ProfileInput): ProfileOutput {
           primaryCategory: b.categories[0] ?? b.category,
           additionalCategories: b.categories.slice(1),
           description: `${b.name} is a ${b.category.toLowerCase()} in Austin.`,
+          services: [],
           website: b.domain ? `https://${b.domain}/` : null,
           phone: b.phone,
           hasHours: hash(`hours|${b.slug}`) > 0.3,

@@ -3,19 +3,24 @@
 
 export type ProfileLocation = { name: string; title: string; address: string | null; placeId: string | null };
 
+/** One service the business lists on its profile, with what it says about it (Google allows 300 characters). */
+export type ServiceItem = { label: string; description: string };
+
 export type Profile = {
   title: string;
   primaryCategory: string | null;
   additionalCategories: string[];
   description: string | null;
+  /** The services the business wrote itself. Google also has a fixed list of service types, which a change leaves alone. */
+  services: ServiceItem[];
   website: string | null;
   phone: string | null;
   /** Opening hours are set. */
   hasHours: boolean;
 };
 
-/** A change to apply. Categories are display names ("Emergency dental service"). */
-export type ProfileChange = { additionalCategories?: string[]; description?: string };
+/** A change to apply. Categories are display names ("Emergency dental service"). `services` replaces the written ones. */
+export type ProfileChange = { additionalCategories?: string[]; description?: string; services?: ServiceItem[] };
 
 export type DailyMetrics = {
   /** YYYY-MM-DD */

@@ -62,7 +62,7 @@ function QuestionList() {
     <>
       <SeoHeader
         tab="ai"
-        suggestions="ai"
+        todos="ai"
         sub="Whether ChatGPT, Google AI and Perplexity recommend you, asked as a customer near you would."
         actions={can("track") && <NewButton onClick={() => setAdding(true)}>Add questions</NewButton>}
       />

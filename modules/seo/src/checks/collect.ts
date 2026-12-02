@@ -3,13 +3,13 @@
 // works without a public address). A task that hasn't come back in three hours has failed.
 //
 // Filing happens once: the check is claimed (running → filing) before anything is written, so two collections that
-// finish together can't file it twice. When every check of a Run is done, the Run finishes and suggestions are made.
+// finish together can't file it twice. When every check of a Run is done, the Run finishes and to-dos are made.
 
 import { and, eq, lt, sql } from "drizzle-orm";
 import type { AppContext } from "@app/kernel";
 import { finishRun } from "@app/automation";
 import { invoke, type CollectOutput } from "@app/integrations";
-import { generateSuggestions } from "../suggestions/generate";
+import { generateTodos } from "../todos/generate";
 import { checks, locations, providerTasks } from "../schema";
 import { capabilityOf, type CheckKind, type TaskTarget } from "./cycle";
 import { fileAi } from "./file-ai";
@@ -105,13 +105,13 @@ export async function fileCheck(ctx: AppContext, checkId: string): Promise<void>
   await afterCheck(ctx, claimed.runId, claimed.organizationId, claimed.locationId);
 }
 
-/** When the last check of a Run is done: the Run finishes, and the Location gets its suggestions. */
+/** When the last check of a Run is done: the Run finishes, and the Location gets its to-dos. */
 async function afterCheck(ctx: AppContext, runId: string | null, orgId: string, locationId: string) {
   if (!runId) return;
   const states = await ctx.db.select({ status: checks.status, error: checks.error }).from(checks).where(eq(checks.runId, runId));
   if (states.some((s) => s.status === "running" || s.status === "filing")) return;
   const failed = states.filter((s) => s.status === "failed");
-  await generateSuggestions(ctx, orgId, locationId, runId).catch((err) => console.error(err));
+  await generateTodos(ctx, orgId, locationId, runId).catch((err) => console.error(err));
   await finishRun(ctx, runId, failed.length === states.length ? { error: failed[0]?.error ?? "Every check failed." } : {});
 }
 

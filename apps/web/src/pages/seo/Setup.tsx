@@ -3,7 +3,7 @@
 //   Review     a scan reads its Google Business Profile, the businesses nearest to it, and what people search, then shows it all
 //              on one screen to change: the business, its categories, areas and services, competitors, what to track
 //   Connect    optionally link its Google Business Profile
-//   Autopilot  what Marko may do on its own, then the first check starts
+//   Auto-apply  what Marko may do on its own, then the first check starts
 //   Launch     the first check's progress, and a first look
 // The draft Location and the step are in the address (?location=…&step=…), so a reload or the round trip through
 // Google's sign-in carries on where it was. What was picked on Review is kept for the tab until launch.
@@ -35,7 +35,7 @@ import {
   type Every,
 } from "./fields";
 import { miles } from "./distance";
-import { AutopilotRows, autopilotRows, useAutopilot, withDefaults, type Levels } from "./autopilot";
+import { AutoApplyRows, autoApplyRows, useAutoApply, withDefaults, type Levels } from "./autoApply";
 import { forgetSite, pendingSite } from "../../lib/startSite";
 
 type Step = "start" | "review" | "connect" | "autopilot" | "launch";
@@ -43,7 +43,7 @@ const steps: { id: Exclude<Step, "launch">; name: string }[] = [
   { id: "start", name: "Find" },
   { id: "review", name: "Review" },
   { id: "connect", name: "Connect" },
-  { id: "autopilot", name: "Autopilot" },
+  { id: "autopilot", name: "Auto-apply" },
 ];
 /** Links from before the steps were merged still land on the right one. */
 const renamed: Record<string, Step> = { found: "review", track: "review" };
@@ -82,7 +82,7 @@ const forget = (locationId: string) => {
 
 /**
  * What was picked on Review, per draft, kept for the browser tab: going Back, connecting Google or reloading comes back
- * to the same picks, and Autopilot's Start reads them. Storage that's blocked just means starting from the suggestions.
+ * to the same picks, and Auto-apply's Start reads them. Storage that's blocked just means starting from the suggestions.
  */
 type Item = { text: string; note?: string };
 type Picks = {
@@ -161,7 +161,7 @@ export default function Setup() {
       ) : step === "connect" ? (
         <ConnectStep locationId={locationId} onBack={() => go("review")} onNext={() => go("autopilot")} />
       ) : step === "autopilot" ? (
-        <AutopilotStep
+        <AutoApplyStep
           locationId={locationId}
           onBack={() => go("connect")}
           onReview={() => go("review")}
@@ -1011,9 +1011,9 @@ function ConnectStep({ locationId, onBack, onNext }: { locationId: string; onBac
   );
 }
 
-// ---------- Autopilot ----------
+// ---------- Auto-apply ----------
 
-function AutopilotStep({
+function AutoApplyStep({
   locationId,
   onBack,
   onReview,
@@ -1025,7 +1025,7 @@ function AutopilotStep({
   onLaunched: (runId: string) => void;
 }) {
   const org = useOrg();
-  const { stored, canSee, canEdit, save } = useAutopilot();
+  const { stored, canSee, canEdit, save } = useAutoApply();
   const [levels, setLevels] = useState<Levels | null>(null);
   const [phase, setPhase] = useState<"saving" | "starting" | null>(null);
   const fb = useFeedback();
@@ -1059,9 +1059,9 @@ function AutopilotStep({
     const mapsOnly = kept.mapsSel.filter((t) => !kept.organicSel.includes(t));
     const organicOnly = kept.organicSel.filter((t) => !kept.mapsSel.includes(t));
     const s = (stored.data ?? {}) as Record<string, string>;
-    // Autopilot only where it changed (a default never saved counts as a change), and only by someone who may change it.
+    // Auto-apply only where it changed (a default never saved counts as a change), and only by someone who may change it.
     const levelSaves =
-      canEdit && levels ? autopilotRows.filter((r) => s[r.action] !== levels[r.action]).map((r) => save(r.action, levels[r.action])) : [];
+      canEdit && levels ? autoApplyRows.filter((r) => s[r.action] !== levels[r.action]).map((r) => save(r.action, levels[r.action])) : [];
     const saved = await Promise.all([
       ...levelSaves,
       both.length ? here.keywords.post({ terms: both, source: "onboarding" }) : null,
@@ -1101,19 +1101,19 @@ function AutopilotStep({
       <Title>What should Marko do on its own?</Title>
       {canSee ? (
         stored.error ? (
-          <LoadError what="Autopilot">{stored.error}</LoadError>
+          <LoadError what="Auto-apply">{stored.error}</LoadError>
         ) : (
           levels && (
             <Card>
-              <AutopilotRows value={levels} onChange={setLevels} disabled={!canEdit} />
+              <AutoApplyRows value={levels} onChange={setLevels} disabled={!canEdit} />
             </Card>
           )
         )
       ) : (
-        <p className="text-[13.5px] text-muted">Suggestions wait for your approval. An admin can change that.</p>
+        <p className="text-[13.5px] text-muted">To-dos wait for your approval. An admin can change that.</p>
       )}
       <p className="mt-3 text-[13px] text-muted">
-        Listings, website fixes and links wait in the Action plan for you. Change these later in Search settings.
+        Listings, website fixes and links wait in the To-do list for you. Change these later in Search settings.
       </p>
       <Footer fb={fb} note="The first check takes about 5 minutes. You can leave meanwhile.">
         <Button variant="ghost" icon={<ArrowLeft size={14} />} onClick={onBack}>
@@ -1203,7 +1203,7 @@ function LaunchStep({ locationId, runId }: { locationId: string; runId: string |
   const order = ["maps", "organic", "ai", "audit"];
   const rows = (progress?.checks ?? []).toSorted((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   const o = overview.data;
-  const suggestions = o ? o.openSuggestions.maps + o.openSuggestions.keywords + o.openSuggestions.ai : 0;
+  const todos = o ? o.openTodos.maps + o.openTodos.keywords + o.openTodos.ai : 0;
 
   return (
     <div className="max-w-xl">
@@ -1242,13 +1242,13 @@ function LaunchStep({ locationId, runId }: { locationId: string; runId: string |
               finished ? "done" : rows.length && rows.every((c) => c.status === "done" || c.status === "failed") ? "running" : "waiting"
             }
           />
-          Writing your first suggestions
+          Writing your first to-dos
         </li>
       </ul>
       {finished && o && (
         <Card className="mt-8">
           <p className="text-[13px] text-muted">First look</p>
-          <p className="mt-2 font-serif text-[22px] leading-snug tracking-[-0.015em]">{firstLook(o, suggestions)}</p>
+          <p className="mt-2 font-serif text-[22px] leading-snug tracking-[-0.015em]">{firstLook(o, todos)}</p>
           <Button className="mt-5" variant="primary" onClick={open}>
             Open the dashboard <ArrowRight size={14} aria-hidden />
           </Button>
@@ -1263,11 +1263,11 @@ const plural = (n: number, word: string) => `${n} ${n === 1 ? word : `${word}s`}
 
 /**
  * The first look in a few sentences: only what was checked (no Maps line without Maps keywords), and a start near zero
- * said to be the usual start, with the suggestions as the way up, so setup doesn't end on a row of zeros.
+ * said to be the usual start, with the to-dos as the way up, so setup doesn't end on a row of zeros.
  */
 function firstLook(
   o: { maps: { top3: number; spots: number }; keywords: { firstPage: number; total: number }; ai: { named: number; total: number } },
-  suggestions: number,
+  todos: number,
 ) {
   const parts = [
     o.maps.spots ? `in the map's top 3 across ${Math.round((o.maps.top3 / o.maps.spots) * 100)}% of your area` : null,
@@ -1276,9 +1276,9 @@ function firstLook(
   ].filter((p): p is string => !!p);
   const said = parts.length ? `You're ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]}.` : "";
   const nothingYet = o.maps.top3 === 0 && o.keywords.firstPage === 0 && o.ai.named === 0;
-  const next = suggestions
-    ? `${nothingYet ? "That's a usual start. " : ""}We have ${plural(suggestions, "suggestion")} to move it up, the quickest first.`
-    : `${nothingYet ? "That's a usual start. " : ""}Suggestions come after the next check.`;
+  const next = todos
+    ? `${nothingYet ? "That's a usual start. " : ""}We have ${plural(todos, "to-do")} to move it up, the quickest first.`
+    : `${nothingYet ? "That's a usual start. " : ""}To-dos come after the next check.`;
   return `${said} ${next}`.trim();
 }
 

@@ -1,0 +1,48 @@
+# Plays
+
+A **play** is a known way to rank a business better on Google. Each one is a rule the app runs on a Location, a step it
+walks the customer through, or help text. A rule that finds something to do makes a **To-do** in the To-do list,
+with the evidence it was based on, and applying it is a Task with Undo. Auto-apply applies it on its own where the
+Organization allows that Action.
+
+The list lives in code, in [plays.ts](../../../modules/seo/src/plays.ts), so the docs, the app and the marketing site
+read one source. `GET /api/v1/organizations/:orgId/seo/plays` returns it. A test checks that every play with a rule
+names a function that exists in [generate.ts](../../../modules/seo/src/to-dos/generate.ts).
+
+Every Location gets every play. A play isn't switched on per Organization or per Location.
+
+## Adding a play
+
+1. Write the rule in `todos/generate.ts`: it reads data the checks already gathered and returns drafts with
+   `evidence` and a `fingerprint` (so a done or dismissed one never returns). Add it to `generateTodos`.
+2. A new kind of To-do needs a payload in `todos/kinds.ts`, a Task executor in `todos/executors.ts`,
+   and a label in `apps/web/src/pages/seo/actions.tsx`. A new field on an existing kind (as `services` was for
+   `profile_change`) needs only the payload variant, the apply and undo, and how the web app shows it.
+3. Add the entry to `plays.ts` and set its `status`. Update the table below.
+
+## The plays
+
+Status: **built** works end to end, **partial** works but leaves out part of it, **planned** isn't built.
+
+| Play | Moves | Status | What it does, and what's left |
+|---|---|---|---|
+| Use the categories your competitors use | Maps | built | `categoriesRule`: categories at least two of the top three map competitors list and you don't. |
+| List every service, with a description | Maps | partial | `servicesRule`: services you entered that the profile's Services lacks, each with a description naming the service and city. Left: draft from the top competitor's services. |
+| Say what you offer in the profile description | Maps | built | `descriptionRule`. |
+| Post on your profile | Maps | partial | `postRule`: a post when none went out in 28 days. Left: a photo from a real job, one named area, case-study posts. |
+| Reply to every review | Maps | planned | A review To-do with a drafted reply, read and sent through the profile. Needs Google's reviews scope and adapter calls. |
+| Show up for emergency searches | Google search | planned | A rule over the profile's search terms and tracked keywords with an average position above 10, and a check that the site and profile say emergency or same day. |
+| Link pages that get visitors to the pages that earn | Google search | partial | `linkRule` from the Key pages and the crawl. Left: choose the linking pages by Search Console clicks. |
+| Fill the gaps your competitors left | Google search | planned | An assistant Tool that compares the top three pages with yours, then interviews the owner for what they missed. |
+| Get the links your competitors have | Google search | planned | Needs a backlinks provider. A by-hand To-do per link, with a check that it isn't nofollow. |
+| Link Google Analytics to your profile | Maps | planned | A step on the Dashboard's list of what to connect. |
+| Put your main service in your business name | Maps | planned | A hint where a Location is named in onboarding. |
+| How Google ranks you: anchors, body, clicks | Google search | planned | Help text. |
+
+The rules that were already here, for tracking and fixing rather than from a play, are in the table in the
+[SEO README](README.md): `listing`, `keyword`, `question` and `site`.
+
+## Where the plays came from
+
+The first plays are from short videos on Google Business Profile optimisation, kept in [plays.md](../../../plays.md)
+at the repo root as the author's notes. This page is the maintained list.

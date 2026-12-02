@@ -588,6 +588,10 @@ describe("Google Business Profile", () => {
       categories: { primaryCategory: { displayName: "Dentist" }, additionalCategories: [{ displayName: "Cosmetic dentist" }] },
       profile: { description: "A family practice." },
       regularHours: { periods: [{}] },
+      serviceItems: [
+        { structuredServiceItem: { serviceTypeId: "job_type_id:cleaning" } },
+        { freeFormServiceItem: { category: "categories/gcid:dentist", label: { displayName: "Whitening", description: "In one visit." } } },
+      ],
     });
     const out = await adapterFor("google_business")!.call(
       "profile.manage",
@@ -600,6 +604,7 @@ describe("Google Business Profile", () => {
         primaryCategory: "Dentist",
         additionalCategories: ["Cosmetic dentist"],
         description: "A family practice.",
+        services: [{ label: "Whitening", description: "In one visit." }],
         website: null,
         phone: null,
         hasHours: true,
@@ -607,6 +612,24 @@ describe("Google Business Profile", () => {
     });
     expect(seen[0]!.url).toStartWith("https://mybusinessbusinessinformation.googleapis.com/v1/locations/2?readMask=");
     expect((seen[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer token-1");
+  });
+
+  test("live: a services change keeps Google's own service types and writes ours under the main category", async () => {
+    fakeFetch({
+      categories: { primaryCategory: { name: "categories/gcid:dentist" } },
+      serviceItems: [{ structuredServiceItem: { serviceTypeId: "job_type_id:cleaning" } }],
+    });
+    await adapterFor("google_business")!.call(
+      "profile.manage",
+      { op: "update", location: "accounts/1/locations/2", change: { services: [{ label: "Whitening", description: "In one visit." }] } },
+      liveCtx("google_business", {}),
+    );
+    const patch = seen.find((x) => x.init.method === "PATCH")!;
+    expect(patch.url).toContain("updateMask=serviceItems");
+    expect(JSON.parse(patch.init.body as string).serviceItems).toEqual([
+      { structuredServiceItem: { serviceTypeId: "job_type_id:cleaning" } },
+      { freeFormServiceItem: { category: "categories/gcid:dentist", label: { displayName: "Whitening", description: "In one visit." } } },
+    ]);
   });
 
   test("live: daily performance adds mobile and desktop impressions together", async () => {

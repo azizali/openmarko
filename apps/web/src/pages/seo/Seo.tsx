@@ -1,5 +1,5 @@
 // Search (/seo, the SEO module): Rankings (one page per check, and competitors) and Actions (the
-// Action plan, and the Site audit with its Key pages that feed it), for one Location at a time. Rankings and Actions are one sidebar entry
+// To-do list, and the Site audit with its Key pages that feed it), for one Location at a time. Rankings and Actions are one sidebar entry
 // each; their pages are tabs across the top of each other (SectionTabs), and a deep page has breadcrumbs instead. A page may have deeper pages under it
 // (/seo/maps/<keyword>, /seo/site-audit/<issue>), read from the rest of the path by the page itself. The Location comes from `?location=`,
 // else the one last opened in this Organization, else the first; a switcher shows only when there's more than one.
@@ -21,6 +21,7 @@ const pages = {
   ai: lazy(() => import("./Ai")),
   competitors: lazy(() => import("./Competitors")),
   plan: lazy(() => import("./Plan")),
+  plays: lazy(() => import("./Plays")),
   "site-audit": lazy(() => import("./SiteAudit")),
   settings: lazy(() => import("./Settings")),
 };
@@ -32,7 +33,8 @@ export const tabNames: Record<SeoTab, string> = {
   keywords: "Google search ranking",
   ai: "AI answers",
   competitors: "Competitors",
-  plan: "Action plan",
+  plan: "To-do list",
+  plays: "Plays",
   "site-audit": "Site audit",
   settings: "Search settings",
 };
@@ -49,9 +51,10 @@ const sections: { label: string; tabs: { tab: SeoTab; label: string }[] }[] = [
     ],
   },
   {
-    label: "Actions",
+    label: "Improve",
     tabs: [
-      { tab: "plan", label: "Action plan" },
+      { tab: "plan", label: "To-do list" },
+      { tab: "plays", label: "Plays" },
       { tab: "site-audit", label: "Site audit" },
     ],
   },
@@ -182,7 +185,7 @@ export function SeoHeader({
   trail,
   sub,
   actions,
-  suggestions,
+  todos,
   switcher = true,
 }: {
   tab: SeoTab;
@@ -191,16 +194,16 @@ export function SeoHeader({
   trail?: Crumb[];
   sub: ReactNode;
   actions?: ReactNode;
-  /** The check whose open actions a link after `sub` counts, opening them on the Action plan. Shown only when there are some. */
-  suggestions?: "maps" | "keywords" | "ai";
+  /** The check whose open actions a link after `sub` counts, opening them on the To-do list. Shown only when there are some. */
+  todos?: "maps" | "keywords" | "ai";
   /** False where the page lists the Locations itself (settings), so there's one way to choose, not two. */
   switcher?: boolean;
 }) {
   const href = useSeoHref();
-  const line = suggestions ? (
+  const line = todos ? (
     <>
       {sub}
-      <SuggestionsLink helps={suggestions} />
+      <TodosLink helps={todos} />
     </>
   ) : (
     sub
@@ -285,11 +288,11 @@ export function SeoHeader({
  * " · 3 actions ›" after a check page's line: how many open actions would move this check, opening them on the Action
  * plan with its filter set. It sits in the line, not among the buttons, and says nothing when there are none.
  */
-function SuggestionsLink({ helps }: { helps: "maps" | "keywords" | "ai" }) {
+function TodosLink({ helps }: { helps: "maps" | "keywords" | "ai" }) {
   const { orgId, location } = useSeo();
   const href = useSeoHref();
-  const open = useLoad(() => locationApi(orgId, location.id).suggestions.get(), [orgId, location.id]);
-  // Suggestions are written once a check cycle ends, so the count follows any check finishing.
+  const open = useLoad(() => locationApi(orgId, location.id).todos.get(), [orgId, location.id]);
+  // To-dos are written once a check cycle ends, so the count follows any check finishing.
   useAfterCheck(kindsOf.dashboard, open.reload);
   const count = open.data?.open.filter((s) => s.helpsAll.includes(helps)).length ?? 0;
   if (!count) return null;

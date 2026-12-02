@@ -1,5 +1,5 @@
 // SEO end to end, in stub mode (the stub market: dental practices around South Congress, Austin): setting up a
-// Location, launching it, the worker collecting and filing results, every page's numbers, suggestions with Apply and
+// Location, launching it, the worker collecting and filing results, every page's numbers, to-dos with Apply and
 // Undo through automation Tasks, and who may do what.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
@@ -7,9 +7,9 @@ import { assignPlanManually, upsertPlan } from "@app/billing";
 import { connect } from "@app/integrations";
 import { addMember } from "@app/organizations";
 import { adminSession, composedApp, createTestDb, ownerSession, requester, userSession, type Session, type TestDb } from "@app/testkit";
-import { collectCheck, COLLECT_JOB, CHECK_JOB, dueChecks, startCycle, generateSuggestions } from "../src";
+import { collectCheck, COLLECT_JOB, CHECK_JOB, dueChecks, startCycle, generateTodos } from "../src";
 import { writeSetting } from "@app/settings";
-import { auditIssues, auditLinks, checks, keywords, mapPoints, mapScans, places, siteAudits, suggestions } from "../src/schema";
+import { auditIssues, auditLinks, checks, keywords, mapPoints, mapScans, places, siteAudits, todos } from "../src/schema";
 
 let t: TestDb;
 let call: ReturnType<typeof requester>;
@@ -431,41 +431,41 @@ describe("the pages", () => {
   });
 });
 
-describe("suggestions", () => {
+describe("todos", () => {
   test("are written after the cycle, each with its evidence", async () => {
-    const s = await call("GET", `${base(owner)}/locations/${locationId}/suggestions`, { headers: owner.headers });
+    const s = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     const kinds = s.body.open.map((x: { kind: string }) => x.kind);
     expect(kinds).toContain("profile_change"); // categories competitors list
     expect(kinds).toContain("track_question"); // People also ask
     expect(s.body.open.every((x: { evidence: string[] }) => x.evidence.length > 0)).toBe(true);
     // Running the rules again adds nothing new.
-    expect(await generateSuggestions(t.ctx, owner.orgId, locationId)).toBe(0);
+    expect(await generateTodos(t.ctx, owner.orgId, locationId)).toBe(0);
   });
 
-  test("applying a track suggestion tracks it (and checks it); Undo puts it back", async () => {
-    const s = await call("GET", `${base(owner)}/locations/${locationId}/suggestions`, { headers: owner.headers });
+  test("applying a track to-do tracks it (and checks it); Undo puts it back", async () => {
+    const s = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     const q = s.body.open.find((x: { kind: string }) => x.kind === "track_question");
-    const applied = await call("POST", `${base(owner)}/suggestions/${q.id}/apply`, { headers: owner.headers, body: {} });
+    const applied = await call("POST", `${base(owner)}/todos/${q.id}/apply`, { headers: owner.headers, body: {} });
     expect(applied.status).toBe(200);
     const qs = await call("GET", `${base(owner)}/locations/${locationId}/questions`, { headers: owner.headers });
     expect(qs.body.map((x: { text: string }) => x.text)).toContain(q.payload.text);
     expect(queued.some((j) => j.name === CHECK_JOB)).toBe(true);
     await drain();
 
-    const after = await call("GET", `${base(owner)}/locations/${locationId}/suggestions`, { headers: owner.headers });
+    const after = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     expect(after.body.done.map((x: { id: string }) => x.id)).toContain(q.id);
-    const undo = await call("POST", `${base(owner)}/suggestions/${q.id}/undo`, { headers: owner.headers });
+    const undo = await call("POST", `${base(owner)}/todos/${q.id}/undo`, { headers: owner.headers });
     expect(undo.status).toBe(200);
     const qs2 = await call("GET", `${base(owner)}/locations/${locationId}/questions`, { headers: owner.headers });
     expect(qs2.body.map((x: { text: string }) => x.text)).not.toContain(q.payload.text);
-    const back = await call("GET", `${base(owner)}/locations/${locationId}/suggestions`, { headers: owner.headers });
+    const back = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     expect(back.body.open.map((x: { id: string }) => x.id)).toContain(q.id);
   });
 
   test("a profile change needs the Google Business Profile linked; once linked it applies and undoes", async () => {
-    const s = await call("GET", `${base(owner)}/locations/${locationId}/suggestions`, { headers: owner.headers });
+    const s = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     const change = s.body.open.find((x: { kind: string }) => x.kind === "profile_change");
-    const refused = await call("POST", `${base(owner)}/suggestions/${change.id}/apply`, { headers: owner.headers, body: {} });
+    const refused = await call("POST", `${base(owner)}/todos/${change.id}/apply`, { headers: owner.headers, body: {} });
     expect(refused.status).toBe(409);
 
     // Connect Google (a stub: the app has no OAuth client in tests) and link the profile matched by place.
@@ -477,11 +477,11 @@ describe("suggestions", () => {
     const linked = await call("PUT", `${base(owner)}/locations/${locationId}/profile`, { headers: owner.headers, body: {} });
     expect(linked.body.linked).toBe("accounts/stub/locations/maple-main");
 
-    const ok = await call("POST", `${base(owner)}/suggestions/${change.id}/apply`, { headers: owner.headers, body: {} });
+    const ok = await call("POST", `${base(owner)}/todos/${change.id}/apply`, { headers: owner.headers, body: {} });
     expect(ok.status).toBe(200);
-    const [row] = await t.ctx.db.select().from(suggestions).where(eq(suggestions.id, change.id));
+    const [row] = await t.ctx.db.select().from(todos).where(eq(todos.id, change.id));
     expect(row!.status).toBe("applied");
-    expect((await call("POST", `${base(owner)}/suggestions/${change.id}/undo`, { headers: owner.headers })).status).toBe(200);
+    expect((await call("POST", `${base(owner)}/todos/${change.id}/undo`, { headers: owner.headers })).status).toBe(200);
 
     const o = await call("GET", `${base(owner)}/locations/${locationId}/overview`, { headers: owner.headers });
     expect(o.body.profile.calls).toBeGreaterThan(0);
@@ -489,25 +489,46 @@ describe("suggestions", () => {
   });
 
   test("with the profile linked, the next cycle suggests a post; its text can be edited before it goes out", async () => {
-    await generateSuggestions(t.ctx, owner.orgId, locationId);
-    const s = await call("GET", `${base(owner)}/locations/${locationId}/suggestions`, { headers: owner.headers });
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    const s = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     const post = s.body.open.find((x: { kind: string }) => x.kind === "post");
     expect(post).toBeDefined();
-    const res = await call("POST", `${base(owner)}/suggestions/${post.id}/apply`, {
+    const res = await call("POST", `${base(owner)}/todos/${post.id}/apply`, {
       headers: owner.headers,
       body: { text: "Open this Saturday, 8 to 2. Same-day emergency visits too." },
     });
     expect(res.status).toBe(200);
-    const [row] = await t.ctx.db.select().from(suggestions).where(eq(suggestions.id, post.id));
+    const [row] = await t.ctx.db.select().from(todos).where(eq(todos.id, post.id));
     expect(row!.payload).toEqual({ text: "Open this Saturday, 8 to 2. Same-day emergency visits too." });
   });
 
-  test("dismissed suggestions don't come back", async () => {
-    const s = await call("GET", `${base(owner)}/locations/${locationId}/suggestions`, { headers: owner.headers });
+  test("with the profile linked, a services change lists the services you offer, and undoes", async () => {
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    const s = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
+    const change = s.body.open.find(
+      (x: { kind: string; payload: { field?: string } }) => x.kind === "profile_change" && x.payload.field === "services",
+    );
+    expect(change).toBeDefined();
+    expect(change.payload.after.map((x: { label: string }) => x.label)).toEqual(["Teeth whitening", "Emergency visits"]);
+    expect(change.payload.after[0].description).toContain("teeth whitening in Austin");
+    expect((await call("POST", `${base(owner)}/todos/${change.id}/apply`, { headers: owner.headers, body: {} })).status).toBe(200);
+    expect((await call("POST", `${base(owner)}/todos/${change.id}/undo`, { headers: owner.headers })).status).toBe(200);
+  });
+
+  test("the plays say how many to-dos each made", async () => {
+    const res = await call("GET", `${base(owner)}/locations/${locationId}/plays`, { headers: owner.headers });
+    expect(res.status).toBe(200);
+    const byId = Object.fromEntries(res.body.map((p: { id: string; open: number }) => [p.id, p]));
+    expect(byId["service-list"].open + byId["service-list"].done).toBeGreaterThan(0);
+    expect(byId["review-replies"]).toMatchObject({ status: "planned", open: 0, done: 0 });
+  });
+
+  test("dismissed to-dos don't come back", async () => {
+    const s = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     const one = s.body.open[0];
-    await call("POST", `${base(owner)}/suggestions/${one.id}/dismiss`, { headers: owner.headers });
-    await generateSuggestions(t.ctx, owner.orgId, locationId);
-    const again = await call("GET", `${base(owner)}/locations/${locationId}/suggestions`, { headers: owner.headers });
+    await call("POST", `${base(owner)}/todos/${one.id}/dismiss`, { headers: owner.headers });
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    const again = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     expect(again.body.open.map((x: { id: string }) => x.id)).not.toContain(one.id);
   });
 });
@@ -518,8 +539,8 @@ describe("the site audit", () => {
     (
       await t.ctx.db
         .select()
-        .from(suggestions)
-        .where(and(eq(suggestions.locationId, locationId), eq(suggestions.kind, "site_fix")))
+        .from(todos)
+        .where(and(eq(todos.locationId, locationId), eq(todos.kind, "site_fix")))
     ).filter((s) => (s.payload as { code: string }).code === code);
 
   test("the first cycle audited the website: health, and each kind of issue worst first", async () => {
@@ -543,8 +564,8 @@ describe("the site audit", () => {
     });
   });
 
-  test("errors and warnings join the Action plan as site fixes; notices stay on the audit page", async () => {
-    const s = await call("GET", `${url()}/suggestions`, { headers: owner.headers });
+  test("errors and warnings join the To-do list as site fixes; notices stay on the audit page", async () => {
+    const s = await call("GET", `${url()}/todos`, { headers: owner.headers });
     const fixes = s.body.open.filter((x: { kind: string }) => x.kind === "site_fix");
     const schema = fixes.find((x: { payload: { code: string } }) => x.payload.code === "no_local_schema");
     expect(schema).toMatchObject({ source: "audit", byHand: true, helps: "maps", helpsAll: ["maps", "ai"] });
@@ -552,7 +573,7 @@ describe("the site audit", () => {
     expect(fixes.some((x: { payload: { code: string } }) => x.payload.code === "no_llms_txt")).toBe(false);
     const page = await call("GET", `${url()}/results/audit`, { headers: owner.headers });
     const row = page.body.issues.find((i: { code: string }) => i.code === "no_local_schema");
-    expect(row.fix).toEqual({ suggestionId: schema.id, state: "open" });
+    expect(row.fix).toEqual({ todoId: schema.id, state: "open" });
     // A fix moving two checks counts on both pages' headers.
     const o = await call("GET", `${url()}/overview`, { headers: owner.headers });
     expect(o.body.site.health).toBe(page.body.audit.health);
@@ -574,13 +595,13 @@ describe("the site audit", () => {
 
   test("marking a site fix done is a Task, and Undo puts it back", async () => {
     const [fix] = await siteFixes("no_local_schema");
-    const done = await call("POST", `${base(owner)}/suggestions/${fix!.id}/apply`, { headers: owner.headers, body: {} });
+    const done = await call("POST", `${base(owner)}/todos/${fix!.id}/apply`, { headers: owner.headers, body: {} });
     expect(done.status).toBe(200);
-    const [row] = await t.ctx.db.select().from(suggestions).where(eq(suggestions.id, fix!.id));
+    const [row] = await t.ctx.db.select().from(todos).where(eq(todos.id, fix!.id));
     expect(row).toMatchObject({ status: "applied" });
     expect(row!.taskId).toBeTruthy();
-    expect((await call("POST", `${base(owner)}/suggestions/${fix!.id}/undo`, { headers: owner.headers })).status).toBe(200);
-    expect((await t.ctx.db.select().from(suggestions).where(eq(suggestions.id, fix!.id)))[0]!.status).toBe("open");
+    expect((await call("POST", `${base(owner)}/todos/${fix!.id}/undo`, { headers: owner.headers })).status).toBe(200);
+    expect((await t.ctx.db.select().from(todos).where(eq(todos.id, fix!.id)))[0]!.status).toBe("open");
   });
 
   test("Check now audits when asked; a scheduled cycle audits once a week; a fix still found stays one fix", async () => {
@@ -602,7 +623,7 @@ describe("the site audit", () => {
     await drain();
   });
 
-  test("a fixed issue leaves the plan; if it comes back it's a new fix, which Autopilot never marks done", async () => {
+  test("a fixed issue leaves the plan; if it comes back it's a new fix, which Auto-apply never marks done", async () => {
     const [latest] = await t.ctx.db
       .select()
       .from(siteAudits)
@@ -611,10 +632,10 @@ describe("the site audit", () => {
       .limit(1);
     // The latest audit no longer finds the broken page: it was fixed.
     await t.ctx.db.delete(auditIssues).where(and(eq(auditIssues.checkId, latest!.checkId), eq(auditIssues.code, "broken_page")));
-    await generateSuggestions(t.ctx, owner.orgId, locationId);
+    await generateTodos(t.ctx, owner.orgId, locationId);
     expect((await siteFixes("broken_page")).map((s) => s.status)).toEqual(["expired"]);
 
-    // It breaks again. Autopilot is on for what site fixes need, but a fix done by hand is never marked done for you.
+    // It breaks again. Auto-apply is on for what site fixes need, but a fix done by hand is never marked done for you.
     await writeSetting(t.ctx, "organization", owner.orgId, "autopilot", { "seo.track": "on" });
     const again = await call("POST", `${url()}/check`, { headers: owner.headers, body: { kinds: ["audit"] } });
     expect(again.status).toBe(200);
@@ -643,7 +664,7 @@ describe("key pages", () => {
     expect(res.body.pages.length).toBeGreaterThan(5);
   });
 
-  test("making a page a key page finds the pages about its keywords that don't link to it, as one Action plan item", async () => {
+  test("making a page a key page finds the pages about its keywords that don't link to it, as one To-do list item", async () => {
     const whitening = await termId("teeth whitening austin");
     const put = await call("PUT", `${url()}/key-pages`, {
       headers: owner.headers,
@@ -664,7 +685,7 @@ describe("key pages", () => {
     // It's no longer suggested, and neither is its keyword.
     expect(v.ideas.map((i: { path: string }) => i.path)).not.toContain("/services/whitening");
     expect(v.keywords.find((kw: { id: string }) => kw.id === whitening).keyPageId).toBe(k.id);
-    const plan = await call("GET", `${url()}/suggestions`, { headers: owner.headers });
+    const plan = await call("GET", `${url()}/todos`, { headers: owner.headers });
     expect(plan.body.open.map((s: { id: string }) => s.id)).toContain(k.toAdd.id);
   });
 
@@ -685,11 +706,11 @@ describe("key pages", () => {
   test("a link to add is marked done by hand; the crawl that finds it takes it out of the plan", async () => {
     const [k] = (await view()).keyPages;
     const first = k.toAdd;
-    expect((await call("POST", `${base(owner)}/suggestions/${first.id}/apply`, { headers: owner.headers, body: {} })).status).toBe(200);
+    expect((await call("POST", `${base(owner)}/todos/${first.id}/apply`, { headers: owner.headers, body: {} })).status).toBe(200);
     expect((await view()).keyPages[0].done.id).toBe(first.id);
-    expect((await call("POST", `${base(owner)}/suggestions/${first.id}/undo`, { headers: owner.headers })).status).toBe(200);
+    expect((await call("POST", `${base(owner)}/todos/${first.id}/undo`, { headers: owner.headers })).status).toBe(200);
 
-    // The site adds the links: the next crawl finds them, and the open suggestion leaves the plan.
+    // The site adds the links: the next crawl finds them, and the open to-do leaves the plan.
     const [audit] = await t.ctx.db
       .select()
       .from(siteAudits)
@@ -704,8 +725,8 @@ describe("key pages", () => {
         anchor: first.payload.keyword,
       })),
     );
-    await generateSuggestions(t.ctx, owner.orgId, locationId);
-    const [row] = await t.ctx.db.select().from(suggestions).where(eq(suggestions.id, first.id));
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    const [row] = await t.ctx.db.select().from(todos).where(eq(todos.id, first.id));
     expect(row!.status).toBe("expired");
   });
 
@@ -721,7 +742,7 @@ describe("key pages", () => {
     expect(v.keyPages.map((k: { id: string }) => k.id)).not.toContain(id);
     expect(v.keywords.find((kw: { id: string }) => kw.id === freed).keyPageId).toBeNull();
     if (open) {
-      const [row] = await t.ctx.db.select().from(suggestions).where(eq(suggestions.id, open.id));
+      const [row] = await t.ctx.db.select().from(todos).where(eq(todos.id, open.id));
       expect(row!.status).toBe("expired");
     }
   });

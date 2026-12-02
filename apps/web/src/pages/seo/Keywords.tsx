@@ -95,7 +95,7 @@ function KeywordList() {
     <>
       <SeoHeader
         tab="keywords"
-        suggestions="keywords"
+        todos="keywords"
         sub="Where your website ranks on Google, searched from your address."
         actions={can("track") && <NewButton onClick={() => setAdding(true)}>Add keywords</NewButton>}
       />

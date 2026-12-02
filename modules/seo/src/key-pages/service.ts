@@ -1,15 +1,15 @@
-// Key pages: what the Site audit's Key pages view reads, the facts the link rule makes suggestions from, and the
+// Key pages: what the Site audit's Key pages view reads, the facts the link rule makes to-dos from, and the
 // writes that choose key pages. Reads the latest crawl (checks/file-audit.ts files it) and the keywords tracked on
 // Google search, with the page Google shows for each. Kept as a service so the assistant's tools read the same thing.
-// A write here doesn't refresh the links to add: the route does that after (suggestions/generate.ts).
+// A write here doesn't refresh the links to add: the route does that after (to-dos/generate.ts).
 
 import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { invalid, newId, notFound, type AppContext, type Db } from "@app/kernel";
 import { getLocation, type LocationRow } from "../locations/service";
-import { auditLinks, auditPages, keyPageKeywords, keyPages, keywordMetrics, keywords, suggestions, websites } from "../schema";
+import { auditLinks, auditPages, keyPageKeywords, keyPages, keywordMetrics, keywords, todos, websites } from "../schema";
 import { latestAudits } from "../audit/results";
 import { latestSerps } from "../results/latest";
-import { listSuggestions } from "../suggestions/service";
+import { listTodos } from "../todos/service";
 import { keyPageLinks, pathOf, suggestKeyPages, type KeyPageLinks } from "./logic";
 
 /** Ideas shown at once: the rest wait until these are taken or turned down. */
@@ -77,7 +77,7 @@ export async function keyPageFacts(
 
 /**
  * The Key pages view: the latest crawl (whether it read the site's links), each key page with its keywords, links in
- * and the links to add to it (its Action plan item, open or done), the pages worth making key pages, and what a member
+ * and the links to add to it (its To-do list item, open or done), the pages worth making key pages, and what a member
  * picks from to add one by hand (the crawled pages, the tracked keywords).
  */
 export async function keyPagesView(ctx: AppContext, orgId: string, locationId: string) {
@@ -85,7 +85,7 @@ export async function keyPagesView(ctx: AppContext, orgId: string, locationId: s
   const [site] = l.websiteId ? await ctx.db.select({ domain: websites.domain }).from(websites).where(eq(websites.id, l.websiteId)) : [];
   const r = await read(ctx.db, l);
   if (!r) return { website: site?.domain ?? null, audit: null, keyPages: [], ideas: [], moreIdeas: 0, pages: [], keywords: [] };
-  const plan = await listSuggestions(ctx, orgId, l.id);
+  const plan = await listTodos(ctx, orgId, l.id);
   const linksFor = (path: string, list: typeof plan.open) =>
     list.find((s) => s.kind === "add_link" && pathOf((s.payload as { to: string }).to) === path) ?? null;
   const found = keyPageLinks({ pages: r.pages, links: r.links, keyPages: r.key, city: l.city });
@@ -192,17 +192,17 @@ export async function removeKeyPage(ctx: AppContext, orgId: string, locationId: 
 /** Open links to add whose links the latest crawl found, or whose key page is gone: they leave the plan. */
 export async function expireAdded(db: Db, locationId: string, still: string[]): Promise<void> {
   await db
-    .update(suggestions)
+    .update(todos)
     .set({ status: "expired", decidedAt: new Date() })
     .where(
       and(
-        eq(suggestions.locationId, locationId),
-        eq(suggestions.kind, "add_link"),
-        eq(suggestions.status, "open"),
-        still.length ? notInArray(suggestions.fingerprint, still) : undefined,
+        eq(todos.locationId, locationId),
+        eq(todos.kind, "add_link"),
+        eq(todos.status, "open"),
+        still.length ? notInArray(todos.fingerprint, still) : undefined,
       ),
     );
 }
 
-/** One Action plan item per key page and link words: marked done, it isn't suggested again for the same words. */
+/** One To-do list item per key page and link words: marked done, it isn't suggested again for the same words. */
 export const linkFingerprint = (k: { path: string; keyword: string }) => `add_link:${k.path}:${k.keyword}`;

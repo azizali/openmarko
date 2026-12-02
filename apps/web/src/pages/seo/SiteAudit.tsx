@@ -1,6 +1,6 @@
 // Site audit (/seo/site-audit): how the Location's website holds up, as one table of the kinds of issue the latest
 // audit found, worst first: how many pages (or things) each was found on, the change since the audit before, the
-// checks it holds back, and where its fix stands in the Action plan. The header's line is the site's health. A row
+// checks it holds back, and where its fix stands in the To-do list. The header's line is the site's health. A row
 // opens the issue's own page (/seo/site-audit/<code>): why it matters, how to fix it (with what to paste), since when
 // it's been found, and every page it's on. A switch above the table shows the Key pages instead (KeyPages.tsx), kept in
 // `?view=key-pages`: they're read from the same crawl.
@@ -167,7 +167,7 @@ function IssueList() {
                 <th className={cn(th, "text-right")}>Found</th>
                 <th className={cn(th, "text-right")}>Since last audit</th>
                 <th className={th}>Holds back</th>
-                <th className={th}>Action plan</th>
+                <th className={th}>To-do list</th>
                 <th className="w-8" />
               </tr>
             </thead>
@@ -207,7 +207,7 @@ function IssueList() {
                     <td role="cell" data-label="Holds back" className={cn(th, "text-[12.5px] text-muted", stack.cell)}>
                       <Hurts helps={i.helps} />
                     </td>
-                    <td role="cell" data-label="Action plan" className={cn(th, stack.cell)}>
+                    <td role="cell" data-label="To-do list" className={cn(th, stack.cell)}>
                       <PlanState state={i.fix?.state ?? null} severity={sev} />
                     </td>
                     <td role="cell" className={cn("pr-3", stack.hide)}>
@@ -220,7 +220,7 @@ function IssueList() {
                 <td role="cell" colSpan={7} className={cn(th, "pl-4 text-[13px]", stack.first)}>
                   {data.issues.length} kinds of issue on {fmt(a.pagesCrawled)} pages of {a.domain}, audited {fmtDate(a.checkedAt)}
                   {a.notices > 0 && (
-                    <span className="font-normal text-muted"> · notices stay here; errors and warnings are in the Action plan</span>
+                    <span className="font-normal text-muted"> · notices stay here; errors and warnings are in the To-do list</span>
                   )}
                 </td>
               </tr>
@@ -263,13 +263,13 @@ function IssuePage({ code }: { code: string }) {
     if (!d.planned) return;
     setBusy(true);
     fb.clear();
-    const one = seoApi(orgId).suggestions({ suggestionId: d.planned.suggestionId });
+    const one = seoApi(orgId).todos({ todoId: d.planned.todoId });
     const r = what === "apply" ? await one.apply.post({}) : await one.dismiss.post();
     setBusy(false);
     if (r.error) return fb.fail(messageOf(r.error), what === "apply" ? "Could not mark it done" : "Could not dismiss");
     fb.succeed(
       what === "apply" ? "Marked as done" : "Dismissed",
-      what === "apply" ? "The next audit checks it." : "Taken off the Action plan.",
+      what === "apply" ? "The next audit checks it." : "Taken off the To-do list.",
     );
     await page.reload();
   };
@@ -311,10 +311,10 @@ function IssuePage({ code }: { code: string }) {
           {d.found && <SiteFixSteps fix={{ code: d.code, steps: d.fix.steps, snippet: d.fix.snippet }} linkToIssue={false} />}
         </Card>
         <Card>
-          <h2 className="text-[15px] font-medium">In the Action plan</h2>
+          <h2 className="text-[15px] font-medium">In the To-do list</h2>
           <div className="mt-2 text-[13.5px] text-muted">
             {sev === "notice" ? (
-              <p>Notices stay on the audit, out of the Action plan. Fix them when you're in the page anyway.</p>
+              <p>Notices stay on the audit, out of the To-do list. Fix them when you're in the page anyway.</p>
             ) : !d.found ? (
               <p>Fixed: the latest audit no longer finds it.</p>
             ) : d.planned?.state === "open" ? (
@@ -337,9 +337,9 @@ function IssuePage({ code }: { code: string }) {
                 steps again, or wait for the next audit if you fixed it since.
               </p>
             ) : d.planned?.state === "dismissed" ? (
-              <p>Dismissed from the Action plan. It comes back if it's fixed and then found again.</p>
+              <p>Dismissed from the To-do list. It comes back if it's fixed and then found again.</p>
             ) : (
-              <p>It joins the Action plan once this audit's suggestions are written.</p>
+              <p>It joins the To-do list once this audit's to-dos are written.</p>
             )}
             <Feedback {...fb.props} />
           </div>

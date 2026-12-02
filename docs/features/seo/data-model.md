@@ -15,7 +15,7 @@ What changed while building (2026-11-22):
 - `suggestions.score` orders the list (higher first).
 - A business is set up once per Organization: a partial unique index on `locations (organization_id, place_id)` for
   Locations that aren't archived (migration `0005`).
-- "Checking" and a cycle's "finished" follow its automation Run, which finishes after the suggestions are written.
+- "Checking" and a cycle's "finished" follow its automation Run, which finishes after the to-dos are written.
 
 Decided (2026-11-21):
 
@@ -30,10 +30,10 @@ Decided (2026-11-21):
 - Q10: API costs becomes an App admin page with real spend per Organization.
 - Q11: onboarding starts after creating an Organization when SEO is on, and from the SEO page with no Location; customers see Plan usage, not dollars.
 
-- Q4: applying a suggestion goes through an automation Task executor (Apply, Undo, Activity, Autopilot); the `seo`
+- Q4: applying a to-do goes through an automation Task executor (Apply, Undo, Activity, Auto-apply); the `seo`
   module depends on `automation`.
 - Q12: v1 includes competitor facts from Maps results, the results card (Business Profile performance), and three
-  more suggestion kinds: get listed, question ideas from "People also ask", and profile gaps. Review replies are not
+  more to-do kinds: get listed, question ideas from "People also ask", and profile gaps. Review replies are not
   in v1, so there is no `reviews` table yet.
 - Google Business Profile API access is not approved yet; the Google adapter is built and tested in stub mode until
   it is.
@@ -45,7 +45,7 @@ All tables live in the Postgres schema `seo`. Ids are UUIDv7 made in the app. Ti
 1. **Public catalog.** Facts about the outside world that are the same for everyone: Google businesses, their
    ratings over time, monthly searches for a term. No `organization_id`. A row says nothing about who tracks it (Q3).
 2. **What an Organization tracks.** Its Locations, Websites, keywords, questions, competitor exceptions and
-   suggestions. Every row has `organization_id` and cascades when the Organization is deleted.
+   to-dos. Every row has `organization_id` and cascades when the Organization is deleted.
 3. **Results.** What each check found, over time. Summaries are worked out once, when results arrive, so pages
    read small tables and never add up raw data on request.
 
@@ -395,7 +395,7 @@ erDiagram
 
 - Answers name businesses as free text; `place_id` is filled when the name matches a place nearby. Unmatched
   names still count in **Competitors** under the AI answers channel.
-- `ai_citations` feeds the "Get listed on Healthgrades" kind of suggestion (Q12).
+- `ai_citations` feeds the "Get listed on Healthgrades" kind of to-do (Q12).
 
 ### Site audit
 
@@ -447,7 +447,7 @@ erDiagram
 
 - The crawl's facts are kept per page; what counts as an issue is decided when it's filed (`audit/issues.ts`), so the
   rules can change without a new crawl. A site-wide issue is listed on the home page's row.
-- `audit_issues` is the summary the Site audit page reads, and what the `site` suggestion rule compares between audits.
+- `audit_issues` is the summary the Site audit page reads, and what the `site` to-do rule compares between audits.
 - `audit_links` holds the links between the site's own pages (5,000 at most per crawl): how many pages link to each
   key page, and what the `link` rule checks before suggesting a link that's already there. A page's `title`, `h1` and
   address say what it's about (`key-pages/logic.ts`).
@@ -457,7 +457,7 @@ erDiagram
 No table of its own. It reads `map_standings`, `serp_items` and `ai_mentions` for the Location's latest checks,
 minus `competitor_overrides` hidden, plus those added, and the newest `place_snapshots` for profile facts.
 
-## 5. Suggestions
+## 5. To-dos
 
 ```mermaid
 erDiagram
@@ -490,12 +490,12 @@ erDiagram
   post's text; a directory to get listed on; a site audit issue with its count, sample pages, every check it holds
   back (`helps`), the steps and what to paste; links to add: a key page's URL, the words to link with and the pages to link from.
 - `fingerprint` (kind plus its subject, such as `track_keyword:emergency dentist austin`) stops a dismissed or
-  applied suggestion coming back each week. A site fix's is `site_fix:<code>:<audit check id>`, the audit where the
-  issue's current run began, so an issue that's fixed and then comes back is a new suggestion. A link to add's is
+  applied to-do coming back each week. A site fix's is `site_fix:<code>:<audit check id>`, the audit where the
+  issue's current run began, so an issue that's fixed and then comes back is a new to-do. A link to add's is
   `add_link:<key page's path>:<words to link with>`.
 - Apply and Undo go through an automation Task executor, which keeps the revert data, writes Activity and lets
-  Autopilot act (Q4). `listing` and profile gaps (a `profile_change` with an empty before) come from the
-  improvements (Q12); question ideas from "People also ask" are `track_question` suggestions.
+  Auto-apply act (Q4). `listing` and profile gaps (a `profile_change` with an empty before) come from the
+  improvements (Q12); question ideas from "People also ask" are `track_question` to-dos.
 
 ## 6. With Google Business Profile connected (Q12)
 
