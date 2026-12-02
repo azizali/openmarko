@@ -36,6 +36,8 @@ export type LocationView = {
   website: string | null;
   googlePlaceId: string | null;
   profileLinked: boolean;
+  /** Google's name for the linked profile (`accounts/1/locations/2`), to look its title up. Null when not linked. */
+  profileName: string | null;
   createdAt: Date;
 };
 
@@ -60,6 +62,7 @@ const view = (l: LocationRow, domain: string | null, googlePlaceId: string | nul
   website: domain,
   googlePlaceId,
   profileLinked: !!l.gbpLocationName,
+  profileName: l.gbpLocationName,
   createdAt: l.createdAt,
 });
 

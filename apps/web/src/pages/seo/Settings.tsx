@@ -44,6 +44,24 @@ import {
 
 // ---------- The page ----------
 
+/** Which Google Business Profile the Location is linked to, by its title and address as Google has them. */
+function LinkedProfile() {
+  const { orgId, location } = useSeo();
+  const profiles = useLoad(() => seoApi(orgId).profile.locations.get(), [orgId, location.profileName]);
+  const mine = profiles.data?.locations.find((p) => p.name === location.profileName);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Badge tone="good">Linked</Badge>
+      {mine ? (
+        <span className="text-[13.5px]">
+          {mine.title}
+          {mine.address && <span className="text-muted"> · {mine.address}</span>}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 export default function Settings() {
   const { orgId, location, locations, can, reload } = useSeo();
   const manage = can("manage");
@@ -144,10 +162,10 @@ export default function Settings() {
                 </span>
               }
               sub="Linking it lets to-dos be applied with one click, and shows calls and clicks from Google."
-              action={change("profile", location.profileLinked ? "Change" : "Link profile")}
+              action={change("profile", location.profileLinked ? "Change" : "Link Google Business Profile")}
             >
               {location.profileLinked ? (
-                <Badge tone="good">Linked</Badge>
+                <LinkedProfile />
               ) : (
                 <p className="text-[13.5px] text-muted">Not linked. Every check works without it.</p>
               )}
@@ -450,7 +468,7 @@ function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }
   };
   const connect = async () => {
     setBusy(true);
-    const error = await connectGoogle(orgId, `/seo/settings?location=${location.id}`);
+    const error = await connectGoogle(orgId, `/seo/settings?location=${location.id}&link=profile`);
     setBusy(false);
     if (error) fb.fail(error, "Could not connect");
   };
@@ -469,16 +487,16 @@ function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }
             Every check works without it. Connect your Google Business Profile to apply to-dos to it and see calls and clicks.
           </p>
           <Button type="button" variant="primary" disabled={busy} onClick={() => void connect()}>
-            Connect Google
+            Connect Google account
           </Button>
         </div>
       ) : profiles.data.stub && !location.profileLinked ? (
         <div className="space-y-4">
           <p className="text-[13.5px] text-muted">
-            These are sample profiles, not your Google account. Connect Google to link your own business.
+            These are sample profiles, not your Google account. Connect your Google account to link your own business.
           </p>
           <Button type="button" variant="primary" disabled={busy} onClick={() => void connect()}>
-            Connect Google
+            Connect Google account
           </Button>
         </div>
       ) : location.profileLinked ? (
