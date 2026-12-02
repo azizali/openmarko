@@ -59,7 +59,8 @@ changes what checks cost and links the Google profile.
   (the count of spots on hover, the change in 30 days in points), your rank at the business itself (the grid's middle
   spot), average rank, and who leads the area with their share (opening their business page). Columns sort by keyword,
   top 3, rank at the business and average rank, keywords on their first scan staying last; each column header has an (i)
-  saying what it means (`InfoTip`, which a tap opens on phones); a last row sums all keywords together. A keyword
+  saying what it means (`InfoTip`, which a tap opens on phones); a last row sums all keywords together. Every page below
+  a tab (a keyword, a business, an issue) has its tab named above its title, "Google Maps ›", as the way back to the list. A keyword
   (`/seo/maps/:keywordId`) shows its map (a real map, MapLibre on OpenFreeMap tiles, no key: zoom with the buttons or
   ctrl/⌘ + scroll, drag to move) beside a ranked leaderboard with each business's rating and reviews, and three tiles
   under the map (top-3 spots, average position, change in 30 days); then **Why they're ahead** (**How you compare**

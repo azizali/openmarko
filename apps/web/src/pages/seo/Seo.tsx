@@ -178,8 +178,8 @@ export function LocationSwitcher() {
 /**
  * A page's header. On a Rankings or Actions page it's the section's: its name, the Location switcher, the page's own
  * buttons and Check now, then its tabs as the header's lower edge, then the page's own line under them: the list page's one fact, or for a
- * deep page (one keyword, one issue) its name and its line; its tab stays selected and is the way back to the list,
- * and a page further down (a business seen on a keyword) has the steps between, "dentist ›", above its name. The overview and settings have a plain header.
+ * deep page (one keyword, one issue) its name and its line, with "Google Maps ›" (its tab, in words) above its name as the way back;
+ * a page further down (a business seen on a keyword) adds the steps between, "Google Maps › dentist ›". The overview and settings have a plain header.
  * Check now's caption says when the data was last checked (checks.tsx). `trail` is the steps below the tab, ending
  * with this page.
  */
@@ -232,9 +232,10 @@ export function SeoHeader({
     );
 
   const deep = !!trail;
-  // The way back up from a page two or more levels down: the steps between its tab and it. The selected tab is the way
-  // back to the list itself, so it isn't repeated.
-  const back: Crumb[] = deep ? trail.slice(0, -1) : [];
+  // The way back up from a page below a tab: the tab's own list first ("Google Maps ›"), then the steps between it and
+  // this page. The selected tab leads back too, but it doesn't read as a way back, so the trail says it in words.
+  const tabLabel = section.tabs.find((t) => t.tab === tab)?.label;
+  const back: Crumb[] = deep ? [...(tabLabel ? [{ label: tabLabel, to: href(`/seo/${tab}`) }] : []), ...trail.slice(0, -1)] : [];
   return (
     <div className="mb-7">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
