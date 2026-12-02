@@ -45,14 +45,14 @@ _Avoid_: quota, allowance
 A unit of metered use a Plan sells (`llm.tokens`, `email.sent`): how many are included per month and what happens past that (block, charge, or only with the Organization's own key).
 
 **Integration**:
-An outside service connected so the app can act on someone's behalf: an email provider, a model vendor, Slack. In code, the catalog entry is a `Provider` and one connected instance is a `Connection`.
+The app's own account with an outside service (the email provider, a default model key), set by a platform admin in Platform admin → Integrations and used by every Organization without its own. In code it is a `Connection` with `target_type = 'app'`; the catalog entry is a `Provider`.
 _Avoid_: plugin, tool
 
 **Capability**:
-Something the app needs done that an Integration can provide (`email.send`, `llm.complete`). Features depend on Capabilities, never on one Provider.
+Something the app needs done that a Provider can supply (`email.send`, `llm.complete`). Features depend on Capabilities, never on one Provider.
 
 **Connection**:
-One connected Provider, with its encrypted credentials. An Organization's own, or the app's (used by every Organization without its own).
+One connected Provider, with its encrypted credentials. In the product the word means an Organization's own (Settings → Connections: a model key, Google Business Profile); the app's own are Integrations. Email is the app's alone ([ADR 0040](decisions/0040-email-is-the-apps-own.md)). In code both are a `Connection`.
 
 **Assistant**:
 A model, instructions and the knowledge bases it answers from, owned by an Organization. Its chat widget can answer on websites it allows.

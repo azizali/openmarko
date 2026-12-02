@@ -43,7 +43,7 @@ const catalog = (forApp = false) =>
     }));
 
 /**
- * Settings → Integrations: list, connect and disconnect. Connecting a provider needs every permission its
+ * Settings → Connections: list, connect and disconnect. Connecting a provider needs every permission its
  * capabilities ask for (ADR 0002).
  */
 export function integrationRoutes(ctx: AppContext) {

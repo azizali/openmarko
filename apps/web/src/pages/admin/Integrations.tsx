@@ -1,5 +1,5 @@
-// The app's own accounts with providers: the model key and the email provider every Organization without its own
-// uses, and any other provider whose webhooks the app receives.
+// The app's own accounts with providers (Integrations): the email provider, which only the app has, and the model key
+// every Organization without its own uses, and any other provider whose webhooks the app receives.
 import { useState } from "react";
 import { Badge, Button, Callout, Card, CardHeader, Field, Select } from "../../components/ui";
 import { Table } from "../../components/Table";
@@ -8,7 +8,7 @@ import { ConnectForm, ProviderMark } from "../Settings";
 import { api, fmtDate, messageOf } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
 
-export default function Connections() {
+export default function Integrations() {
   const providers = useLoad(() => api.api.v1.admin.connections.providers.get());
   const connections = useLoad(() => api.api.v1.admin.connections.get());
   const [connecting, setConnecting] = useState<string | null>(null);
@@ -103,7 +103,7 @@ export default function Connections() {
       ))}
       {(connections.data ?? []).length > 0 && (
         <Table
-          head={["Connection", "Provider", "Mode", "Since"]}
+          head={["Integration", "Provider", "Mode", "Since"]}
           rows={(connections.data ?? []).map((c) => [
             c.label,
             c.providerId,

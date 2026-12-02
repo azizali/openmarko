@@ -66,10 +66,10 @@ const organizationSections: Section[] = [
     when: (can) => can("setup", "view"),
   },
   {
-    id: "integrations",
-    label: "Integrations",
+    id: "connections",
+    label: "Connections",
     icon: Plug,
-    page: Integrations,
+    page: Connections,
     sub: "Connect the services this organization uses.",
     when: (can) => can("setup", "view"),
   },
@@ -126,10 +126,10 @@ const adminSections: Section[] = [
     sub: "Every organization in the app.",
   },
   {
-    id: "admin-connections",
-    label: "Connections",
+    id: "admin-integrations",
+    label: "Integrations",
     icon: Cable,
-    page: lazy(() => import("./admin/Connections")),
+    page: lazy(() => import("./admin/Integrations")),
     sub: "The app's own provider accounts, used wherever an organization hasn't connected its own.",
   },
   {
@@ -415,7 +415,7 @@ type Provider = {
   }[];
 };
 
-/** Connect forms from the catalog; this is also what App admin → Connections uses for the app's own accounts. */
+/** Connect forms from the catalog; this is also what Platform admin → Integrations uses for the app's own accounts. */
 export function ConnectForm({
   provider,
   onSubmit,
@@ -495,7 +495,7 @@ export function ProviderMark({ p, size = 32 }: { p: Pick<Provider, "mark" | "col
   );
 }
 
-function Integrations() {
+function Connections() {
   const org = useOrg();
   const { can } = useSession();
   const providers = useLoad(() => api.api.v1.organizations({ orgId: org.id }).connections.providers.get(), [org.id]);

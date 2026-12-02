@@ -831,7 +831,7 @@ describe("connecting with OAuth", () => {
     expect(readState(t.ctx, s).o).toBe(owner.orgId);
     expect(() => readState(t.ctx, `${s.split(".")[0]}.bad`)).toThrow();
     expect(() => readState(t.ctx, s, Date.now() + 11 * 60_000)).toThrow();
-    await expect(finishOAuth(t.ctx, "slack", { code: "c", state: s })).rejects.toThrow();
+    await expect(finishOAuth(t.ctx, "resend", { code: "c", state: s })).rejects.toThrow();
   });
 
   describe("disconnecting", () => {

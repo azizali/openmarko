@@ -563,7 +563,7 @@ describe("todos", () => {
     expect(again.body.open.map((x: { id: string }) => x.id)).not.toContain(one.id);
   });
 
-  test("disconnecting Google unlinks every Location, from Search settings or from Settings → Integrations", async () => {
+  test("disconnecting Google unlinks every Location, from Search settings or from Settings → Connections", async () => {
     const linkedNow = async () =>
       (await call("GET", `${base(owner)}/locations/${locationId}/overview`, { headers: owner.headers })).body.location.profileLinked;
     const relink = async () => {
@@ -581,7 +581,7 @@ describe("todos", () => {
     expect((await call("GET", `${base(owner)}/profile/locations`, { headers: owner.headers })).body.connected).toBe(false);
     expect((await call("DELETE", `${base(owner)}/profile/connection`, { headers: owner.headers })).body).toEqual({ disconnected: false });
 
-    // From Settings → Integrations the Connection is revoked without SEO's route; the event unlinks the Location.
+    // From Settings → Connections the Connection is revoked without SEO's route; the event unlinks the Location.
     await relink();
     expect(await linkedNow()).toBe(true);
     const conn = (await listConnections(t.ctx, owner.orgId)).find((c) => c.providerId === "google_business")!;

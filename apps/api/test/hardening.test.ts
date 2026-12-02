@@ -97,19 +97,19 @@ describe("robust edges", () => {
   });
 
   test("a webhook with a body that isn't JSON is a 400, not a 500", async () => {
-    // The app's Slack account signs its webhooks with the secret kept on that Connection.
+    // The app's Resend account signs its webhooks with the secret kept on that Connection.
     const { connect } = await import("@app/integrations");
     await connect(t.ctx, {
       organizationId: null,
-      providerId: "slack",
+      providerId: "resend",
       target: { type: "app", id: null },
-      label: "Slack",
-      secrets: { webhookUrl: "https://hooks.slack.com/x", webhookSecret: "0123456789abcdef" },
+      label: "Resend",
+      secrets: { key: "re_x", webhookSecret: "0123456789abcdef" },
     });
     const { hmacHex } = await import("@app/kernel");
     const body = "not json";
     const res = await buildApi(t.ctx, composed).handle(
-      new Request("http://localhost:3000/api/v1/webhooks/slack", {
+      new Request("http://localhost:3000/api/v1/webhooks/resend", {
         method: "POST",
         body,
         headers: { host: "localhost:3000", "x-webhook-signature": hmacHex("0123456789abcdef", body) },

@@ -326,7 +326,7 @@ function CommandPalette({ onClose, items, actions }: { onClose: () => void; item
       ...[
         "general",
         "features",
-        "integrations",
+        "connections",
         "team",
         ...(modules.billing ? ["billing"] : []),
         ...(partner ? ["clients", "whitelabel"] : []),

@@ -38,7 +38,7 @@ export async function emailStatus(ctx: AppContext) {
   };
 }
 
-/** Renders and sends one email now, through the Organization's provider if it has one, else the app's. */
+/** Renders and sends one email now, through the app's provider. The Organization is named only so its Plan meters the send. */
 export async function sendNow(ctx: AppContext, msg: OutgoingEmail): Promise<{ messageId: string }> {
   const sender = await senderOf(ctx);
   if (!sender) throw new AppError(409, "no_sender", `Set the app's sender (${platformAdminLabel} → Email) first.`);

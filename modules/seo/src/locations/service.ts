@@ -298,7 +298,7 @@ export async function linkProfile(
 
 /**
  * Unlinks every Location that used a Google Connection which is gone. Run when the Connection is revoked, from
- * wherever that happened (the Search settings or Settings → Integrations), so no Location keeps saying it's linked
+ * wherever that happened (the Search settings or Settings → Connections), so no Location keeps saying it's linked
  * to a profile it can no longer reach. What Google reported while it was linked (calls, clicks) stays as history.
  * Safe to repeat.
  */
