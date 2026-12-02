@@ -344,10 +344,25 @@ replaces what the profile has, at once. The server refuses overlapping, backward
 The app never fills in hours itself, so no to-do or draft writes them: wrong hours would send customers to a closed
 door. A profile with none says so. `PUT …/locations/:id/profile/hours`.
 
-**Review link.** Improve → Google profile shows a link that opens Google's review form for the
-business (`search.google.com/local/writereview?placeid=<place id>`), with a Copy button, to send customers in a text,
-email or on a card. It needs only the business's Google place id, so it works before the profile is linked and with no
-Google call. Asking customers by message, and replying to the reviews that come in, are planned.
+**Review link and QR code.** Improve → Reviews (and, below the checklist, Google profile) shows a link that opens
+Google's review form for the business (`search.google.com/local/writereview?placeid=<place id>`), with a Copy button,
+and the same link as a QR code: a **Card (PNG)** to print (the business's name, "Review us on Google", the code) and
+the **Code (SVG)** alone. It needs only the business's Google place id, so it works before the profile is linked and
+with no Google call. The code is drawn in the browser (`pages/seo/qr.ts`, the `uqr` package); nothing about the business
+is sent anywhere. Asking customers by text or email is planned.
+
+**Reviews (Improve → Reviews, `/seo/reviews`).** With the profile linked, the newest reviews (up to 200, read from
+Google each time through the v4 reviews API; nothing is stored) with the profile's average and total, filtered to those
+with no reply, those replied to, or all. Someone who may publish replies in the page: **Reply** opens a box, **Draft
+with AI** (`POST …/reviews/:id/draft`) fills it from the review, and **Post reply** (`PUT …/reviews/:id/reply`) sends it
+under the business's name at once; a reply can be changed (the same call) or removed (`DELETE`, with Undo, which
+posts it again). A model writes the draft when the ai module has one set up (the kernel's `textModelOf`, metered like
+a chat message; the review text is passed as data, not instructions); without one, or when its answer is unusable,
+`reviews/draft.ts` writes plain wording by stars: thanks for four and five, an invitation to talk for three and below,
+never a promise of a refund. A draft only fills the box. Replies are up to 3,000 characters (`reviews/reply.ts`). Google's
+address for a review never reaches the page: the server builds it from the Location's own profile and the review's id,
+so a reply can only go to a review of this Location. Activity records each reply, change and removal. Not linked: the page
+says so, offers the link, and still shows the review link and code.
 
 ## Connecting Google Business Profile for real
 
@@ -381,6 +396,6 @@ and check one real response of each kind against the parsers in `modules/integra
 
 ## Later
 
-Search Console and Analytics (clicks and calls behind each keyword), replying to reviews, articles, drafts written by
+Search Console and Analytics (clicks and calls behind each keyword), a to-do for reviews with no reply and a message to ask customers for one, articles, drafts written by
 a model rather than templates, and a real map under the grid. The other Actions tools from ADR 0037: Backlinks (the link gap against competitors), and Content (pages to write or refresh, drafted
 through `llm.complete`). Applying a site fix to a connected site (WordPress, Webflow) instead of marking it done.

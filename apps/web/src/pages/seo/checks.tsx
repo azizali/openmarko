@@ -42,6 +42,7 @@ export const kindsOf: Record<ChecksView, CheckKind[]> = {
   plan: [],
   plays: [],
   profile: [],
+  reviews: [],
   settings: [],
 };
 

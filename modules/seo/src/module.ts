@@ -17,6 +17,7 @@ import { seoTools } from "./tools";
 //   profile/      the Google Business Profile: linking, reading, changing, opening hours, how complete it is, disconnecting,
 //                 and its calls and clicks
 //                 (a handler unlinks Locations when the Google Connection is revoked, wherever that happened)
+//   reviews/      the profile's Google reviews, drafting a reply, posting, changing and removing it
 //   onboarding/   finding the business, ideas for what to track, launch and its progress
 //   admin/        what search data costs, for app admins
 // Search data comes through integrations (`search.*`, `site.audit`, `places.find`, `places.details`, `profile.manage`),
@@ -41,6 +42,7 @@ export const seoModule = defineModule({
     "- Actions → Site audit: the website's health out of 100, and each kind of issue found by crawling it (local business markup, phone matching the Google Business Profile, a page per service, AI crawlers shut out by robots.txt, broken or slow pages, titles), with how to fix it and every page it's on. Errors and warnings are in the To-do list.",
     "- Actions → Site audit → Key pages: the pages of the website the business most wants customers to land on, each chosen for some tracked keywords (suggested from the page Google shows for a keyword, accepted or turned down by a member). From the site audit's crawl: how many pages link to each, and the pages about its keywords that should link to it but don't (each key page's links to add are one To-do list item, added by hand and marked done).",
     "- Improve → Google profile: how complete the linked Google Business Profile is, as a score and a checklist (main and more categories, description, services, website matching the business's own, phone, opening hours), each with what was found and why it matters, and an editor for it (main category, more categories, description, services with descriptions, website, phone, opening hours) for a member who may publish; the description and services can be drafted by AI first. Changes go to Google at once, and a main category change can be held for review. Below it a link customers use to leave a review.",
+    "- Improve → Reviews: the newest Google reviews with the average and total, those with no reply first, and a reply box on each for a member who may publish (AI can draft it first; posting goes to Google at once, and a reply can be changed or removed). Below it the review link and a QR code to print on a card.",
     "- Search settings: business details, what is checked and how often, the map grid, and linking or disconnecting the Google Business Profile.",
   ].join("\n"),
   permissions: [seoPermissions],

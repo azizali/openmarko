@@ -24,6 +24,7 @@ const pages = {
   plays: lazy(() => import("./Plays")),
   "site-audit": lazy(() => import("./SiteAudit")),
   profile: lazy(() => import("./GoogleProfile")),
+  reviews: lazy(() => import("./Reviews")),
   settings: lazy(() => import("./Settings")),
 };
 export type SeoTab = keyof typeof pages;
@@ -38,6 +39,7 @@ export const tabNames: Record<SeoTab, string> = {
   plays: "Plays",
   "site-audit": "Site audit",
   profile: "Google profile",
+  reviews: "Reviews",
   settings: "Search settings",
 };
 
@@ -59,6 +61,7 @@ const sections: { label: string; tabs: { tab: SeoTab; label: string }[] }[] = [
       { tab: "plays", label: "Plays" },
       { tab: "site-audit", label: "Site audit" },
       { tab: "profile", label: "Google profile" },
+      { tab: "reviews", label: "Reviews" },
     ],
   },
 ];

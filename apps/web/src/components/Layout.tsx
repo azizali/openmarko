@@ -88,6 +88,7 @@ export const nav: NavItem[] = [
               ["/seo/plays", "Plays"],
               ["/seo/site-audit", "Site audit"],
               ["/seo/profile", "Google profile"],
+              ["/seo/reviews", "Reviews"],
             ],
           ],
           ["/seo/settings", "Search settings", Settings],

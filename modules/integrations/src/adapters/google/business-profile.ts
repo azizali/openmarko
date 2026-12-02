@@ -17,6 +17,8 @@ import {
   type ProfileInput,
   type ProfileLocation,
   type ProfileOutput,
+  type Review,
+  type ReviewsPage,
   type ServiceItem,
   type SpecialDay,
 } from "./contract";
@@ -364,6 +366,54 @@ async function liveSearchTerms(c: CallContext, location: string, month: string) 
   return terms;
 }
 
+// ---------- Reviews ----------
+
+const starsOf = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 } as const;
+
+type ApiReview = {
+  name: string;
+  reviewer?: { displayName?: string; isAnonymous?: boolean };
+  starRating?: keyof typeof starsOf | "STAR_RATING_UNSPECIFIED";
+  comment?: string;
+  createTime: string;
+  reviewReply?: { comment: string; updateTime: string };
+};
+
+/** At most this many of the newest reviews are read in one call (50 a page). */
+const REVIEW_CAP = 200;
+
+async function liveReviews(c: CallContext, location: string): Promise<ReviewsPage> {
+  const reviews: Review[] = [];
+  let average: number | null = null;
+  let total = 0;
+  let page = "";
+  do {
+    const q = new URLSearchParams({ pageSize: "50", orderBy: "updateTime desc", ...(page && { pageToken: page }) });
+    const json = await google<{ reviews?: ApiReview[]; averageRating?: number; totalReviewCount?: number; nextPageToken?: string }>(
+      c,
+      "GET",
+      `${V4}/${location}/reviews?${q}`,
+    );
+    average = json.averageRating ?? average;
+    total = json.totalReviewCount ?? total;
+    for (const r of json.reviews ?? []) {
+      const stars = r.starRating && r.starRating !== "STAR_RATING_UNSPECIFIED" ? starsOf[r.starRating] : null;
+      if (!stars) continue;
+      reviews.push({
+        name: r.name,
+        reviewer: r.reviewer?.displayName ?? "A Google user",
+        anonymous: !!r.reviewer?.isAnonymous,
+        stars,
+        comment: r.comment?.trim() || null,
+        createdAt: r.createTime,
+        reply: r.reviewReply ? { comment: r.reviewReply.comment, updatedAt: r.reviewReply.updateTime } : null,
+      });
+    }
+    page = json.nextPageToken ?? "";
+  } while (page && reviews.length < REVIEW_CAP);
+  return { reviews, average, total: total || reviews.length };
+}
+
 // ---------- Stub ----------
 
 const stubLocationName = (slug: string) => `accounts/stub/locations/${slug}`;
@@ -376,6 +426,52 @@ const stubBiz = (location: string) => {
 /** What a stub profile was given, so a change reads back as it does from Google. Lost on restart, like all stub state. */
 const stubEdits = new Map<string, Partial<Profile>>();
 const weekdayHours = (): OpenPeriod[] => weekdays.slice(0, 5).map((day) => ({ day, open: "09:00", close: "17:00", closeDay: day }));
+
+/** Sample reviews, newest first: stars, how many days ago, who, what they said, and whether the business already replied. */
+const stubReviewSeeds: { stars: Review["stars"]; days: number; who: string; text: string | null; reply?: string }[] = [
+  { stars: 5, days: 2, who: "Priya N.", text: "Friendly team and I was seen right on time. Would recommend to anyone nearby." },
+  { stars: 1, days: 5, who: "Marcus T.", text: "Waited well past my appointment and nobody told me why. Disappointing." },
+  { stars: 4, days: 9, who: "Dana K.", text: "Good service, a bit pricey, but the result was worth it." },
+  { stars: 5, days: 14, who: "Sam R.", text: null },
+  {
+    stars: 3,
+    days: 21,
+    who: "Lee W.",
+    text: "Fine overall. Parking is hard to find.",
+    reply: "Thank you for the feedback, Lee. We'll add clearer parking directions.",
+  },
+  {
+    stars: 5,
+    days: 33,
+    who: "Ana G.",
+    text: "Second visit and just as good as the first. Thank you!",
+    reply: "Thank you, Ana! We're glad to see you again.",
+  },
+  { stars: 2, days: 47, who: "Chris P.", text: "The quote changed after I arrived." },
+  { stars: 5, days: 60, who: "Jo H.", text: "Quick, clean, and kind to my kids." },
+];
+/** Replies written to the sample reviews, by review name; lost on restart like the rest of the stub's state. */
+const stubReplies = new Map<string, { comment: string; updatedAt: string } | null>();
+
+function stubReviews(location: string): ReviewsPage {
+  stubBiz(location);
+  const reviews: Review[] = stubReviewSeeds.map((r, i) => {
+    const name = `${location}/reviews/stub_${i}`;
+    const written = stubReplies.get(name);
+    const base = r.reply ? { comment: r.reply, updatedAt: new Date(Date.now() - (r.days - 1) * 86_400_000).toISOString() } : null;
+    return {
+      name,
+      reviewer: r.who,
+      anonymous: false,
+      stars: r.stars,
+      comment: r.text,
+      createdAt: new Date(Date.now() - r.days * 86_400_000).toISOString(),
+      reply: written === undefined ? base : written,
+    };
+  });
+  const average = Math.round((reviews.reduce((n, r) => n + r.stars, 0) / reviews.length) * 10) / 10;
+  return { reviews, average, total: reviews.length };
+}
 
 function stubCall(input: ProfileInput): ProfileOutput {
   switch (input.op) {
@@ -427,6 +523,14 @@ function stubCall(input: ProfileInput): ProfileOutput {
     case "post":
       return { post: `${input.location}/localPosts/stub_${crypto.randomUUID()}` };
     case "deletePost":
+      return { ok: true };
+    case "reviews":
+      return stubReviews(input.location);
+    case "reply":
+      stubReplies.set(input.review, { comment: input.comment, updatedAt: new Date().toISOString() });
+      return { ok: true };
+    case "deleteReply":
+      stubReplies.set(input.review, null);
       return { ok: true };
     case "performance": {
       const b = stubBiz(input.location);
@@ -489,6 +593,17 @@ export const googleBusinessProfile: Adapter = {
       }
       case "deletePost":
         await google(c, "DELETE", `${V4}/${input.post}`);
+        output = { ok: true };
+        break;
+      case "reviews":
+        output = await liveReviews(c, input.location);
+        break;
+      case "reply":
+        await google(c, "PUT", `${V4}/${input.review}/reply`, { comment: input.comment });
+        output = { ok: true };
+        break;
+      case "deleteReply":
+        await google(c, "DELETE", `${V4}/${input.review}/reply`);
         output = { ok: true };
         break;
       case "performance":

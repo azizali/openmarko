@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { assignPlanManually, upsertPlan } from "@app/billing";
 import { connect, disconnect, listConnections } from "@app/integrations";
-import { drainOutbox } from "@app/kernel";
+import { activity, drainOutbox } from "@app/kernel";
 import { addMember } from "@app/organizations";
 import { adminSession, composedApp, createTestDb, ownerSession, requester, userSession, type Session, type TestDb } from "@app/testkit";
 import { collectCheck, COLLECT_JOB, CHECK_JOB, dueChecks, startCycle, generateTodos } from "../src";
@@ -626,6 +626,60 @@ describe("todos", () => {
       t.ctx.textModel = undefined;
     }
     expect(asked).toHaveLength(2);
+  });
+
+  test("with the profile linked, reviews are read, answered with a drafted reply, changed and taken down", async () => {
+    const url = `${base(owner)}/locations/${locationId}/reviews`;
+    const read = async () => (await call("GET", url, { headers: owner.headers })).body;
+    const before = await read();
+    expect(before).toMatchObject({ linked: true, shown: 8, total: 8, unanswered: 6 });
+    const poor = before.reviews.find((r: { stars: number }) => r.stars === 1);
+    expect(poor.id).toMatch(/^stub_/);
+    expect(poor).not.toHaveProperty("name"); // Google's address for a review never reaches the page
+
+    // A draft is plain wording without a model, and a model's when there is one; the review's text reaches it as data.
+    const plain = await call("POST", `${url}/${poor.id}/draft`, { headers: owner.headers });
+    expect(plain.body.by).toBe("template");
+    expect(plain.body.text).toContain("Hi Marcus,");
+    let prompt = "";
+    t.ctx.textModel = {
+      complete: async (q) => {
+        prompt = q.prompt;
+        return "Hi Marcus, we're sorry about the wait. Please call us so we can make it right. The team";
+      },
+    };
+    try {
+      const drafted = await call("POST", `${url}/${poor.id}/draft`, { headers: owner.headers });
+      expect(drafted.body).toMatchObject({ by: "model" });
+      expect(prompt).toContain("Waited well past my appointment");
+      t.ctx.textModel = { complete: async () => "" };
+      expect((await call("POST", `${url}/${poor.id}/draft`, { headers: owner.headers })).body.by).toBe("template");
+    } finally {
+      t.ctx.textModel = undefined;
+    }
+
+    const reply = (id: string, comment: string) => call("PUT", `${url}/${id}/reply`, { headers: owner.headers, body: { comment } });
+    expect((await reply(poor.id, "  ")).status).toBe(422);
+    expect((await reply("stub_999", "Thank you")).status).toBe(404);
+    expect((await reply(poor.id, "x".repeat(3001))).status).toBe(422);
+    expect((await reply(poor.id, "We're sorry. Please call us.")).status).toBe(200);
+    const after = await read();
+    expect(after.unanswered).toBe(5);
+    expect(after.reviews.find((r: { id: string }) => r.id === poor.id).reply.comment).toBe("We're sorry. Please call us.");
+
+    expect((await reply(poor.id, "Changed wording.")).status).toBe(200);
+    expect((await call("DELETE", `${url}/${poor.id}/reply`, { headers: owner.headers })).status).toBe(200);
+    expect((await read()).unanswered).toBe(6);
+    const log = await t.ctx.db
+      .select({ summary: activity.summary })
+      .from(activity)
+      .where(and(eq(activity.organizationId, owner.orgId), sql`${activity.summary} like '%star review%'`))
+      .orderBy(activity.createdAt);
+    expect(log.map((r) => r.summary)).toEqual([
+      expect.stringContaining("Replied to a 1-star review"),
+      expect.stringContaining("Changed the reply to a 1-star review"),
+      expect.stringContaining("Removed the reply to a 1-star review"),
+    ]);
   });
 
   test("the plays say how many to-dos each made", async () => {

@@ -59,12 +59,32 @@ export type DailyMetrics = {
   impressionsSearch: number;
 };
 
+/** A customer's review on the profile, with the business's reply when it has one. `name` is Google's address for it. */
+export type Review = {
+  /** `accounts/<id>/locations/<id>/reviews/<id>` */
+  name: string;
+  reviewer: string;
+  /** Google hides who wrote it: the name is then "A Google user". */
+  anonymous: boolean;
+  stars: 1 | 2 | 3 | 4 | 5;
+  /** Absent when the customer only left stars. */
+  comment: string | null;
+  createdAt: string;
+  reply: { comment: string; updatedAt: string } | null;
+};
+
+/** The newest reviews (up to a cap), and the profile's own totals. */
+export type ReviewsPage = { reviews: Review[]; average: number | null; total: number };
+
 export type ProfileInput =
   | { op: "locations" }
   | { op: "read"; location: string }
   | { op: "update"; location: string; change: ProfileChange }
   | { op: "post"; location: string; text: string }
   | { op: "deletePost"; post: string }
+  | { op: "reviews"; location: string }
+  | { op: "reply"; review: string; comment: string }
+  | { op: "deleteReply"; review: string }
   | { op: "performance"; location: string; from: string; to: string }
   | { op: "searchTerms"; location: string; month: string };
 
@@ -73,5 +93,6 @@ export type ProfileOutput =
   | { profile: Profile }
   | { ok: true }
   | { post: string }
+  | ReviewsPage
   | { days: DailyMetrics[] }
   | { terms: { term: string; impressions: number }[] };

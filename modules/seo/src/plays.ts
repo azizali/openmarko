@@ -101,7 +101,7 @@ export const plays: Play[] = [
     kind: null,
     rule: null,
     status: "planned",
-    remaining: "A review kind, reading and replying to reviews on the profile (a new Google scope), and the adapter calls.",
+    remaining: "A to-do that says how many reviews have no reply. Reading and replying are on the Reviews page.",
     needs: null,
     applies: "none",
     idle: null,

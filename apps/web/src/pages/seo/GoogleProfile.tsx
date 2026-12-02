@@ -7,19 +7,13 @@ import { Badge, Button, Callout, Card, CardHeader, Progress, StatusMark } from "
 import { LoadError } from "../../components/Feedback";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, type ProfileHealth } from "./api";
-import { Snippet } from "./actions";
 import { OpeningHours } from "./Hours";
 import { EditDrawer, type EditField } from "./ProfileEditors";
+import { ReviewRequest } from "./ReviewRequest";
 import { Source } from "./parts";
 import { SeoHeader, useSeo, useSeoNavigate } from "./Seo";
 
 type Check = ProfileHealth["checks"][number];
-
-/**
- * The address that opens Google's review form for the business, to send customers in a text, email or on a card. It
- * needs only the business's Google place id, so it works before the Google Business Profile is linked.
- */
-const reviewAddress = (placeId: string) => `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}`;
 
 /** Which editor each check opens. */
 const editorOf: Record<Check["id"], EditField | "hours"> = {
@@ -144,15 +138,7 @@ export default function GoogleProfile() {
           {h.profile && editing && editing !== "hours" && (
             <EditDrawer field={editing} profile={h.profile} onClose={() => setEditing(null)} onSaved={saved} />
           )}
-          {location.googlePlaceId && (
-            <Card>
-              <CardHeader
-                title="Ask for reviews"
-                sub="Send this link to happy customers in a text or email, or put it on a card. It opens Google's review form for the business."
-              />
-              <Snippet label="Review link" text={reviewAddress(location.googlePlaceId)} />
-            </Card>
-          )}
+          <ReviewRequest />
           <Source>Your profile as Google has it when this page opens, through the Google Business Profile API.</Source>
         </div>
       )}

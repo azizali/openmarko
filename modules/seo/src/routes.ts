@@ -35,6 +35,7 @@ import {
   syncProfileMetrics,
 } from "./profile/service";
 import { suggestDescription, suggestServices } from "./profile/suggest";
+import { draftReply, listReviews, removeReply, replyToReview } from "./reviews/service";
 import { aiPage } from "./results/ai";
 import { competitorsPage } from "./results/competitors";
 import { competitorGaps, topCompetitors } from "./results/gaps";
@@ -91,6 +92,8 @@ export function seoRoutes(ctx: AppContext) {
   };
   const dayType = t.UnionEnum([...weekdays]);
   const loc = ids("locationId");
+  // A review's id is Google's own, not a UUID; only plain id characters are let through.
+  const reviewParams = t.Object({ ...loc.properties, reviewId: t.String({ pattern: "^[A-Za-z0-9_-]{1,200}$" }) });
   const actor = (caller: Caller) => ({ organizationId: caller.orgId, userId: caller.userId, actorType: "member" as const });
 
   const member = new Elysia({ name: "seo" }).group("/api/v1/organizations/:orgId/seo", (g) =>
@@ -683,6 +686,50 @@ export function seoRoutes(ctx: AppContext) {
             summary: "A draft description or list of services for the profile, written by a model when one is set up (nothing is changed)",
           },
         },
+      )
+      .get(
+        "/locations/:locationId/reviews",
+        async ({ caller, params }) => {
+          await gate(caller, "view");
+          return listReviews(ctx, await getLocation(ctx, caller.orgId, params.locationId));
+        },
+        {
+          params: loc,
+          detail: { summary: "The newest Google reviews of the linked profile with the business's replies, read from Google" },
+        },
+      )
+      .post(
+        "/locations/:locationId/reviews/:reviewId/draft",
+        async ({ caller, params }) => {
+          await gate(caller, "publish");
+          return draftReply(ctx, await getLocation(ctx, caller.orgId, params.locationId), params.reviewId);
+        },
+        {
+          params: reviewParams,
+          detail: { summary: "A draft reply to one review, written by a model when one is set up (nothing is sent)" },
+        },
+      )
+      .put(
+        "/locations/:locationId/reviews/:reviewId/reply",
+        async ({ caller, params, body }) => {
+          await gate(caller, "publish");
+          await replyToReview(ctx, await getLocation(ctx, caller.orgId, params.locationId), caller.userId, params.reviewId, body.comment);
+          return { ok: true };
+        },
+        {
+          params: reviewParams,
+          body: t.Object({ comment: t.String({ maxLength: 5000 }) }),
+          detail: { summary: "Reply to a review on Google, or replace the reply it has; it goes out under the business's name at once" },
+        },
+      )
+      .delete(
+        "/locations/:locationId/reviews/:reviewId/reply",
+        async ({ caller, params }) => {
+          await gate(caller, "publish");
+          await removeReply(ctx, await getLocation(ctx, caller.orgId, params.locationId), caller.userId, params.reviewId);
+          return { ok: true };
+        },
+        { params: reviewParams, detail: { summary: "Take down the business's reply to a review; the review stays" } },
       )
       .put(
         "/locations/:locationId/profile/details",

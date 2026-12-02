@@ -845,6 +845,79 @@ describe("Google Business Profile errors and pages", () => {
       liveCtx("google_business", {}),
     );
 
+  test("reviews: read across pages, with stars, replies and Google's totals; a reply is put and taken down", async () => {
+    answers(
+      {
+        status: 200,
+        body: {
+          averageRating: 4.6,
+          totalReviewCount: 312,
+          nextPageToken: "p2",
+          reviews: [
+            {
+              name: "accounts/1/locations/2/reviews/r1",
+              reviewer: { displayName: "Priya N." },
+              starRating: "FIVE",
+              comment: " Great! ",
+              createTime: "2026-11-30T10:00:00Z",
+              reviewReply: { comment: "Thanks", updateTime: "2026-12-01T10:00:00Z" },
+            },
+          ],
+        },
+      },
+      {
+        status: 200,
+        body: {
+          reviews: [
+            {
+              name: "accounts/1/locations/2/reviews/r2",
+              reviewer: { isAnonymous: true },
+              starRating: "ONE",
+              createTime: "2026-11-29T10:00:00Z",
+            },
+            { name: "accounts/1/locations/2/reviews/r3", starRating: "STAR_RATING_UNSPECIFIED", createTime: "2026-11-28T10:00:00Z" },
+          ],
+        },
+      },
+      { status: 200, body: {} },
+      { status: 200, body: {} },
+    );
+    const call = (input: object) => adapterFor("google_business")!.call("profile.manage", input, liveCtx("google_business", {}));
+    const out = (await call({ op: "reviews", location: "accounts/1/locations/2" })).output;
+    expect(out).toEqual({
+      average: 4.6,
+      total: 312,
+      reviews: [
+        {
+          name: "accounts/1/locations/2/reviews/r1",
+          reviewer: "Priya N.",
+          anonymous: false,
+          stars: 5,
+          comment: "Great!",
+          createdAt: "2026-11-30T10:00:00Z",
+          reply: { comment: "Thanks", updatedAt: "2026-12-01T10:00:00Z" },
+        },
+        {
+          name: "accounts/1/locations/2/reviews/r2",
+          reviewer: "A Google user",
+          anonymous: true,
+          stars: 1,
+          comment: null,
+          createdAt: "2026-11-29T10:00:00Z",
+          reply: null,
+        },
+      ],
+    });
+    expect(seen[0]!.url).toContain("mybusiness.googleapis.com/v4/accounts/1/locations/2/reviews?");
+    expect(seen[1]!.url).toContain("pageToken=p2");
+    await call({ op: "reply", review: "accounts/1/locations/2/reviews/r2", comment: "Sorry." });
+    await call({ op: "deleteReply", review: "accounts/1/locations/2/reviews/r2" });
+    expect(seen[2]!.init.method).toBe("PUT");
+    expect(seen[2]!.url).toBe("https://mybusiness.googleapis.com/v4/accounts/1/locations/2/reviews/r2/reply");
+    expect(JSON.parse(seen[2]!.init.body as string)).toEqual({ comment: "Sorry." });
+    expect(seen[3]!.init.method).toBe("DELETE");
+  });
+
   test("a 400 says which field Google objected to", async () => {
     answers({
       status: 400,
