@@ -542,6 +542,7 @@ erDiagram
         timestamptz updated_at
         text reply_comment
         timestamptz reply_updated_at
+        bool reply_auto
         timestamptz seen_at
     }
     review_sync {

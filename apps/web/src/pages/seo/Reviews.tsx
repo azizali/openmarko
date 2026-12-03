@@ -64,7 +64,7 @@ function ReplyBox({ review, onClose, onChange }: { review: Review; onClose: () =
     setBusy(null);
     if (r.error) return void fb.fail(messageOf(r.error), "Could not post");
     toast.success(review.reply ? "Reply changed on Google" : "Reply posted on Google");
-    onChange({ id: review.id, reply: { comment: text.trim(), updatedAt: new Date() } });
+    onChange({ id: review.id, reply: { comment: text.trim(), updatedAt: new Date(), auto: false } });
     onClose();
   };
   return (
@@ -270,11 +270,14 @@ const chunks = <T,>(all: T[], n: number) => Array.from({ length: Math.ceil(all.l
 function BulkReplies({
   query,
   counts,
+  onItsOwn,
   onChanged,
   onShowDrafts,
 }: {
   query: Query;
   counts: Linked["counts"];
+  /** Auto-apply posts some replies with nobody pressing Post: the line below must not say otherwise. */
+  onItsOwn: boolean;
   onChanged: () => Promise<void>;
   onShowDrafts: () => void;
 }) {
@@ -384,7 +387,10 @@ function BulkReplies({
         )}
         .{" "}
         <span className="text-muted">
-          The buttons act on the reviews matching the filters below. Nothing is posted until you press Post.
+          The buttons act on the reviews matching the filters below.{" "}
+          {onItsOwn
+            ? "Replies to new 4 and 5 star reviews are posted for you once a day (Auto-apply); the rest wait until you press Post."
+            : "Nothing is posted until you press Post."}
         </span>
       </p>
       <div className="flex flex-wrap items-center gap-2">
@@ -428,7 +434,7 @@ function ReviewRow({
   const [sending, setSending] = useState(false);
   const row = useRef<HTMLLIElement>(null);
   const one = () => locationApi(orgId, location.id).reviews({ reviewId: review.id });
-  const posted = (comment: string) => onChange({ id: review.id, reply: { comment, updatedAt: new Date() } });
+  const posted = (comment: string) => onChange({ id: review.id, reply: { comment, updatedAt: new Date(), auto: false } });
   const sendDraft = async () => {
     if (sending || !review.draft) return;
     setSending(true);
@@ -488,7 +494,10 @@ function ReviewRow({
       </p>
       {review.reply && !writing && (
         <div className="mt-3 max-w-[72ch] rounded-lg bg-hover px-3.5 py-3">
-          <p className="text-[12px] font-medium text-muted">Your reply · {day(review.reply.updatedAt)}</p>
+          <p className="text-[12px] font-medium text-muted">
+            Your reply · {day(review.reply.updatedAt)}
+            {review.reply.auto && " · posted automatically"}
+          </p>
           <p className="mt-1 text-[13.5px] whitespace-pre-line">{review.reply.comment}</p>
           {canReply && (
             <div className="mt-2 flex gap-1.5">
@@ -647,7 +656,13 @@ export default function Reviews() {
               )}
               <Card pad={false} className="overflow-hidden">
                 {can("publish") && (
-                  <BulkReplies query={query} counts={linked.counts} onChanged={reload} onShowDrafts={() => set({ reply: "drafted" })} />
+                  <BulkReplies
+                    query={query}
+                    counts={linked.counts}
+                    onItsOwn={linked.autoReply === "on"}
+                    onChanged={reload}
+                    onShowDrafts={() => set({ reply: "drafted" })}
+                  />
                 )}
                 <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-line px-4 py-4 sm:px-5">
                   <div>

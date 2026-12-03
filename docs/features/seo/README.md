@@ -51,7 +51,7 @@ changes what checks cost and links the Google Business Profile.
      folded to one line. **Looks right** saves the business and its checks; the picks are kept for the browser tab.
   3. **Connect**: optionally the Google Business Profile.
   4. **Approvals**: what Marko may do on its own, per action: tracking new keywords and questions (`seo.track`,
-     Auto-apply by default) and changing the Google Business Profile and posting (`seo.publish`, Draft for me by default), each
+     Auto-apply by default) and changing the Google Business Profile and posting (`seo.publish`, Draft for me by default) and replying to new Google reviews (`seo.reply`, Draft for me by default; ADR 0043), each
      Auto-apply, Draft for me or Off (`PUT /autoApply`). Only members with Auto-apply's Edit change them. **Start first
      check** switches at once to "Starting your first check": it saves the levels, keywords, questions and kept
      competitors together, then launches.
@@ -148,7 +148,7 @@ changes what checks cost and links the Google Business Profile.
   win first, marked), each linking to that keyword's page (on Maps, drawn for them); their Google Business Profile is
   linked beside the badges when they have one. The comparison uses only what's already gathered; their service pages, posts and
   directory listings aren't compared, since that would need requests per competitor.
-- **Settings** (`/seo/settings`): one card of sections (business details; checks within the Plan, with the grid's shape and each assistant's mark; the Google Business Profile link; Auto-apply, the same two choices as setup's step, saved as each is changed and applying to every Location; pause; remove), each with its one action, and the grid size and reach edited with the same map preview as setup. With two or more Locations, a list beside the settings picks which one you're viewing, and
+- **Settings** (`/seo/settings`): one card of sections (business details; checks within the Plan, with the grid's shape and each assistant's mark; the Google Business Profile link; Auto-apply, the same three choices as setup's step, saved as each is changed and applying to every Location; pause; remove), each with its one action, and the grid size and reach edited with the same map preview as setup. With two or more Locations, a list beside the settings picks which one you're viewing, and
   Select pauses, resumes or removes several together.
 - **To-do list** (`/seo/plan`): every open to-do in one numbered list, most useful first, from every source: the
   site audit, key pages, the Google Business Profile (categories, description, posts), reviews to answer, what to track,
@@ -412,11 +412,20 @@ a time with progress (`GET …/reviews/ids`, then `POST …/reviews/draft-all`; 
 draft counts against the AI allowance); a draft shows under its review as "Draft ready", with Post this reply, Edit and
 Discard. **Post drafted replies** (`POST …/reviews/send-drafts`, 25 at a time) sends the drafts of the matching reviews,
 as kept, after a confirmation; one that can't go (the review already has a reply, or Google refuses) is reported and left,
-and Activity records the batch once. Nothing is posted without a person pressing a button. Replies are up to 3,000
+and Activity records the batch once. Nothing is posted without a person pressing a button, unless Auto-apply for replies
+is on (below). Replies are up to 3,000
 characters (`reviews/reply.ts`). Google's address for a review never reaches the page: the server uses the one it kept for
 a review of this Location, so a reply can only go to one of this Location's reviews. Changing the linked profile, or
 disconnecting Google, forgets the kept reviews and drafts. Activity records each reply, change and removal. Not linked:
 the page says so, offers the link, and still shows the review link and code.
+
+**Replies on their own** (ADR 0043, `autoReply` in `reviews/service.ts`). Auto-apply has a third action for Search,
+"Reply to new Google reviews" (`seo.reply`; Ask me first by default). With the daily profile sync, each review of the last
+30 days with no reply and no draft gets one drafted, at most 10 a Location a run. On Ask me first they all wait under
+Drafts ready. On Auto-apply, a reply a model wrote for a 4 or 5 star review, with no link in it, is posted at once; a
+lower rating, plain wording or anything else stays a draft for a person. A reply posted this way says "posted
+automatically" beside its date (`reviews.reply_auto`) and Activity records the run once, as the system's; changing it by
+hand makes it yours. Off does nothing.
 
 **The reviews to-do.** With the profile linked, the kept reviews are brought up to date after each check cycle, with the daily profile
 sync, and whenever the Reviews page is opened (so the to-do is there at once), and while some have no reply the

@@ -10,6 +10,8 @@ import { addMember } from "@app/organizations";
 import { adminSession, composedApp, createTestDb, ownerSession, requester, userSession, type Session, type TestDb } from "@app/testkit";
 import { collectCheck, COLLECT_JOB, CHECK_JOB, dueChecks, getLocation, startCycle, generateTodos } from "../src";
 import { syncReviews } from "../src/reviews/sync";
+import { AUTO_STARS, REPLY_ACTION, autoReply } from "../src/reviews/service";
+import { setAutoApply } from "@app/automation";
 import { refreshReviewReplies } from "../src/todos/generate";
 import { writeSetting } from "@app/settings";
 import {
@@ -20,6 +22,7 @@ import {
   mapPoints,
   mapScans,
   places,
+  reviewDrafts,
   reviews as reviewsTable,
   siteAudits,
   todos,
@@ -865,6 +868,77 @@ describe("todos", () => {
       .from(activity)
       .where(and(eq(activity.organizationId, owner.orgId), sql`${activity.summary} like '%from drafts%'`));
     expect(log.map((r) => r.summary)).toEqual([expect.stringContaining("Replied to 5 reviews")]);
+  });
+
+  test("new reviews are answered on their own as far as Auto-apply allows: drafted, and the happy ones posted", async () => {
+    const location = await getLocation(t.ctx, owner.orgId, locationId);
+    const url = `${base(owner)}/locations/${locationId}/reviews`;
+    const waiting = and(eq(reviewsTable.locationId, locationId), sql`${reviewsTable.replyComment} is null`);
+    const clearDrafts = () => t.ctx.db.delete(reviewDrafts).where(eq(reviewDrafts.locationId, locationId));
+    const level = (l: "off" | "ask" | "on") => setAutoApply(t.ctx, owner.orgId, REPLY_ACTION, l, null);
+    // One review is old: only the last month's are answered alone.
+    const open = await t.ctx.db.select().from(reviewsTable).where(waiting);
+    expect(open).toHaveLength(6);
+    const old = open.find((r) => r.stars >= AUTO_STARS)!;
+    await t.ctx.db.update(reviewsTable).set({ createdAt: new Date() }).where(waiting);
+    await t.ctx.db
+      .update(reviewsTable)
+      .set({ createdAt: new Date(Date.now() - 90 * 86_400_000) })
+      .where(and(waiting, eq(reviewsTable.reviewId, old.reviewId)));
+    const happy = open.filter((r) => r.stars >= AUTO_STARS && r.reviewId !== old.reviewId).length;
+    expect(happy).toBeGreaterThan(0);
+
+    // Never set: ask first, so replies are drafted and nothing goes out.
+    expect(await autoReply(t.ctx, location)).toEqual({ posted: 0, drafted: 5 });
+    expect(await autoReply(t.ctx, location)).toEqual({ posted: 0, drafted: 0 }); // a draft is someone's to read
+    expect((await call("GET", url, { headers: owner.headers })).body.autoReply).toBe("ask"); // the page is told, whoever looks
+    await clearDrafts();
+
+    await level("off");
+    expect(await autoReply(t.ctx, location)).toEqual({ posted: 0, drafted: 0 });
+
+    // On, but no model: plain wording never goes out unread.
+    await level("on");
+    expect(await autoReply(t.ctx, location)).toEqual({ posted: 0, drafted: 5 });
+    await clearDrafts();
+
+    // A reply that points somewhere else waits for a person too.
+    t.ctx.textModel = { complete: async () => "Thanks! See www.example.com for more. The team" };
+    try {
+      expect(await autoReply(t.ctx, location)).toEqual({ posted: 0, drafted: 5 });
+      await clearDrafts();
+      // On, with a model: 4 and 5 stars are posted, lower ones are drafted for a person.
+      t.ctx.textModel = { complete: async () => "So glad the visit went well. See you next time. The team" };
+      expect(await autoReply(t.ctx, location)).toEqual({ posted: happy, drafted: 5 - happy });
+    } finally {
+      t.ctx.textModel = undefined;
+    }
+    const after = (await call("GET", `${url}?reply=replied&pageSize=100`, { headers: owner.headers })).body;
+    const auto = after.reviews.filter((r: { reply: { auto: boolean } }) => r.reply.auto);
+    expect(auto).toHaveLength(happy);
+    expect(auto.every((r: { stars: number }) => r.stars >= AUTO_STARS)).toBe(true);
+    const log = await t.ctx.db
+      .select({ summary: activity.summary, actorType: activity.actorType })
+      .from(activity)
+      .where(and(eq(activity.organizationId, owner.orgId), sql`${activity.summary} like '%on its own%'`));
+    expect(log).toEqual([{ summary: expect.stringContaining(`Replied to ${happy} review`), actorType: "system" }]);
+
+    // A person changing an automatic reply makes it theirs.
+    const one = auto[0].id;
+    await call("PUT", `${url}/${one}/reply`, { headers: owner.headers, body: { comment: "Thank you, see you soon." } });
+    const mine = (await call("GET", `${url}?reply=replied&pageSize=100`, { headers: owner.headers })).body.reviews;
+    expect(mine.find((r: { id: string }) => r.id === one).reply.auto).toBe(false);
+
+    // Put the sample reviews back as they were.
+    for (const r of open) await call("DELETE", `${url}/${r.reviewId}/reply`, { headers: owner.headers });
+    await clearDrafts();
+    for (const r of open)
+      await t.ctx.db
+        .update(reviewsTable)
+        .set({ createdAt: r.createdAt })
+        .where(and(eq(reviewsTable.locationId, locationId), eq(reviewsTable.reviewId, r.reviewId)));
+    await level("ask");
+    await call("GET", url, { headers: owner.headers }); // the to-do comes back
   });
 
   test("the plays say how many to-dos each made", async () => {

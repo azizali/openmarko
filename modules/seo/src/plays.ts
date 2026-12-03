@@ -96,7 +96,7 @@ export const plays: Play[] = [
     id: "review-replies",
     title: "Reply to every review",
     summary:
-      "Answer each review, the bad ones too: a to-do says how many are waiting, and the Reviews page drafts the replies for you to read and post, one at a time or all together.",
+      "Answer each review, the bad ones too: a to-do says how many are waiting, and the Reviews page drafts the replies for you to read and post, one at a time or all together. With Auto-apply, replies to 4 and 5 star reviews go out on their own.",
     helps: "maps",
     via: "todo",
     kind: "review_replies",

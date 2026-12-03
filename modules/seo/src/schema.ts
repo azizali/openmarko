@@ -769,6 +769,8 @@ export const reviews = seo.table(
     updatedAt: at("updated_at").notNull(),
     replyComment: text("reply_comment"),
     replyUpdatedAt: at("reply_updated_at"),
+    /** The app posted the reply on its own (Auto-apply for `seo.reply`), not a person. Only read while there is a reply. */
+    replyAuto: boolean("reply_auto").notNull().default(false),
     /** The sync that last saw it: one that reaches the end of Google's list drops what it didn't see. */
     seenAt: at("seen_at").notNull(),
   },

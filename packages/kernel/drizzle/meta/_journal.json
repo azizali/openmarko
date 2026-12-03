@@ -141,6 +141,13 @@
       "when": 1796239026586,
       "tag": "0019_thin_night_thrasher",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796260765767,
+      "tag": "0020_common_wrecker",
+      "breakpoints": true
     }
   ]
 }

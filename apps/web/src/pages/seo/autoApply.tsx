@@ -1,6 +1,7 @@
-// What Marko may do on its own for Search, per action its to-dos use. The levels belong to Automation (one
-// Organization setting, `GET/PUT /auto-apply`); Search shows its own two actions: at setup's Approvals step, and in
-// Search settings. Ones done by hand (listings, website fixes, links) are never applied on their own.
+// What Marko may do on its own for Search, per action. The levels belong to Automation (one Organization setting,
+// `GET/PUT /auto-apply`); Search shows its own actions: at setup's Approvals step, and in Search settings. Two are the
+// actions its to-dos use; the third, `seo.reply`, is replying to Google reviews (ADR 0043). Ones done by hand
+// (listings, website fixes, links) are never applied on their own.
 import { useState } from "react";
 import { Segmented } from "../../components/ui";
 import { LoadError, useToast } from "../../components/Feedback";
@@ -10,16 +11,22 @@ import { useOrg, useSession } from "../../lib/session";
 import { modules } from "../../lib/modules";
 
 export type Level = "off" | "ask" | "on";
-export type SeoAction = "seo.track" | "seo.publish";
+export type SeoAction = "seo.track" | "seo.publish" | "seo.reply";
 export type Levels = Record<SeoAction, Level>;
 
 /**
  * Search's actions, with their defaults: tracking a suggested keyword or question stays within the Plan, so it's on;
- * a change to the Google Business Profile is public, so it waits for approval.
+ * a change to the Google Business Profile is public, so it waits for approval, and so does a reply to a review.
  */
-export const autoApplyRows: { action: SeoAction; label: string; byDefault: Level }[] = [
+export const autoApplyRows: { action: SeoAction; label: string; byDefault: Level; note?: string }[] = [
   { action: "seo.track", label: "Track new keywords and questions", byDefault: "on" },
   { action: "seo.publish", label: "Change your Google Business Profile and post", byDefault: "ask" },
+  {
+    action: "seo.reply",
+    label: "Reply to new Google reviews",
+    byDefault: "ask",
+    note: "Once a day, new reviews get a drafted reply. Auto-apply also posts the ones to 4 and 5 star reviews; lower ratings always wait for you to read. Ask me first only drafts.",
+  },
 ];
 
 export const levelOptions: { id: Level; label: string }[] = [
@@ -55,7 +62,10 @@ export function AutoApplyRows({ value, onChange, disabled }: { value: Levels; on
     <div className="divide-y divide-line">
       {autoApplyRows.map((r) => (
         <div key={r.action} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
-          <span className="text-[14px]">{r.label}</span>
+          <span className="min-w-0 flex-1 basis-64 text-[14px]">
+            {r.label}
+            {r.note && <span className="mt-0.5 block max-w-[52ch] text-[12.5px] text-muted">{r.note}</span>}
+          </span>
           <Segmented
             label={r.label}
             options={levelOptions}

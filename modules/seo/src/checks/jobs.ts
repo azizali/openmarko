@@ -14,6 +14,7 @@ import { featureOn } from "@app/features";
 import { FEATURE } from "../access";
 import { syncProfileMetrics } from "../profile/service";
 import { locations } from "../schema";
+import { autoReply } from "../reviews/service";
 import { syncReviews } from "../reviews/sync";
 import { refreshReviewReplies } from "../todos/generate";
 import { CHECK_JOB } from "../locations/service";
@@ -88,8 +89,10 @@ export const profileSyncJob = (ctx: AppContext): JobDefinition => ({
     for (const l of linked) {
       if (!(await featureOn(ctx, l.organizationId, FEATURE))) continue;
       await syncProfileMetrics(ctx, l).catch((err) => console.error(`seo.profile-sync ${l.id}:`, err));
-      // Every review again, to the end (what changed on Google without moving up its list, what was deleted), and the to-do.
+      // Every review again, to the end (what changed on Google without moving up its list, what was deleted); then new
+      // ones are answered as far as Auto-apply allows, and the to-do says what still waits.
       await syncReviews(ctx, l, { full: true })
+        .then(() => autoReply(ctx, l).catch((err) => console.error(`seo.profile-sync replies ${l.id}:`, err)))
         .then(() => refreshReviewReplies(ctx, l))
         .catch((err) => console.error(`seo.profile-sync reviews ${l.id}:`, err));
     }
