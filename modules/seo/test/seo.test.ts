@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { assignPlanManually, upsertPlan } from "@app/billing";
 import { connect, disconnect, listConnections } from "@app/integrations";
-import { activity, drainOutbox } from "@app/kernel";
+import { activity, drainOutbox, toolsOf } from "@app/kernel";
+import { callerFor } from "@app/access";
 import { addMember } from "@app/organizations";
 import { adminSession, composedApp, createTestDb, ownerSession, requester, userSession, type Session, type TestDb } from "@app/testkit";
 import { collectCheck, COLLECT_JOB, CHECK_JOB, dueChecks, getLocation, startCycle, generateTodos } from "../src";
@@ -939,6 +940,41 @@ describe("todos", () => {
         .where(and(eq(reviewsTable.locationId, locationId), eq(reviewsTable.reviewId, r.reviewId)));
     await level("ask");
     await call("GET", url, { headers: owner.headers }); // the to-do comes back
+  });
+
+  test("in chat: reviews are read, and a reply is proposed as a Task that posts it and can be undone", async () => {
+    const caller = await callerFor(t.ctx, owner.headers, owner.orgId);
+    const turn = { conversationId: crypto.randomUUID(), page: null };
+    const run = (name: string, input: Record<string, unknown> = {}) => {
+      const tool = toolsOf(t.ctx).find((x) => x.name === name)!;
+      return tool.run(t.ctx, caller, tool.input.parse(input), turn) as Promise<Record<string, any>>;
+    };
+    const tasks = `/api/v1/organizations/${owner.orgId}/tasks`;
+
+    const waiting = await run("seo.reviews");
+    expect(waiting).toMatchObject({ linked: true, noReply: 6, draftsWaiting: 0 });
+    expect(waiting.reviews).toHaveLength(6);
+    expect(waiting.reviews[0].stars).toBeLessThanOrEqual(2); // the unhappy ones first
+    expect((await run("seo.reviews", { stars: [5], show: "all" })).reviews.every((r: { stars: number }) => r.stars === 5)).toBe(true);
+
+    const pick = waiting.reviews[0];
+    const r = await run("seo.reply_to_review", {
+      review: pick.id,
+      reply: "We're sorry about the wait. Please call us so we can put it right.",
+    });
+    expect(r.applied).toBe(false); // publishing asks first
+    expect((await run("seo.reviews")).noReply).toBe(6);
+    expect((await run("seo.reply_to_review", { review: "nope", reply: "Thank you." }).catch((e) => e)).status).toBe(404);
+
+    expect((await call("POST", `${tasks}/${r.taskId}/apply`, { headers: owner.headers })).status).toBe(200);
+    const replied = await run("seo.reviews", { show: "replied" });
+    expect(replied.noReply).toBe(5);
+    expect(replied.reviews.find((x: { id: string }) => x.id === pick.id).reply).toMatchObject({
+      text: expect.stringContaining("sorry about the wait"),
+      postedAutomatically: false,
+    });
+    expect((await call("POST", `${tasks}/${r.taskId}/undo`, { headers: owner.headers })).status).toBe(200);
+    expect((await run("seo.reviews")).noReply).toBe(6);
   });
 
   test("the plays say how many to-dos each made", async () => {

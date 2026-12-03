@@ -205,11 +205,12 @@ numbers as the pages, for members whose Role has SEO's View (ADR 0036, `modules/
 | `seo.site_audit` | the website's health and each kind of issue, with how many pages, what it holds back, and its plan state |
 | `seo.site_audit_issue` | one issue: why it matters, the steps, what to paste, and its pages |
 | `seo.key_pages` | each key page: its keywords, pages linking to it, and its links to add; and the pages suggested as key pages |
+| `seo.reviews` | the linked profile's Google reviews: rating and total, how many have no reply or a draft waiting, and up to 10 reviews (no reply and unhappy first; by reply state, stars or words) with reply and kept draft. Review text is the customer's, read as data |
 
 A tool works on the business it's asked about (by name), else the one on the member's page (`?location=`), else the
 only one; with several and none named, it asks which.
 
-Three tools change things, for members with SEO's Track. Each proposes an automation Task and changes nothing
+Four tools change things, for members with SEO's Track (Publish for a reply). Each proposes an automation Task and changes nothing
 itself: Auto-apply for the action applies it at once, or it waits for Apply (in the chat's card, on Automation, or on
 the To-do list), and it can be undone.
 
@@ -218,6 +219,7 @@ the To-do list), and it can be undone.
 | `seo.track_keyword` | tracking a keyword on Google Maps and Google search (refused when it's tracked already) |
 | `seo.track_question` | asking the AI assistants a question (refused when it's asked already) |
 | `seo.apply_todo` | applying a to-do by its id; a Google Business Profile change or post also needs Publish |
+| `seo.reply_to_review` | posting a reply the assistant wrote to one Google review, by its id (Task kind `seo.review_reply`, action `seo.publish`); Undo puts back the reply that was there, or takes it down |
 
 Website fixes, links to add and listings are done by hand, so the assistant can't apply them: it gives the steps and says to mark
 it done on the To-do list. However a to-do's Task is applied or undone (the To-do list, Automation, the chat),

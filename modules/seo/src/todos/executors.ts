@@ -10,6 +10,7 @@ import type { ServiceItem } from "@app/integrations";
 import { registerExecutor as register, type Executor } from "@app/automation";
 import { getLocation } from "../locations/service";
 import { changeProfile, deletePost, publishPost, readProfile } from "../profile/service";
+import { removeReply, replyToReview, reviewOf } from "../reviews/service";
 import { keywords, questions, todos } from "../schema";
 import { addKeywords, addQuestions } from "../tracking/service";
 import { queueScopedCheck } from "../checks/jobs";
@@ -113,6 +114,28 @@ export function registerExecutors(): void {
       const post = task.revert?.post;
       if (typeof post !== "string") return;
       await deletePost(ctx, await getLocation(ctx, task.organizationId, locationId), post);
+    },
+  });
+
+  // A reply to a Google review the assistant wrote in chat (tools.ts): it has no to-do. Undo puts back the reply the
+  // review had, or takes this one down.
+  registerExecutor("seo.review_reply", {
+    apply: async (ctx, task) => {
+      const { locationId } = common(task.payload);
+      const { reviewId, comment } = task.payload as { reviewId?: unknown; comment?: unknown };
+      if (typeof reviewId !== "string" || typeof comment !== "string") throw invalid("The task names no review or reply.");
+      const l = await getLocation(ctx, task.organizationId, locationId);
+      const was = await reviewOf(ctx, l, reviewId);
+      await replyToReview(ctx, l, task.createdBy, reviewId, comment);
+      return { reviewId, before: was.replyComment, beforeAuto: was.replyAuto };
+    },
+    revert: async (ctx, task) => {
+      const { locationId } = common(task.payload);
+      const { reviewId, before, beforeAuto } = (task.revert ?? {}) as { reviewId?: string; before?: string | null; beforeAuto?: boolean };
+      if (!reviewId) return;
+      const l = await getLocation(ctx, task.organizationId, locationId);
+      if (before) await replyToReview(ctx, l, task.createdBy, reviewId, before, !!beforeAuto);
+      else await removeReply(ctx, l, task.createdBy, reviewId);
     },
   });
 

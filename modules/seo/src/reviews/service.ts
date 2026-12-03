@@ -207,7 +207,7 @@ export async function reviewIds(ctx: AppContext, l: LocationRow, filter: ReviewF
 type Kept = typeof reviews.$inferSelect;
 
 /** One of the Location's kept reviews by id. */
-async function reviewOf(ctx: AppContext, l: LocationRow, id: string): Promise<Kept> {
+export async function reviewOf(ctx: AppContext, l: LocationRow, id: string): Promise<Kept> {
   const [row] = await ctx.db
     .select()
     .from(reviews)
@@ -332,11 +332,18 @@ async function post(ctx: AppContext, l: LocationRow, review: Kept, comment: stri
   await discardDraft(ctx, l, review.reviewId);
 }
 
-/** Posts the reply, or replaces the one the review has. */
-export async function replyToReview(ctx: AppContext, l: LocationRow, by: string | null, id: string, comment: string): Promise<void> {
+/** Posts the reply, or replaces the one the review has. `auto` only for putting back a reply the app had posted itself. */
+export async function replyToReview(
+  ctx: AppContext,
+  l: LocationRow,
+  by: string | null,
+  id: string,
+  comment: string,
+  auto = false,
+): Promise<void> {
   const text = checkReply(comment);
   const review = await reviewOf(ctx, l, id);
-  await post(ctx, l, review, text);
+  await post(ctx, l, review, text, auto);
   await log(
     ctx,
     l,
