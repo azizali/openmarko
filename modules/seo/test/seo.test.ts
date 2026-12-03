@@ -490,8 +490,10 @@ describe("todos", () => {
 
   test("a profile change needs the Google Business Profile linked; once linked it applies and undoes", async () => {
     const s = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
+    // Before the profile is linked, the categories the businesses ahead use: ticked, then applied (ADR 0044).
     const change = s.body.open.find((x: { kind: string }) => x.kind === "profile_change");
-    const refused = await call("POST", `${base(owner)}/todos/${change.id}/apply`, { headers: owner.headers, body: {} });
+    const keep = [change.payload.after.at(-1)];
+    const refused = await call("POST", `${base(owner)}/todos/${change.id}/apply`, { headers: owner.headers, body: { keep } });
     expect(refused.status).toBe(409);
 
     // Connect Google (a stub: the app has no OAuth client in tests) and link the profile matched by place.
@@ -503,7 +505,7 @@ describe("todos", () => {
     const linked = await call("PUT", `${base(owner)}/locations/${locationId}/profile`, { headers: owner.headers, body: {} });
     expect(linked.body.linked).toBe("accounts/stub/locations/maple-main");
 
-    const ok = await call("POST", `${base(owner)}/todos/${change.id}/apply`, { headers: owner.headers, body: {} });
+    const ok = await call("POST", `${base(owner)}/todos/${change.id}/apply`, { headers: owner.headers, body: { keep } });
     expect(ok.status).toBe(200);
     const [row] = await t.ctx.db.select().from(todos).where(eq(todos.id, change.id));
     expect(row!.status).toBe("applied");
@@ -542,11 +544,34 @@ describe("todos", () => {
     expect((await call("POST", `${base(owner)}/todos/${change.id}/undo`, { headers: owner.headers })).status).toBe(200);
   });
 
+  test("categories the businesses ahead use are offered to tick, each saying who lists it", async () => {
+    const todosUrl = `${base(owner)}/locations/${locationId}/todos`;
+    const cats = (await call("GET", todosUrl, { headers: owner.headers })).body.open.find(
+      (x: { kind: string; payload: { field: string } }) => x.kind === "profile_change" && x.payload.field === "categories",
+    );
+    expect(cats).toBeDefined();
+    const added: string[] = cats.payload.after.slice(cats.payload.before.length);
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.length).toBeLessThanOrEqual(5);
+    // Each says who lists it, and the first on the map is the one it's taken from.
+    for (const a of added) expect(cats.payload.notes[a]).toMatch(/^Listed by /);
+    expect(cats.payload.from.name).toBeTruthy();
+    expect(added.every((a) => !cats.payload.before.map((b: string) => b.toLowerCase()).includes(a.toLowerCase()))).toBe(true);
+    // Only the ticked one goes to Google.
+    const ok = await call("POST", `${base(owner)}/todos/${cats.id}/apply`, { headers: owner.headers, body: { keep: [added[0]] } });
+    expect(ok.status).toBe(200);
+    const profile = (await call("GET", `${base(owner)}/locations/${locationId}/profile`, { headers: owner.headers })).body.profile;
+    expect(profile.additionalCategories).toContain(added[0]);
+    for (const a of added.slice(1)) expect(profile.additionalCategories).not.toContain(a);
+    expect((await call("POST", `${base(owner)}/todos/${cats.id}/undo`, { headers: owner.headers })).status).toBe(200);
+  });
+
   test("the #1 competitor's services are offered to tick: only the ticked ones go on the profile, never all by themselves", async () => {
     const todosUrl = `${base(owner)}/locations/${locationId}/todos`;
     const fromRival = async () =>
       (await call("GET", todosUrl, { headers: owner.headers })).body.open.find(
-        (x: { kind: string; payload: { from?: unknown } }) => x.kind === "profile_change" && !!x.payload.from,
+        (x: { kind: string; payload: { field: string; from?: unknown } }) =>
+          x.kind === "profile_change" && x.payload.field === "services" && !!x.payload.from,
       );
     await generateTodos(t.ctx, owner.orgId, locationId);
     const change = await fromRival();
@@ -565,7 +590,7 @@ describe("todos", () => {
     // The same topics make no second to-do.
     await generateTodos(t.ctx, owner.orgId, locationId);
     const again = (await call("GET", todosUrl, { headers: owner.headers })).body.open.filter(
-      (x: { payload: { from?: unknown } }) => !!x.payload.from,
+      (x: { payload: { field: string; from?: unknown } }) => x.payload.field === "services" && !!x.payload.from,
     );
     expect(again).toHaveLength(1);
 

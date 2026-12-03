@@ -1,7 +1,7 @@
 // Writes a Location's to-dos after each check cycle. Every rule reads data the checks already gathered and
 // says what it was based on (`evidence`); each to-do has a fingerprint, so one that was applied, dismissed or
 // made pointless never comes back. Rules, highest value first:
-//   categories   competitors ahead of you on the map list categories your profile lacks        → profile_change
+//   categories   the businesses ahead of you on the map list categories your profile lacks; you tick → profile_change
 //   listing      AI answers keep citing a directory                                             → listing
 //   keyword      what your profile is found for (Google) or a competitor's site ranks for     → track_keyword
 //   description  your profile's description misses the services you track (profile linked)   → profile_change
@@ -146,27 +146,58 @@ async function gather(ctx: AppContext, orgId: string, locationId: string): Promi
 
 // ---------- Rules ----------
 
+/** Google allows a main category and up to 9 more. */
+const MORE_CATEGORIES = 9;
+
+/**
+ * The "steal their categories" play. The businesses ahead of you on the map, with every category their profile lists
+ * (place-details.ts): a category at least two of the top three list, or the one first on the map lists, that your
+ * profile doesn't. The owner ticks the ones that describe the business: each is a search Google can show it for, and a
+ * wrong one shows it to people looking for something else.
+ */
 function categoriesRule(c: Context): Draft<"profile_change">[] {
   const top = c.rivals.slice(0, 3);
-  if (top.length < 2 || !c.yourCategories.length) return [];
+  const first = top[0];
+  if (!first || !c.yourCategories.length) return [];
   const mine = new Set(c.yourCategories.map((x) => x.toLowerCase()));
-  const counts = new Map<string, string[]>();
+  const who = new Map<string, { name: string; by: string[] }>();
   for (const r of top)
-    for (const cat of r.categories) if (!mine.has(cat.toLowerCase())) counts.set(cat, [...(counts.get(cat) ?? []), r.name]);
-  const missing = [...counts].filter(([, who]) => who.length >= 2).slice(0, 2);
+    for (const cat of r.categories) {
+      if (mine.has(cat.toLowerCase())) continue;
+      const k = cat.toLowerCase();
+      const held = who.get(k) ?? { name: cat, by: [] };
+      if (!held.by.includes(r.name)) held.by.push(r.name);
+      who.set(k, held);
+    }
+  const room = MORE_CATEGORIES + 1 - c.yourCategories.length;
+  const missing = [...who.values()]
+    .filter((x) => x.by.length >= 2 || x.by.includes(first.name))
+    .sort((a, b) => b.by.length - a.by.length)
+    .slice(0, Math.min(5, room));
   if (!missing.length) return [];
-  const added = missing.map(([cat]) => cat);
-  const after = [...c.yourCategories, ...added];
+  const added = missing.map((m) => m.name);
+  const yourMain = c.profile?.primaryCategory ?? c.yourCategories[0];
+  const mainDiffers = first.primaryCategory && yourMain && first.primaryCategory.toLowerCase() !== yourMain.toLowerCase();
   return [
     {
       kind: "profile_change",
       title:
         added.length === 1
-          ? `Add “${added[0]}” to your Google Business Profile`
-          : `Add ${added.length} categories to your Google Business Profile`,
-      why: `The businesses ahead of you on the map list ${added.length === 1 ? "this category" : "these categories"} and you don't, so Google leaves you out of those searches.`,
-      evidence: missing.map(([cat, who]) => `${list(who)} list “${cat}”.`),
-      payload: { field: "categories", before: c.yourCategories, after },
+          ? `Add “${added[0]}”, a category the businesses ahead of you use`
+          : `Add the categories the businesses ahead of you use`,
+      why: `Google shows a business for searches that match its categories. The businesses ahead of you on the map list ${added.length === 1 ? "this one" : "these"} and you don't. Tick the ones that describe what you do.`,
+      // Who lists each one is said beside it, in the list to tick.
+      evidence: [
+        `${first.name} is in the top 3 on more of your map than anyone else; the categories are from its profile and the next two's.`,
+        ...(mainDiffers ? [`${first.name}'s main category is “${first.primaryCategory}”; yours is “${yourMain}”.`] : []),
+      ],
+      payload: {
+        field: "categories",
+        before: c.yourCategories,
+        after: [...c.yourCategories, ...added],
+        from: { name: first.name, placeId: first.placeId },
+        notes: Object.fromEntries(missing.map((m) => [m.name, `Listed by ${list(m.by)}`])),
+      },
       fingerprint: `profile_change:categories:${added
         .map((a) => a.toLowerCase())
         .sort()

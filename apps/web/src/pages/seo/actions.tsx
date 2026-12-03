@@ -457,7 +457,13 @@ type Service = { label: string; description: string };
 type Choices = { what: "services" | "categories"; from: string; items: { name: string; description: string | null }[] };
 
 function choicesOf(s: Todo): Choices | null {
-  const p = s.payload as { field?: string; before?: unknown[]; after?: unknown[]; from?: { name: string } };
+  const p = s.payload as {
+    field?: string;
+    before?: unknown[];
+    after?: unknown[];
+    from?: { name: string };
+    notes?: Record<string, string>;
+  };
   if (s.kind !== "profile_change" || !p.from || !p.before || !p.after) return null;
   const name = (x: unknown) => (typeof x === "string" ? x : (x as Service).label);
   const had = new Set(p.before.map((x) => name(x).toLowerCase()));
@@ -466,7 +472,7 @@ function choicesOf(s: Todo): Choices | null {
     from: p.from.name,
     items: p.after
       .filter((x) => !had.has(name(x).toLowerCase()))
-      .map((x) => ({ name: name(x), description: typeof x === "string" ? null : (x as Service).description })),
+      .map((x) => ({ name: name(x), description: typeof x === "string" ? (p.notes?.[x] ?? null) : (x as Service).description })),
   };
 }
 
@@ -488,7 +494,9 @@ function ChooseList({
     <fieldset className="mt-4 border-t border-line pt-3" disabled={disabled}>
       <legend className="sr-only">Choose the {choices.what} to add</legend>
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[12.5px] font-medium">Tick the {choices.what} you offer</p>
+        <p className="text-[12.5px] font-medium">
+          {choices.what === "categories" ? "Tick the categories that describe your business" : "Tick the services you offer"}
+        </p>
         <button
           type="button"
           className="text-[12.5px] text-muted hover:text-fg"

@@ -30,6 +30,10 @@ export type Play = {
   needs: "profile" | "map_scan" | "site_audit" | null;
   /** Who makes the change: the app, on Google, when you press the button; or you, on your website (the app can't edit it). */
   applies: "google" | "app" | "website" | "none";
+  /** What the play reads to decide, in the customer's words: the signal it watches. */
+  watches: string | null;
+  /** The Auto-apply action that lets it act on its own, when it can (see the web app's autoApply.tsx). */
+  auto: "seo.publish" | "seo.reply" | null;
   /** What the page says when the play looked and found nothing to do. */
   idle: string | null;
 };
@@ -38,7 +42,8 @@ export const plays: Play[] = [
   {
     id: "steal-categories",
     title: "Use the categories your competitors use",
-    summary: "Add the Google Business Profile categories the businesses ahead of you list and you don't, so you show in more searches.",
+    summary:
+      "Add the Google Business Profile categories the businesses ahead of you list and you don't, read from their full profiles, so you show in more searches. You tick the ones that describe your business.",
     helps: "maps",
     via: "todo",
     kind: "profile_change",
@@ -47,7 +52,9 @@ export const plays: Play[] = [
     remaining: null,
     needs: "map_scan",
     applies: "google",
-    idle: "None of the top three businesses on the map list a category you are missing.",
+    watches: "The categories of the top three businesses on your map",
+    auto: "seo.publish",
+    idle: "Neither the business first on your map nor two of the top three list a category you are missing.",
   },
   {
     id: "service-list",
@@ -62,6 +69,8 @@ export const plays: Play[] = [
     remaining: null,
     needs: "profile",
     applies: "google",
+    watches: "Your services, and what customers of the business first on your map praise",
+    auto: "seo.publish",
     idle: "Every service you entered is already listed on your profile.",
   },
   {
@@ -76,6 +85,8 @@ export const plays: Play[] = [
     remaining: null,
     needs: "profile",
     applies: "google",
+    watches: "Your profile description, for your services and city",
+    auto: "seo.publish",
     idle: "Your description is long enough and names your services.",
   },
   {
@@ -91,6 +102,8 @@ export const plays: Play[] = [
     remaining: "Attach a photo from a real job, name one area, and draft case-study posts.",
     needs: "profile",
     applies: "google",
+    watches: "When you last posted on your profile",
+    auto: "seo.publish",
     idle: "You posted in the last 28 days.",
   },
   {
@@ -106,6 +119,8 @@ export const plays: Play[] = [
     remaining: null,
     needs: "profile",
     applies: "google",
+    watches: "Your newest Google reviews, for any without a reply",
+    auto: "seo.reply",
     idle: "Every one of your newest reviews has a reply.",
   },
   {
@@ -121,6 +136,8 @@ export const plays: Play[] = [
     remaining: "Sending the link by email or text from the app, and counting who was asked and who left a review.",
     needs: null,
     applies: "none",
+    watches: null,
+    auto: null,
     idle: null,
   },
   {
@@ -135,6 +152,8 @@ export const plays: Play[] = [
     remaining: "A rule over the profile's search terms and tracked keywords with an average position above 10.",
     needs: null,
     applies: "none",
+    watches: null,
+    auto: null,
     idle: null,
   },
   {
@@ -149,6 +168,8 @@ export const plays: Play[] = [
     remaining: "Pick the linking pages by Search Console clicks; today they come from the site crawl.",
     needs: "site_audit",
     applies: "website",
+    watches: "Your key pages, and every page that links to them",
+    auto: null,
     idle: "Every key page already has links from the pages about its keywords.",
   },
   {
@@ -163,6 +184,8 @@ export const plays: Play[] = [
     remaining: "A Tool that fetches the pages and compares them, and an interview that turns the answers into content to add.",
     needs: null,
     applies: "none",
+    watches: null,
+    auto: null,
     idle: null,
   },
   {
@@ -178,6 +201,8 @@ export const plays: Play[] = [
     remaining: "A backlinks provider, a backlink To-do done by hand, and a check that each link is not nofollow.",
     needs: null,
     applies: "none",
+    watches: null,
+    auto: null,
     idle: null,
   },
   {
@@ -192,6 +217,8 @@ export const plays: Play[] = [
     remaining: "A step on the Dashboard's list of what to connect, with the clicks to make.",
     needs: null,
     applies: "none",
+    watches: null,
+    auto: null,
     idle: null,
   },
   {
@@ -206,6 +233,8 @@ export const plays: Play[] = [
     remaining: "A hint where a Location is named during onboarding.",
     needs: null,
     applies: "none",
+    watches: null,
+    auto: null,
     idle: null,
   },
   {
@@ -220,6 +249,8 @@ export const plays: Play[] = [
     remaining: "Help text on the Dashboard.",
     needs: null,
     applies: "none",
+    watches: null,
+    auto: null,
     idle: null,
   },
 ];

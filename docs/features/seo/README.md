@@ -284,7 +284,7 @@ pointless never returns):
 
 | Rule | Reads | Suggests |
 |---|---|---|
-| categories | competitors ahead on the map list categories you lack | add the categories (profile change) |
+| categories | the full profiles of the top three ahead on the map: categories the first lists, or two of the three, that you lack (up to 5) | categories to tick, each saying who lists it (profile change you choose from, ADR 0044) |
 | listing | AI answers keep citing a directory | get listed there |
 | keyword | what your profile is found for, or a competitor's site ranks for | track the keyword |
 | description | the profile's description misses tracked services | say them (profile change) |

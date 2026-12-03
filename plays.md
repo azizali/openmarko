@@ -237,7 +237,7 @@ The customer never has to learn "plays". Plays are how we make to-dos; they see 
 | 2 | **Ask for reviews**: text or email a customer the review link after a job, with a count of asked / left | Reviews move the map and the click more than anything else | Link and QR only. Needs deciding: email or text, and where the customer list comes from |
 | 3 | **Reply to every review** (play 3) | Trust, and a ranking signal | ✅ Done: draft all, read, post together; Auto-apply answers 4 and 5 star reviews once a day (ADR 0043); the chat reads and replies |
 | 4 | **Services from the #1 competitor** (play 1) | More searches matched | ✅ Done (ADR 0044): from what the #1 competitor's customers mention in reviews (Google shows nobody else's service list); you tick the ones you offer |
-| 5 | **Steal categories** (play 11) | Two-minute win | ✅ Done |
+| 5 | **Steal categories** (play 11) | Two-minute win | ✅ Done: from the top 3's full profiles (what GMBSpy shows), you tick, each says who lists it (ADR 0044) |
 | 6 | **Weekly post with a real job photo and ONE area** (play 4) | Fresh profile, cited in AI Mode | Partial: no photo, no area, no case study |
 | 7 | **Emergency keywords** (play 10) | The highest-intent callers | Planned |
 | 8 | **Internal links from pages that get clicks** (play 7) | Lifts the money page | Partial: picks from the crawl, not Search Console |

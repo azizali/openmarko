@@ -29,7 +29,10 @@ business doesn't do sends the wrong customers.
    whole. The to-do keeps the whole list and records what was ticked (`kept`), so Undo offers every one again.
 4. **A profile change adds; it never replaces.** Applying a categories or services change puts what it adds on top of
    what the profile has at that moment, so two changes applied one after the other both stay.
-5. **A new to-do only when the competitor or its topics change** (the fingerprint names the place and the topics), so
+5. **Categories are ticked too** (`categoriesRule`): from the top three's full lists, those the first lists or two of
+   the three do, up to 5 and within Google's 9 more, each with who lists it (`notes`). A category that doesn't describe
+   the business shows it to people looking for something else, so it is the owner's call like a service.
+6. **A new to-do only when the competitor or its topics change** (the fingerprint names the place and the topics), so
    the model isn't asked every cycle.
 
 ## Consequences

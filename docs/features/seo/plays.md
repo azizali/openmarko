@@ -41,7 +41,7 @@ Status: **built** works end to end, **partial** works but leaves out part of it,
 
 | Play | Moves | Status | What it does, and what's left |
 |---|---|---|---|
-| Use the categories your competitors use | Maps | built | `categoriesRule`: categories at least two of the top three map competitors list and you don't. |
+| Use the categories your competitors use | Maps | built | `categoriesRule`: from the full profiles of the top three map competitors (not the one category a map result shows), the categories the first lists or two of the three list and you don't, up to 5 and Google's 9, each saying who lists it; you tick the ones that describe your business (ADR 0044). |
 | List every service, with a description | Maps | built | `servicesRule`: services you entered that the profile's Services lacks, each with a description naming the service and city. `rivalServicesRule`: what customers of the competitor first on your map mention in its reviews, as services to tick, named and described by a model when one is set up (ADR 0044). |
 | Say what you offer in the profile description | Maps | built | `descriptionRule`. |
 | Post on your profile | Maps | partial | `postRule`: a post when none went out in 28 days. Left: a photo from a real job, one named area, case-study posts. |

@@ -31,12 +31,14 @@ const serviceItems = z.array(z.object({ label: z.string().min(2).max(140), descr
 const from = z.object({ name: z.string(), placeId: z.string() }).optional();
 /** Of those, the ones the owner ticked when it was applied; Undo clears it, so the whole list is offered again. */
 const kept = z.array(z.string()).optional();
+/** A line per addition saying where it came from ("Listed by A and B"), shown under it in the list to tick. */
+const notes = z.record(z.string(), z.string()).optional();
 
 export const payloadSchemas = {
   track_keyword: z.object({ term: z.string().min(2), monthlySearches: z.number().nullable() }),
   track_question: z.object({ text: z.string().min(8) }),
   profile_change: z.discriminatedUnion("field", [
-    z.object({ field: z.literal("categories"), before: z.array(z.string()), after: z.array(z.string()), from, kept }),
+    z.object({ field: z.literal("categories"), before: z.array(z.string()), after: z.array(z.string()), from, kept, notes }),
     z.object({ field: z.literal("description"), before: z.string(), after: z.string().min(20).max(750) }),
     // Google allows 300 characters a service description and 140 a name.
     z.object({ field: z.literal("services"), before: serviceItems, after: serviceItems.min(1), from, kept }),
