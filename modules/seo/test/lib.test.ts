@@ -115,6 +115,18 @@ describe("plays", () => {
   });
 });
 
+describe("categories to tick", () => {
+  test("no more than Google allows: a main category and 9 more", async () => {
+    const { chosen } = await import("../src/todos/service");
+    const have = Array.from({ length: 8 }, (_, i) => `Category ${i + 1}`);
+    const payload = { field: "categories", before: have, after: [...have, "A", "B", "C"], from: { name: "Them", placeId: "p" } };
+    expect(() => chosen(payload, ["A", "B", "C"])).toThrow("you can add 2 more");
+    expect((chosen(payload, ["A", "B"]).after as string[]).slice(8)).toEqual(["A", "B"]);
+    const full = { ...payload, before: [...have, "X", "Y"], after: [...have, "X", "Y", "A"] };
+    expect(() => chosen(full, ["A"])).toThrow("already has the 10 categories");
+  });
+});
+
 describe("emergency searches", () => {
   test("what reads as needing it now, and what doesn't", async () => {
     const { EMERGENCY } = await import("../src/todos/generate");

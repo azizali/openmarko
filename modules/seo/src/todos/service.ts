@@ -13,6 +13,7 @@ import { latestAudits } from "../audit/results";
 import { lastCheckedAt, latestScans } from "../results/latest";
 import { playOf, plays } from "../plays";
 import { addedBy, kindInfo, payloadSchemas, toChoose, type Helps, type Source, type TodoKind } from "./kinds";
+import { limits } from "../profile/details";
 import { proofOf, type Proof } from "./proof";
 import { helpsOf, historyFor } from "./proof-history";
 
@@ -143,6 +144,14 @@ export function chosen(payload: Record<string, unknown>, keep: string[] | undefi
   const offered = new Set(addedBy(payload as { before: unknown; after: unknown }).map((n) => n.toLowerCase()));
   const wanted = new Set(keep.map((k) => k.trim().toLowerCase()));
   for (const k of wanted) if (!offered.has(k)) throw invalid(`“${k}” isn't one this to-do offers.`);
+  // Google allows a main category and 9 more.
+  const room = 1 + limits.moreCategories - (payload.before as unknown[]).length;
+  if (payload.field === "categories" && wanted.size > room)
+    throw invalid(
+      room > 0
+        ? `Google allows ${1 + limits.moreCategories} categories in all, so you can add ${room} more. Untick ${wanted.size - room}.`
+        : `Your profile already has the ${1 + limits.moreCategories} categories Google allows.`,
+    );
   const name = (x: unknown) => (typeof x === "string" ? x : (x as { label: string }).label).toLowerCase();
   const after = (payload.after as unknown[]).filter((x) => !offered.has(name(x)) || wanted.has(name(x)));
   return payloadSchemas.profile_change.parse({ ...payload, after, kept: undefined }) as Record<string, unknown>;

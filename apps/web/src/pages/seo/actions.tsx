@@ -455,7 +455,23 @@ function HelpsIcon({ helps }: { helps: string }) {
 type Service = { label: string; description: string };
 
 /** What a to-do taken from a competitor offers to add, for the owner to tick: only they know what they offer. */
-type Choices = { what: "services" | "categories"; items: { name: string; description: string | null }[] };
+type Choices = {
+  what: "services" | "categories";
+  items: { name: string; description: string | null }[];
+  /** How many more the profile can take (categories only): Google allows a main one and 9 more. */
+  room: number | null;
+};
+
+/** Google allows a main category and 9 more. */
+export const CATEGORIES_MAX = 10;
+
+/** What Google lets you tick: the categories that fit, or a line saying none do. */
+export function categoryRoom(room: number, offered: number) {
+  if (room <= 0)
+    return `Your profile already has the ${CATEGORIES_MAX} categories Google allows. Remove one on your Google profile page to add another.`;
+  if (room < offered) return `Google allows ${CATEGORIES_MAX} categories in all, so you can add ${room} more.`;
+  return null;
+}
 
 function choicesOf(s: Todo): Choices | null {
   const p = s.payload as {
@@ -471,6 +487,7 @@ function choicesOf(s: Todo): Choices | null {
   const had = new Set(p.before.map((x) => name(x).toLowerCase()));
   return {
     what: p.field === "categories" ? "categories" : "services",
+    room: p.field === "categories" ? Math.max(0, CATEGORIES_MAX - p.before.length) : null,
     items: p.after
       .filter((x) => !had.has(name(x).toLowerCase()))
       .map((x) => ({ name: name(x), description: typeof x === "string" ? (p.notes?.[x] ?? null) : (x as Service).description })),
@@ -491,6 +508,11 @@ function ChooseList({
 }) {
   const on = (name: string) => keep.includes(name);
   const flip = (name: string, v: boolean) => onChange(v ? [...keep, name] : keep.filter((k) => k !== name));
+  // Never more than the profile can take: once that many are ticked, the rest can't be.
+  const max = choices.room ?? choices.items.length;
+  const full = keep.length >= max;
+  const limit = choices.room === null ? null : categoryRoom(choices.room, choices.items.length);
+  const all = choices.items.slice(0, max).map((i) => i.name);
   return (
     <fieldset className="mt-4 border-t border-line pt-3" disabled={disabled}>
       <legend className="sr-only">Choose the {choices.what} to add</legend>
@@ -498,20 +520,18 @@ function ChooseList({
         <p className="text-[12.5px] font-medium">
           {choices.what === "categories" ? "Tick the categories that describe your business" : "Tick the services you offer"}
         </p>
-        <button
-          type="button"
-          className="text-[12.5px] text-muted hover:text-fg"
-          onClick={() => onChange(keep.length === choices.items.length ? [] : choices.items.map((i) => i.name))}
-        >
-          {keep.length === choices.items.length ? "Untick all" : "Tick all"}
-        </button>
+        {max > 0 && (
+          <button type="button" className="text-[12.5px] text-muted hover:text-fg" onClick={() => onChange(full ? [] : all)}>
+            {full ? "Untick all" : max < choices.items.length ? `Tick the first ${max}` : "Tick all"}
+          </button>
+        )}
       </div>
       <ul className="mt-2 space-y-2">
         {choices.items.map((i) => (
           <li key={i.name}>
             <label className="flex cursor-pointer gap-2.5 rounded-lg px-2 py-1.5 hover:bg-hover">
               <span className="mt-0.5">
-                <Checkbox checked={on(i.name)} onChange={(v) => flip(i.name, v)} label={i.name} />
+                <Checkbox checked={on(i.name)} onChange={(v) => flip(i.name, v)} label={i.name} disabled={!on(i.name) && full} />
               </span>
               <span className="min-w-0">
                 <span className="block text-[13.5px]">{i.name}</span>
@@ -521,6 +541,7 @@ function ChooseList({
           </li>
         ))}
       </ul>
+      {limit && <p className="mt-2 text-[12.5px] text-warn">{limit}</p>}
       <p className="mt-2 text-[12.5px] text-muted">Only what you tick goes on your profile. Anything already on it stays as it is.</p>
     </fieldset>
   );

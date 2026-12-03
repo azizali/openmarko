@@ -681,14 +681,25 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
-export function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
+export function Checkbox({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label?: string;
+  disabled?: boolean;
+}) {
   return (
     <input
       type="checkbox"
       aria-label={label}
       checked={checked}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.checked)}
-      className="size-4 cursor-pointer rounded border-line-strong accent-[var(--ink)]"
+      className="size-4 cursor-pointer rounded border-line-strong accent-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40"
     />
   );
 }

@@ -9,7 +9,7 @@ import { Button, Card, Checkbox, cn } from "../../components/ui";
 import { Feedback, useFeedback, useToast } from "../../components/Feedback";
 import { messageOf } from "../../lib/api";
 import { locationApi, seoApi, type PlaceInsight, type Todo } from "./api";
-import { ActionList, list } from "./actions";
+import { ActionList, CATEGORIES_MAX, categoryRoom, list } from "./actions";
 import { announceCountsChanged } from "./navCounts";
 import { useSeo, useSeoHref } from "./Seo";
 
@@ -51,6 +51,10 @@ function Categories({
   const [busy, setBusy] = useState(false);
   const mayPublish = can("publish");
   const flip = (c: string, on: boolean) => setKeep((k) => (on ? [...k, c] : k.filter((x) => x !== c)));
+  // Google allows a main category and 9 more: once the profile's room is ticked, the rest can't be.
+  const room = Math.max(0, CATEGORIES_MAX - p.yourCategories.length);
+  const full = keep.length >= room;
+  const limit = categoryRoom(room, missing.length);
 
   const add = async () => {
     setBusy(true);
@@ -107,13 +111,14 @@ function Categories({
                     keep.includes(c) && "bg-hover",
                   )}
                 >
-                  <Checkbox checked={keep.includes(c)} onChange={(v) => flip(c, v)} label={c} />
+                  <Checkbox checked={keep.includes(c)} onChange={(v) => flip(c, v)} label={c} disabled={!keep.includes(c) && full} />
                   {c}
                 </label>
               </li>
             ))}
           </ul>
           {shared.length > 0 && <p className="mt-2 px-2 text-[12.5px] text-muted">You both list {list(shared)}.</p>}
+          {limit && <p className="mt-2 px-2 text-[12.5px] text-warn">{limit}</p>}
           <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
             {!p.profileLinked ? (
               <p className="text-[13px] text-muted">
