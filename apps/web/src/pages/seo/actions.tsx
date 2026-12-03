@@ -11,6 +11,7 @@ import { fmtDate, messageOf } from "../../lib/api";
 import { seoApi, type Todo } from "./api";
 import { CheckIcon } from "./parts";
 import { announceCountsChanged } from "./navCounts";
+import { Proof } from "./proof";
 import { useSeo, useSeoHref, useSeoNavigate } from "./Seo";
 
 export type Helps = "maps" | "keywords" | "ai";
@@ -549,7 +550,7 @@ export function Snippet({ label, text }: { label: string; text: string }) {
   );
 }
 
-/** What was done, with Undo. `title` names the list (the To-do list's "Done (3)"); `empty` stands in for an empty one. */
+/** What was done, each with its proof (proof.tsx) and Undo. `title` names the list (the To-do list's "Done (3)"); `empty` stands in for an empty one. */
 export function DoneList({
   done,
   onChange,
@@ -587,9 +588,9 @@ export function DoneList({
               <StatusMark tone="good" kind="check" className="mt-0.5" />
               <div className="min-w-0 flex-1">
                 <p className="text-[13.5px]">{s.title}</p>
-                <p className="text-[12.5px] text-muted">
-                  {kindOf(s).done} {s.decidedAt && `· ${fmtDate(s.decidedAt)}`}
-                </p>
+                {/* The proof says what became of it; without one, the kind's own line does. */}
+                <p className="text-[12.5px] text-muted">{s.proof ? s.decidedAt && `Done ${fmtDate(s.decidedAt)}` : kindOf(s).done}</p>
+                <Proof proof={s.proof} />
               </div>
               {can(kindOf(s).needs) && (
                 <Button variant="ghost" size="sm" onClick={() => void undo(s)} disabled={busy === s.id}>

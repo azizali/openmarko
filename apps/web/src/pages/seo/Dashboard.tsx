@@ -20,6 +20,7 @@ import { connectGoogle } from "./fields";
 import { CheckLine, CheckNowButton, kindsOf, useAfterCheck, useCheckStatus, type CheckKind } from "./checks";
 import { ProfileResults } from "./ProfileResults";
 import { TodoRow } from "./actions";
+import { Proof } from "./proof";
 import { LocationSwitcher, SeoScope, useSeo, useSeoHref, useSeoLocation } from "./Seo";
 
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
@@ -590,7 +591,7 @@ function Attention({ open, onChange }: { open: Todo[]; onChange: () => Promise<v
   );
 }
 
-/** What was done in the last seven days, newest first; Undo and the rest of the month are on the To-do list. */
+/** What was done in the last seven days, newest first, each with its proof in a line; Undo and the rest of the month are on the To-do list. */
 function DoneThisWeek({ done }: { done: Todos["done"] }) {
   const href = useSeoHref();
   return (
@@ -605,9 +606,12 @@ function DoneThisWeek({ done }: { done: Todos["done"] }) {
         {done.length ? (
           <ul className="divide-y divide-line">
             {done.slice(0, FIRST).map((d) => (
-              <li key={d.id} className="flex items-center gap-3 py-3 text-[14px]">
-                <StatusMark tone="good" kind="check" label="Done" />
-                <span className="min-w-0 text-balance">{d.title}</span>
+              <li key={d.id} className="flex items-start gap-3 py-3 text-[14px]">
+                <StatusMark tone="good" kind="check" label="Done" className="mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-balance">{d.title}</p>
+                  <Proof proof={d.proof} brief />
+                </div>
               </li>
             ))}
           </ul>

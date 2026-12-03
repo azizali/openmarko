@@ -41,6 +41,7 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 | [0039](0039-plain-names-for-the-seo-flow.md) | Plain names for the SEO flow: plays, to-dos, auto-apply | Accepted |
 | [0040](0040-email-is-the-apps-own.md) | Email is the app's own; Organizations connect only what they can use | Accepted |
 | [0041](0041-sidebar-by-job.md) | The sidebar is grouped by what people come to do, one row per page, with what waits counted | Accepted |
+| [0042](0042-proof-beside-a-done-to-do.md) | A done to-do shows its proof, and never claims it caused a result | Accepted |
 
 ## Template
 

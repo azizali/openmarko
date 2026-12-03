@@ -7,7 +7,7 @@ depends_on: [automation, integrations, features]
 capabilities: [search.maps, search.organic, search.ai, search.keywords, site.audit, places.find, places.details, profile.manage]
 permissions: seo
 code: [modules/seo, apps/web/src/pages/seo, apps/web/src/pages/admin/SeoCosts.tsx]
-related: [data-model.md, ../../decisions/0033-seo-module.md, ../../decisions/0037-rankings-and-actions.md]
+related: [data-model.md, ../../decisions/0033-seo-module.md, ../../decisions/0037-rankings-and-actions.md, ../../decisions/0042-proof-beside-a-done-to-do.md]
 ---
 
 # SEO
@@ -80,7 +80,7 @@ changes what checks cost and links the Google Business Profile.
      the profile.
   5. **Needs your attention** (the To-do list's first three, a line each with one button: applied in place with Undo
      in a toast when the title says the whole change, else opening Reviews or the To-do list) beside **Done this
-     week** (the first three applied in the last seven days). Both link to the To-do list, where the reasons, the rest
+     week** (the first three applied in the last seven days, each with its proof in one line, ADR 0042). Both link to the To-do list, where the reasons, the rest
      and Undo are.
 
   What's behind each figure (keyword by keyword, each assistant, who leads) is on its own page, not here.
@@ -159,7 +159,10 @@ changes what checks cost and links the Google Business Profile.
   (`?helps=maps|keywords|ai`, where each Rankings page's "· 3 actions" link lands; a site fix moving two shows under
   both), with a count each. `?from=audit|key_pages|profile|tracking|listings` still narrows it (Competitors links
   there), said above the list with Show every to-do. `?open=<id>` opens one to-do's details, scrolled to: the
-  dashboard's "See steps" and "Review the post" land there. Beside the list, **Done in the last 30 days** with Undo,
+  dashboard's "See steps" and "Review the post" land there. Beside the list, **Done in the last 30 days** with Undo
+  and each one's **proof** (ADR 0042: whether the change landed, as the next audit or crawl found it; then the number it
+  names itself, or the ranking it should move "since then", with how many other changes share it; never a claim that it
+  caused the result),
   and **Auto-apply**, a line per action (Auto-apply, Ask me first, Off) linking to Search settings. Plays is a tab
   beside it (the same to-dos by the play that made them). The dashboard lists the first three.
 - **Site audit** (`/seo/site-audit`): one table of each kind of issue the latest audit of the Location's website found,

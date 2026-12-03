@@ -215,3 +215,43 @@ Find a competitor ranking above you.
 Steal their categories and add the ones you're missing.
 ⁠
 You'll show up for more searches, and it takes two minutes.
+---
+
+# What to build
+
+## The mental model: one loop, three questions
+
+Everything in the app answers one of these, in this order. Nothing else gets a page.
+
+1. **Am I showing up?** The map, a month ago beside today.
+2. **What do I do next?** One short To-do list. Each to-do says what it moves, how long it takes, and has one button.
+3. **Did it work?** Calls, directions, website clicks and rank, before and after each thing done.
+
+The customer never has to learn "plays". Plays are how we make to-dos; they see to-dos and results.
+
+## Build order (by what moves calls most)
+
+| # | Build | Why it matters | Today |
+|---|-------|----------------|-------|
+| 1 | **Proof on every to-do**: after a change is applied, show rank and calls before vs after ("added 3 categories, now #4 from #7 for 'roof repair'") | This is the value. Without it the app is a checklist | Built (ADR 0042): says "since then", never "because"; calls stay on the dashboard |
+| 2 | **Ask for reviews**: text or email a customer the review link after a job, with a count of asked / left | Reviews move the map and the click more than anything else | Link and QR only |
+| 3 | **Reply to every review** (play 3) | Trust, and a ranking signal | Built; finish what is left of the play |
+| 4 | **Services from the #1 competitor** (play 1) | More searches matched | Partial: uses only the services you typed |
+| 5 | **Steal categories** (play 11) | Two-minute win | Built |
+| 6 | **Weekly post with a real job photo and ONE area** (play 4) | Fresh profile, cited in AI Mode | Partial: no photo, no area, no case study |
+| 7 | **Emergency keywords** (play 10) | The highest-intent callers | Planned |
+| 8 | **Internal links from pages that get clicks** (play 7) | Lifts the money page | Partial: picks from the crawl, not Search Console |
+| 9 | **Backlink gap vs competitors** (plays 4b, 8), follow links only, local directories first | Authority, the slow lever | Planned; needs a backlinks provider |
+| 10 | **Better content interview** (play 6) | Unique content competitors lack | Planned |
+
+Fold into help text, not features: business name (play 9), ranking factors ABC (play 5), linking Analytics (play 2, one setup step).
+
+## Rules that keep it from being overwhelming
+
+- **Three to-dos at a time.** The rest wait. Order them by expected effect on calls, not by play.
+- **One button per to-do.** The app does it on Google; only website changes are done by hand, and those say so.
+- **Every to-do names its result**: "helps you show for 'emergency plumber'", never "improve SEO".
+- **Done things stay visible**, each with its before and after. That list is the proof and the reason to stay subscribed.
+- **One number on top of the dashboard**: calls from Google this month vs last. Rank is the explanation, not the headline.
+- **A monthly email**: what was done, what moved, the next three to-dos.
+- **No play gets its own page.** A new play adds a to-do kind to the one list.

@@ -13,6 +13,8 @@ import { latestAudits } from "../audit/results";
 import { lastCheckedAt, latestScans } from "../results/latest";
 import { playOf, plays } from "../plays";
 import { kindInfo, payloadSchemas, type Helps, type Source, type TodoKind } from "./kinds";
+import { proofOf, type Proof } from "./proof";
+import { helpsOf, historyFor } from "./proof-history";
 
 export type TodoView = {
   id: string;
@@ -32,13 +34,9 @@ export type TodoView = {
   needsProfile: boolean;
   createdAt: Date;
   decidedAt: Date | null;
+  /** For a done to-do: whether the change landed, and what the numbers did since (proof.ts). Null while open. */
+  proof: Proof | null;
 };
-
-/** Every check a to-do should move: a site fix carries its own list. */
-function helpsOf(s: typeof todos.$inferSelect): Helps[] {
-  const own = (s.payload as { helps?: unknown }).helps;
-  return s.kind === "site_fix" && Array.isArray(own) && own.length ? (own as Helps[]) : [s.helps as Helps];
-}
 
 const view = (s: typeof todos.$inferSelect): TodoView => ({
   id: s.id,
@@ -55,9 +53,23 @@ const view = (s: typeof todos.$inferSelect): TodoView => ({
   needsProfile: kindInfo[s.kind as TodoKind].needsProfile,
   createdAt: s.createdAt,
   decidedAt: s.decidedAt,
+  proof: null,
 });
 
-/** Open to-dos, best first, and those applied in the last 30 days (the Done list, with Undo). */
+/** Done to-dos with their proof, from one read of the Location's results. */
+async function withProof(ctx: AppContext, locationId: string, done: (typeof todos.$inferSelect)[]): Promise<TodoView[]> {
+  const decided = done.filter((d) => d.decidedAt);
+  if (!decided.length) return done.map(view);
+  const oldest = new Date(Math.min(...decided.map((d) => d.decidedAt!.getTime())));
+  const history = await historyFor(ctx.db, locationId, oldest, decided);
+  return done.map((d) => {
+    const v = view(d);
+    if (!d.decidedAt) return v;
+    return { ...v, proof: proofOf({ id: v.id, kind: v.kind, payload: v.payload, helps: v.helpsAll, decidedAt: d.decidedAt }, history) };
+  });
+}
+
+/** Open to-dos, best first, and those applied in the last 30 days (the Done list, with Undo and each one's proof). */
 export async function listTodos(ctx: AppContext, orgId: string, locationId: string) {
   await getLocation(ctx, orgId, locationId);
   const open = await ctx.db
@@ -70,7 +82,7 @@ export async function listTodos(ctx: AppContext, orgId: string, locationId: stri
     .from(todos)
     .where(and(eq(todos.locationId, locationId), eq(todos.status, "applied"), gte(todos.decidedAt, sql`now() - interval '30 days'`)))
     .orderBy(desc(todos.decidedAt));
-  return { open: open.map(view), done: done.map(view) };
+  return { open: open.map(view), done: await withProof(ctx, locationId, done) };
 }
 
 type Row = typeof todos.$inferSelect;

@@ -468,6 +468,11 @@ describe("todos", () => {
 
     const after = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     expect(after.body.done.map((x: { id: string }) => x.id)).toContain(q.id);
+    // A done to-do carries its proof; an open one has none.
+    const proof = after.body.done.find((x: { id: string }) => x.id === q.id).proof;
+    expect(proof.confirmed.state).toBe("live");
+    expect(proof.measures.every((m: { scope: string; state: string }) => m.scope === "own" && m.state === "first")).toBe(true);
+    expect(after.body.open.every((x: { proof: unknown }) => x.proof === null)).toBe(true);
     const undo = await call("POST", `${base(owner)}/todos/${q.id}/undo`, { headers: owner.headers });
     expect(undo.status).toBe(200);
     const qs2 = await call("GET", `${base(owner)}/locations/${locationId}/questions`, { headers: owner.headers });
