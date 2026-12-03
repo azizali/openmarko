@@ -37,7 +37,7 @@ type Mode = "auto" | "click" | "pick" | "you";
 
 function modeOf(play: Play, levels: Levels): Mode | null {
   if (play.applies === "website") return "you";
-  if (play.applies !== "google") return null;
+  if (play.applies === "none") return null;
   if (play.picks) return "pick";
   return play.auto && levels[play.auto] === "on" ? "auto" : "click";
 }

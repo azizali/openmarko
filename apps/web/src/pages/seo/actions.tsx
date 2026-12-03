@@ -306,7 +306,7 @@ function TodoCard({
   const why = <p className="mt-0.5 max-w-[68ch] text-[13px] text-muted">{s.why}</p>;
   const panel = details && !applied && (
     <div className="anim-fade mt-3 border-t border-line pt-3">
-      <p className="mb-3 max-w-[68ch] text-[13.5px]">{s.why}</p>
+      {!inline && <p className="mb-3 max-w-[68ch] text-[13.5px]">{s.why}</p>}
       <p className="text-[12.5px] font-medium">Based on</p>
       <ul className="mt-1.5 space-y-1 text-[13.5px] break-words text-muted">
         {s.evidence.map((e) => (
@@ -405,7 +405,8 @@ function TodoCard({
                   </span>
                   Helps {helpsLine(s)}
                 </span>
-                {!applied && !inline && toggle}
+                {/* Replies open Reviews, so they have no details link, unless opened from elsewhere: then it closes them. */}
+                {!applied && (!inline || details) && toggle}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">{buttons}</div>
