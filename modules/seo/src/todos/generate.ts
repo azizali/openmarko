@@ -156,7 +156,7 @@ const MORE_CATEGORIES = 9;
  * profile doesn't. The owner ticks the ones that describe the business: each is a search Google can show it for, and a
  * wrong one shows it to people looking for something else.
  */
-function categoriesRule(c: Context): Draft<"profile_change">[] {
+function categoriesRule(c: Context, max = 5): Draft<"profile_change">[] {
   const top = c.rivals.slice(0, 3);
   const first = top[0];
   if (!first || !c.yourCategories.length) return [];
@@ -174,7 +174,7 @@ function categoriesRule(c: Context): Draft<"profile_change">[] {
   const missing = [...who.values()]
     .filter((x) => x.by.length >= 2 || x.by.includes(first.name))
     .sort((a, b) => b.by.length - a.by.length)
-    .slice(0, Math.min(5, room));
+    .slice(0, Math.min(max, room));
   if (!missing.length) return [];
   const added = missing.map((m) => m.name);
   const yourMain = c.profile?.primaryCategory ?? c.yourCategories[0];
@@ -723,7 +723,7 @@ async function expireSuperseded(ctx: AppContext, locationId: string, drafts: Dra
           eq(todos.status, "open"),
           sql`${todos.payload}->>'field' = ${field}`,
           sql`${todos.payload} ? 'from'`,
-          sql`not (${todos.evidence}->>0 like '%asked for on its page%')`,
+          sql`not (${todos.evidence}::text like '%asked for on its page%')`,
           notInArray(
             todos.fingerprint,
             now.map((d) => d.fingerprint),
@@ -860,7 +860,8 @@ export async function todosFromPlace(
     ],
   };
   const asked = `From ${p!.name}'s Google profile, asked for on its page.`;
-  const drafts = [...categoriesRule(one), ...(await rivalServicesRule(ctx, one))].map((d) => ({
+  // Every category the page shows it has, so whichever is ticked there is one the to-do offers.
+  const drafts = [...categoriesRule(one, MORE_CATEGORIES), ...(await rivalServicesRule(ctx, one))].map((d) => ({
     ...d,
     evidence: [asked, ...d.evidence.slice(1)],
   }));
@@ -868,6 +869,20 @@ export async function todosFromPlace(
   for (const d of drafts as Draft<"profile_change">[]) {
     const field = d.payload.field as "categories" | "services";
     out[field] = (await joinOpen(ctx, locationId, d, p!.name)) ?? (await storeOrReopen(ctx, orgId, locationId, d));
+  }
+  // The rule makes no new services to-do for topics it has offered before; asked for again, that one comes back.
+  if (!out.services) {
+    const [before] = await ctx.db
+      .select({ id: todos.id, status: todos.status })
+      .from(todos)
+      .where(and(eq(todos.locationId, locationId), sql`${todos.fingerprint} like ${`profile_change:services:from:${placeId}:%`}`))
+      .orderBy(desc(todos.createdAt))
+      .limit(1);
+    if (before && before.status !== "applied") {
+      if (before.status !== "open")
+        await ctx.db.update(todos).set({ status: "open", decidedBy: null, decidedAt: null }).where(eq(todos.id, before.id));
+      out.services = before.id;
+    }
   }
   return out;
 }

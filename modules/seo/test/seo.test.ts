@@ -611,6 +611,14 @@ describe("todos", () => {
     const after = (await call("GET", `${loc}/todos`, { headers: owner.headers })).body.open;
     const back = after.find((x: { id: string }) => x.id === id);
     expect(back.evidence[0]).toContain("asked for on its page");
+    // Its services, put off with "Not now", are open again when asked for again.
+    if (made.body.services) {
+      await call("POST", `${base(owner)}/todos/${made.body.services}/dismiss`, { headers: owner.headers });
+      const asked = await call("POST", `${loc}/places/${other.id}/suggest`, { headers: owner.headers });
+      const reopened = (await call("GET", `${loc}/todos`, { headers: owner.headers })).body.open.map((x: { id: string }) => x.id);
+      expect(reopened).toContain(asked.body.services);
+      await t.ctx.db.update(todos).set({ status: "open", decidedAt: null, decidedBy: null }).where(eq(todos.id, made.body.services));
+    }
     // Put the map's own list back for the tests after.
     await call("POST", `${base(owner)}/todos/${id}/dismiss`, { headers: owner.headers });
     await t.ctx.db.update(todos).set({ status: "open", decidedAt: null, decidedBy: null }).where(eq(todos.id, cats.id));
