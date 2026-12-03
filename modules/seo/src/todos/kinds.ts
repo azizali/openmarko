@@ -33,15 +33,19 @@ const from = z.object({ name: z.string(), placeId: z.string() }).optional();
 const kept = z.array(z.string()).optional();
 /** A line per addition saying where it came from ("Listed by A and B"), shown under it in the list to tick. */
 const notes = z.record(z.string(), z.string()).optional();
+/** The play a to-do serves when its kind doesn't say (plays.ts, playOf): an emergency search, or emergency services. */
+const forPlay = z.literal("emergency").optional();
+/** Additions the owner chooses from that didn't come from a competitor (emergency services): only they know. */
+const choose = z.literal(true).optional();
 
 export const payloadSchemas = {
-  track_keyword: z.object({ term: z.string().min(2), monthlySearches: z.number().nullable() }),
+  track_keyword: z.object({ term: z.string().min(2), monthlySearches: z.number().nullable(), for: forPlay }),
   track_question: z.object({ text: z.string().min(8) }),
   profile_change: z.discriminatedUnion("field", [
     z.object({ field: z.literal("categories"), before: z.array(z.string()), after: z.array(z.string()), from, kept, notes }),
     z.object({ field: z.literal("description"), before: z.string(), after: z.string().min(20).max(750) }),
     // Google allows 300 characters a service description and 140 a name.
-    z.object({ field: z.literal("services"), before: serviceItems, after: serviceItems.min(1), from, kept }),
+    z.object({ field: z.literal("services"), before: serviceItems, after: serviceItems.min(1), from, kept, choose, for: forPlay }),
   ]),
   post: z.object({ text: z.string().min(20).max(1500) }),
   listing: z.object({ domain: z.string(), citedIn: z.number(), answers: z.number() }),
@@ -106,4 +110,5 @@ export function addedBy(change: { before: unknown; after: unknown }): string[] {
 }
 
 /** A to-do whose additions the owner chooses from (a competitor's services or categories) before it can be applied. */
-export const toChoose = (kind: string, payload: Record<string, unknown>) => kind === "profile_change" && !!payload.from;
+export const toChoose = (kind: string, payload: Record<string, unknown>) =>
+  kind === "profile_change" && (!!payload.from || payload.choose === true);

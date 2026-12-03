@@ -454,7 +454,7 @@ function HelpsIcon({ helps }: { helps: string }) {
 type Service = { label: string; description: string };
 
 /** What a to-do taken from a competitor offers to add, for the owner to tick: only they know what they offer. */
-type Choices = { what: "services" | "categories"; from: string; items: { name: string; description: string | null }[] };
+type Choices = { what: "services" | "categories"; items: { name: string; description: string | null }[] };
 
 function choicesOf(s: Todo): Choices | null {
   const p = s.payload as {
@@ -462,14 +462,14 @@ function choicesOf(s: Todo): Choices | null {
     before?: unknown[];
     after?: unknown[];
     from?: { name: string };
+    choose?: boolean;
     notes?: Record<string, string>;
   };
-  if (s.kind !== "profile_change" || !p.from || !p.before || !p.after) return null;
+  if (s.kind !== "profile_change" || !(p.from || p.choose) || !p.before || !p.after) return null;
   const name = (x: unknown) => (typeof x === "string" ? x : (x as Service).label);
   const had = new Set(p.before.map((x) => name(x).toLowerCase()));
   return {
     what: p.field === "categories" ? "categories" : "services",
-    from: p.from.name,
     items: p.after
       .filter((x) => !had.has(name(x).toLowerCase()))
       .map((x) => ({ name: name(x), description: typeof x === "string" ? (p.notes?.[x] ?? null) : (x as Service).description })),

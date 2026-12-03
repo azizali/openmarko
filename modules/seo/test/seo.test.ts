@@ -534,8 +534,8 @@ describe("todos", () => {
     await generateTodos(t.ctx, owner.orgId, locationId);
     const s = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     const change = s.body.open.find(
-      (x: { kind: string; payload: { field?: string; from?: unknown } }) =>
-        x.kind === "profile_change" && x.payload.field === "services" && !x.payload.from,
+      (x: { kind: string; payload: { field?: string; from?: unknown; choose?: boolean } }) =>
+        x.kind === "profile_change" && x.payload.field === "services" && !x.payload.from && !x.payload.choose,
     );
     expect(change).toBeDefined();
     expect(change.payload.after.map((x: { label: string }) => x.label)).toEqual(["Teeth whitening", "Emergency visits"]);
@@ -564,6 +564,40 @@ describe("todos", () => {
     expect(profile.additionalCategories).toContain(added[0]);
     for (const a of added.slice(1)) expect(profile.additionalCategories).not.toContain(a);
     expect((await call("POST", `${base(owner)}/todos/${cats.id}/undo`, { headers: owner.headers })).status).toBe(200);
+  });
+
+  test("emergency searches: the ones nobody tracks are tracked, and emergency services offered to tick while the profile doesn't say so", async () => {
+    const todosUrl = `${base(owner)}/locations/${locationId}/todos`;
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    const open = (await call("GET", todosUrl, { headers: owner.headers })).body.open;
+    const ours = open.filter((x: { payload: { for?: string } }) => x.payload.for === "emergency");
+    // The stub profile is found for "emergency dentist", which isn't tracked ("emergency dentist austin" is).
+    const track = ours.find((x: { kind: string }) => x.kind === "track_keyword");
+    expect(track.payload.term).toBe("emergency dentist");
+    const say = ours.find((x: { kind: string }) => x.kind === "profile_change");
+    expect(say.payload.choose).toBe(true);
+    const offered: string[] = say.payload.after.slice(say.payload.before.length).map((x: { label: string }) => x.label);
+    expect(offered).toContain("Emergency dentist"); // named after the search, without the city
+    expect(offered).toContain("Same-day appointments");
+    expect(offered.every((o) => !/austin/i.test(o))).toBe(true);
+    expect(say.evidence.join(" ")).toContain("emergency dentist");
+    // Never applied whole: the owner says whether they take emergencies.
+    expect((await call("POST", `${base(owner)}/todos/${say.id}/apply`, { headers: owner.headers, body: {} })).status).toBe(422);
+    // The play counts both.
+    const playsNow = (await call("GET", `${base(owner)}/locations/${locationId}/plays`, { headers: owner.headers })).body;
+    expect(playsNow.find((p: { id: string }) => p.id === "emergency-keywords")).toMatchObject({ status: "built", open: 2 });
+
+    // Once the profile says it, there's nothing more to say.
+    expect(
+      (await call("POST", `${base(owner)}/todos/${say.id}/apply`, { headers: owner.headers, body: { keep: ["Emergency dentist"] } }))
+        .status,
+    ).toBe(200);
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    const after = (await call("GET", todosUrl, { headers: owner.headers })).body.open;
+    expect(
+      after.filter((x: { kind: string; payload: { for?: string } }) => x.kind === "profile_change" && x.payload.for === "emergency"),
+    ).toEqual([]);
+    expect((await call("POST", `${base(owner)}/todos/${say.id}/undo`, { headers: owner.headers })).status).toBe(200);
   });
 
   test("the #1 competitor's services are offered to tick: only the ticked ones go on the profile, never all by themselves", async () => {

@@ -53,7 +53,8 @@ export const plays: Play[] = [
     needs: "map_scan",
     applies: "google",
     watches: "The categories of the top three businesses on your map",
-    auto: "seo.publish",
+    // You tick which categories describe the business, so Auto-apply never adds them on its own (ADR 0044).
+    auto: null,
     idle: "Neither the business first on your map nor two of the top three list a category you are missing.",
   },
   {
@@ -143,18 +144,20 @@ export const plays: Play[] = [
   {
     id: "emergency-keywords",
     title: "Show up for emergency searches",
-    summary: "Find the emergency and same-day searches you're not on page one for, and say on your site and profile that you do that work.",
+    summary:
+      "Track the emergency and same-day searches people find you with, and while you're not on Google's first page for them, say on your profile that you take that work: emergency services you tick.",
     helps: "keywords",
     via: "todo",
     kind: "track_keyword",
-    rule: null,
-    status: "planned",
-    remaining: "A rule over the profile's search terms and tracked keywords with an average position above 10.",
-    needs: null,
-    applies: "none",
-    watches: null,
+    rule: "emergencyRule",
+    status: "built",
+    remaining: null,
+    needs: "profile",
+    applies: "google",
+    watches: "Emergency searches that show your profile, and where you rank for the ones you track",
+    // Only you know whether you take emergencies: what it adds is ticked, never applied on its own.
     auto: null,
-    idle: null,
+    idle: "No emergency search found your profile in three months, or your profile already says you take that work and you're on the first page.",
   },
   {
     id: "internal-links",
@@ -261,6 +264,7 @@ export const plays: Play[] = [
  * a site fix. To-dos don't store their play, so adding one never needs a migration.
  */
 export function playOf(kind: string, payload: unknown): string | null {
+  if ((payload as { for?: string } | null)?.for === "emergency") return "emergency-keywords";
   if (kind === "post") return "google-posts";
   if (kind === "add_link") return "internal-links";
   if (kind === "review_replies") return "review-replies";

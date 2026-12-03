@@ -7,6 +7,7 @@
 //   description  your profile's description misses the services you track (profile linked)   → profile_change
 //   services     services you offer that your profile doesn't list, each with a description      → profile_change
 //   rivalServices  what the #1 competitor's customers mention in reviews, as services to pick from → profile_change
+//   emergency    emergency searches that find you, tracked, and your profile saying you take them  → track_keyword, profile_change
 //   question     Google's "People also ask" for your keywords                                  → track_question
 //   post         you haven't posted on the profile in a month (profile linked)                 → post
 //   reviews      some of your newest Google reviews have no reply (profile linked)             → review_replies
@@ -399,6 +400,92 @@ async function rivalServicesRule(ctx: AppContext, c: Context): Promise<Draft<"pr
   ];
 }
 
+/** A search by someone who needs it now: "emergency", "urgent", "24/7", "same day", "after hours", "open now", "tonight". */
+export const EMERGENCY = /\b(emergency|urgent|24\/7|24 ?hours?|24 ?hr|same[- ]day|after[- ]hours?|open now|tonight)\b/i;
+
+/**
+ * The emergency keywords play. People who need it now call the first business that says it takes emergencies. From
+ * the emergency searches that showed your profile in the last three months and the emergency keywords you track: the
+ * searches nobody watches yet are tracked, and while you're not on Google's first page for them (or don't track
+ * them) and your profile doesn't say you take emergency or same-day work, emergency services to tick, named after the
+ * searches. Only the owner knows whether they take emergencies, so nothing is added unticked.
+ */
+async function emergencyRule(ctx: AppContext, c: Context): Promise<Draft[]> {
+  const seen = await ctx.db
+    .select({ term: profileSearchTerms.term, impressions: sql<number>`sum(${profileSearchTerms.impressions})::int` })
+    .from(profileSearchTerms)
+    .where(and(eq(profileSearchTerms.locationId, c.l.id), gte(profileSearchTerms.month, sql`current_date - interval '93 days'`)))
+    .groupBy(profileSearchTerms.term);
+  const searched = seen
+    .filter((s) => EMERGENCY.test(s.term))
+    .map((s) => ({ term: normalizeTerm(s.term), impressions: s.impressions }))
+    .sort((a, b) => b.impressions - a.impressions);
+  const tracked = (await activeKeywords(ctx.db, c.l.id)).filter((k) => EMERGENCY.test(k.term));
+  if (!searched.length && !tracked.length) return [];
+  const position = new Map((await latestSerps(ctx.db, c.l.id)).map((r) => [r.keywordId, r.yourPosition]));
+  const weak = tracked.filter((k) => {
+    const p = position.get(k.id);
+    return p === undefined || p === null || p > 10;
+  });
+  const untracked = searched.filter((s) => !c.trackedTerms.has(s.term));
+  const drafts: Draft[] = untracked.slice(0, 2).map((s) => ({
+    kind: "track_keyword",
+    title: `Track “${s.term}”`,
+    why: "Someone searching this needs help now, and calls the first business that says it can. Tracking it shows where you stand for it.",
+    evidence: [`${fmt(s.impressions)} people saw your profile after searching this in the last three months.`],
+    payload: { term: s.term, monthlySearches: null, for: "emergency" },
+    // The keyword rule's fingerprint, so the same search is never two to-dos.
+    fingerprint: `track_keyword:${s.term}`,
+    score: 78,
+  }));
+
+  const p = c.profile;
+  const says = (text: string | null | undefined) => !!text && EMERGENCY.test(text);
+  const profileSays =
+    !!p && (says(p.description) || p.services.some((s) => says(s.label) || says(s.description)) || c.yourCategories.some(says));
+  if (!p || profileSays || (!weak.length && !untracked.length)) return drafts;
+
+  // Services named after the searches, without the place: "emergency dentist austin" → "Emergency dentist".
+  const place = [c.l.city, ...c.l.cities].filter((x): x is string => !!x).map((x) => x.split(",")[0]!.toLowerCase());
+  const bare = (term: string) =>
+    place
+      .reduce((t, x) => t.replace(new RegExp(`\\b${x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g"), ""), term.toLowerCase())
+      .replace(/\b(near me|in|tx|nearby)\b/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const labels = [...new Set([...searched.map((s) => s.term), ...tracked.map((k) => k.term)].map(bare).filter((t) => t.length >= 3))]
+    .map((t) => t.charAt(0).toUpperCase() + t.slice(1))
+    .filter((t) => !p.services.some((s) => s.label.toLowerCase() === t.toLowerCase()))
+    .slice(0, 3);
+  if (!labels.some((l) => /same[- ]day/i.test(l))) labels.push("Same-day appointments");
+  const where = c.l.city ? ` in ${c.l.city}` : "";
+  const reach = p.phone ? `Call ${p.phone}` : "Call us";
+  const added = labels.map((label) => ({
+    label,
+    description: `${label}${where}. ${reach} and we'll see you as soon as we can.`.slice(0, 300),
+  }));
+  const standing = [
+    ...weak.slice(0, 3).map((k) => {
+      const at = position.get(k.id);
+      return `“${k.term}”: ${at ? `#${at} on Google, not on the first page` : at === null ? "not in Google's results for you" : "not checked yet"}.`;
+    }),
+    ...untracked.slice(0, 2).map((s) => `“${s.term}”: ${fmt(s.impressions)} saw your profile from it, and nobody tracks it.`),
+  ];
+  drafts.push({
+    kind: "profile_change",
+    title: "Say on your profile that you take emergency and same-day work",
+    why: "People with an emergency search for it and call the first business that says it can help now. Your profile doesn't say you take emergencies or same-day work. Tick what you offer: each goes on your profile as a service, with a line saying how to reach you.",
+    evidence: [...standing, "Your profile's description, services and categories don't mention emergency or same-day work."],
+    payload: { field: "services", before: p.services, after: [...p.services, ...added], choose: true, for: "emergency" },
+    fingerprint: `profile_change:services:emergency:${labels
+      .map((l) => l.toLowerCase())
+      .sort()
+      .join("|")}`,
+    score: 76,
+  });
+  return drafts;
+}
+
 async function questionRule(ctx: AppContext, c: Context): Promise<Draft<"track_question">[]> {
   const serps = await latestSerps(ctx.db, c.l.id);
   const seen = new Map<string, number>();
@@ -639,6 +726,7 @@ export async function generateTodos(ctx: AppContext, orgId: string, locationId: 
   const c = await gather(ctx, orgId, locationId);
   const drafts: Draft[] = [
     ...categoriesRule(c),
+    ...(await emergencyRule(ctx, c)),
     ...(await listingRule(ctx, c)),
     ...(await keywordRule(ctx, orgId, c, runId)),
     ...descriptionRule(c),

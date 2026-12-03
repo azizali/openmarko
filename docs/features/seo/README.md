@@ -289,6 +289,7 @@ pointless never returns):
 | keyword | what your profile is found for, or a competitor's site ranks for | track the keyword |
 | description | the profile's description misses tracked services | say them (profile change) |
 | services | services you offer that the profile's Services list lacks | list them, each with a description (profile change) |
+| emergency | emergency searches that showed the profile in three months, tracked emergency keywords and their positions, and whether the profile says it takes emergencies | track the search; emergency services to tick while you're past page one and the profile doesn't say so |
 | rivalServices | what customers of the competitor first on your map mention in its reviews, that your profile doesn't list | services to tick, each with a description naming the service and city (profile change you choose from, ADR 0044) |
 | question | Google's "People also ask" for your keywords | track the question |
 | post | no post on the profile in a month | post |

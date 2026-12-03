@@ -115,6 +115,24 @@ describe("plays", () => {
   });
 });
 
+describe("emergency searches", () => {
+  test("what reads as needing it now, and what doesn't", async () => {
+    const { EMERGENCY } = await import("../src/todos/generate");
+    for (const t of [
+      "emergency dentist",
+      "urgent care near me",
+      "24/7 plumber",
+      "24 hour locksmith",
+      "same day crown",
+      "after hours vet",
+      "dentist open now",
+      "plumber tonight",
+    ])
+      expect(EMERGENCY.test(t)).toBe(true);
+    for (const t of ["dentist austin", "teeth whitening", "dentist open saturday", "hourly rate"]) expect(EMERGENCY.test(t)).toBe(false);
+  });
+});
+
 describe("reference lists made up by a stub", () => {
   test("a stored stub list is fetched again, a stored live one is kept for the month", async () => {
     const { refreshStale } = await import("../src/catalog/fresh");
