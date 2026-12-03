@@ -6,15 +6,16 @@
 // page's "· 3 actions" link lands); `?from=` (a source, from a Competitors link) still narrows it, said above the list.
 // `?open=` opens one to-do's details, scrolled to (the dashboard's "See steps"). Two views of the same to-dos
 // (`?view=`): most useful first, one numbered list; or by play, each play's to-dos under its name, the play with the
-// most useful to-do first, with what the play does. Beside the list, what was done in the last 30 days, with Undo, and what Auto-apply
-// does. Titles sit above their cards (ADR 0041).
+// most useful to-do first, with what the play does. The header says what's left and what was done in the last 30 days;
+// beside the list, once there is some, what was done, with Undo; under it, what Auto-apply does, in a line. Titles sit
+// above their cards (ADR 0041).
 import { Link, useSearchParams } from "react-router";
 import { Segmented } from "../../components/ui";
 import { LoadError } from "../../components/Feedback";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, seoApi, type Todo } from "./api";
 import { ActionList, DoneList, sourceNames, type Helps, type Source } from "./actions";
-import { autoApplyRows, levelOptions, useAutoApply, withDefaults } from "./autoApply";
+import { autoApplyRows, useAutoApply, withDefaults } from "./autoApply";
 import { everyKind, useAfterCheck } from "./checks";
 import { SeoHeader, useSeo, useSeoHref } from "./Seo";
 
@@ -76,13 +77,19 @@ export default function Plan() {
           !plan.data
             ? "What should move your rankings, most useful first."
             : open.length
-              ? `${open.length} ${open.length === 1 ? "thing" : "things"} to do. Start at the top: it helps the most.`
-              : "Nothing to do right now."
+              ? progressLine(open.length, plan.data.done.length)
+              : plan.data.done.length
+                ? progressLine(0, plan.data.done.length)
+                : "Nothing to do right now."
         }
       />
       <LoadError what="the To-do list">{plan.error}</LoadError>
       {plan.data && (
-        <div className="grid items-start gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
+        <div
+          className={
+            plan.data.done.length > 0 ? "grid items-start gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]" : undefined
+          }
+        >
           <section aria-labelledby="todo-list" className="min-w-0">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <h2 id="todo-list" className="sr-only">
@@ -147,17 +154,13 @@ export default function Plan() {
                 }
               />
             )}
+            <AutoApplyLine />
           </section>
-          <aside className="min-w-0 space-y-8">
-            <DoneList
-              done={plan.data.done}
-              onChange={reload}
-              title="Done in the last 30 days"
-              className=""
-              empty="Nothing yet. What you or Auto-apply do shows here."
-            />
-            <AutoApplySummary />
-          </aside>
+          {plan.data.done.length > 0 && (
+            <aside className="min-w-0">
+              <DoneList done={plan.data.done} onChange={reload} title="Done in the last 30 days" className="" />
+            </aside>
+          )}
         </div>
       )}
     </>
@@ -219,34 +222,33 @@ function ByPlay({
   );
 }
 
-/** What Auto-apply does for Search's to-dos, in a line each, with the way to change it in Search settings. */
-function AutoApplySummary() {
+/** Where the list stands, in a line: what's left, and what was done in the last 30 days once there is some. */
+function progressLine(left: number, done: number) {
+  const todo = left ? `${left} to do` : "Nothing left to do";
+  return done ? `${todo}, ${done} done in the last 30 days.` : `${todo}.`;
+}
+
+/** What Auto-apply does for Search's to-dos, in one line under the list, with the way to change it in Search settings. */
+function AutoApplyLine() {
   const { stored, canSee } = useAutoApply();
   const href = useSeoHref();
   if (!canSee || !stored.data) return null;
   const levels = withDefaults(stored.data as Record<string, string>);
-  const tone = { on: "text-good", ask: "text-warn", off: "text-muted" } as const;
+  const at = (l: "on" | "ask" | "off") => autoApplyRows.filter((r) => levels[r.action] === l).map((r) => r.short);
+  const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? ""));
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const [on, ask, off] = [at("on"), at("ask"), at("off")];
+  const said = [
+    on.length ? `Auto-apply is on for ${and(on)}.` : "Auto-apply is off.",
+    ask.length ? `${cap(and(ask))} wait for your OK.` : "",
+    off.length && on.length ? `${cap(and(off))} are off.` : "",
+  ];
   return (
-    <section aria-labelledby="auto-apply">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h2 id="auto-apply" className="text-[14px] font-medium">
-          Auto-apply
-        </h2>
-        <Link to={href("/seo/settings")} className="text-[13px] text-muted hover:text-fg">
-          Change
-        </Link>
-      </div>
-      <ul className="divide-y divide-line rounded-xl border border-line bg-surface shadow-card">
-        {autoApplyRows.map((r) => (
-          <li key={r.action} className="flex items-baseline justify-between gap-3 px-4 py-3 text-[13.5px]">
-            <span className="min-w-0">{r.label}</span>
-            <span className={`shrink-0 font-medium ${tone[levels[r.action]]}`}>
-              {levelOptions.find((o) => o.id === levels[r.action])?.label}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-[12.5px] text-muted">Website fixes and listings are always yours to do.</p>
-    </section>
+    <p className="mt-4 text-[12.5px] text-muted">
+      {said.filter(Boolean).join(" ")}{" "}
+      <Link to={href("/seo/settings")} className="text-fg underline underline-offset-2">
+        Change
+      </Link>
+    </p>
   );
 }

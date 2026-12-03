@@ -18,12 +18,13 @@ export type Levels = Record<SeoAction, Level>;
  * Search's actions, with their defaults: tracking a suggested keyword or question stays within the Plan, so it's on;
  * a change to the Google Business Profile is public, so it waits for approval, and so does a reply to a review.
  */
-export const autoApplyRows: { action: SeoAction; label: string; byDefault: Level; note?: string }[] = [
-  { action: "seo.track", label: "Track new keywords and questions", byDefault: "on" },
-  { action: "seo.publish", label: "Change your Google Business Profile and post", byDefault: "ask" },
+export const autoApplyRows: { action: SeoAction; label: string; short: string; byDefault: Level; note?: string }[] = [
+  { action: "seo.track", label: "Track new keywords and questions", short: "new keywords", byDefault: "on" },
+  { action: "seo.publish", label: "Change your Google Business Profile and post", short: "profile changes", byDefault: "ask" },
   {
     action: "seo.reply",
     label: "Reply to new Google reviews",
+    short: "review replies",
     byDefault: "ask",
     note: "Once a day, new reviews get a drafted reply. Auto-apply also posts the ones to 4 and 5 star reviews; lower ratings always wait for you to read. Ask me first only drafts.",
   },

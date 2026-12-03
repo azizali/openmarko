@@ -162,11 +162,14 @@ changes what checks cost and links the Google Business Profile.
   (`?helps=maps|keywords|ai`, where each Rankings page's "· 3 actions" link lands; a site fix moving two shows under
   both), with a count each. `?from=audit|key_pages|profile|tracking|listings` still narrows it (Competitors links
   there), said above the list with Show every to-do. `?open=<id>` opens one to-do's details, scrolled to: the
-  dashboard's "See steps" and "Review the post" land there. Beside the list, **Done in the last 30 days** with Undo
+  dashboard's "See steps" and "Review the post" land there. Each row is its title, its button and which ranking it
+  helps; why it helps opens with its details. The header says where the list stands ("19 to do, 3 done in the last 30
+  days"). Beside the list, once something is done, **Done in the last 30 days** with Undo
   and each one's **proof** (ADR 0042: whether the change landed, as the next audit or crawl found it; then the number it
   names itself, or the ranking it should move "since then", with how many other changes share it; never a claim that it
   caused the result),
-  and **Auto-apply**, a line per action (Auto-apply, Ask me first, Off) linking to Search settings. Plays is a tab
+  and under the list **Auto-apply** in a line ("Auto-apply is on for new keywords. Profile changes and review replies wait for your OK.") linking to Search
+  settings. Plays is a tab
   beside it (the same to-dos by the play that made them). The dashboard lists the first three.
 - **Site audit** (`/seo/site-audit`): one table of each kind of issue the latest audit of the Location's website found,
   worst first: severity, how many pages (or services, or AI crawlers) it's on, the change since the audit before, the

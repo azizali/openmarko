@@ -300,8 +300,13 @@ function TodoCard({
       <ChevronRight size={14} aria-hidden className={cn("transition-transform", details && "rotate-90")} />
     </button>
   );
+  // Why it helps reads in its details, so the list is titles and buttons; a to-do with no details (replies, which open
+  // Reviews) says it in place.
+  const inline = s.kind === "review_replies";
+  const why = <p className="mt-0.5 max-w-[68ch] text-[13px] text-muted">{s.why}</p>;
   const panel = details && !applied && (
     <div className="anim-fade mt-3 border-t border-line pt-3">
+      <p className="mb-3 max-w-[68ch] text-[13.5px]">{s.why}</p>
       <p className="text-[12.5px] font-medium">Based on</p>
       <ul className="mt-1.5 space-y-1 text-[13.5px] break-words text-muted">
         {s.evidence.map((e) => (
@@ -389,21 +394,21 @@ function TodoCard({
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
             <div className="min-w-0 flex-1 basis-72">
               <h3 className="text-[14px] leading-snug font-medium text-balance">{s.title}</h3>
-              <p className="mt-0.5 max-w-[68ch] text-[13px] text-muted">{s.why}</p>
+              {inline && why}
+              {/* Which ranking it helps, with its details link beside it: one line under the title, not a row of its own. */}
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-4 text-[12.5px] text-muted">
+                <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex items-center gap-1">
+                    {s.helpsAll.map((h) => (
+                      <HelpsIcon key={h} helps={h} />
+                    ))}
+                  </span>
+                  Helps {helpsLine(s)}
+                </span>
+                {!applied && !inline && toggle}
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">{buttons}</div>
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
-            <span className="inline-flex items-center gap-1">
-              <span className="inline-flex items-center gap-1">
-                {s.helpsAll.map((h) => (
-                  <HelpsIcon key={h} helps={h} />
-                ))}
-              </span>
-              Helps {helpsLine(s)}
-            </span>
-            <span>{choices ? "You tick, we send it to Google" : k.how}</span>
-            {!applied && s.kind !== "review_replies" && <span className="ml-auto">{toggle}</span>}
           </div>
           {panel}
           <Feedback {...fb.props} />
@@ -415,17 +420,7 @@ function TodoCard({
     <Card pad={false} className="p-4 sm:p-5">
       <section ref={place} className="scroll-mt-6">
         <h3 className="text-[15px] leading-snug font-medium text-balance">{s.title}</h3>
-        <p className="mt-1 max-w-[68ch] text-[13px] text-muted">{s.why}</p>
-        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-muted">
-          <span className="inline-flex items-center gap-1">
-            {s.helpsAll.map((h) => (
-              <HelpsIcon key={h} helps={h} />
-            ))}
-          </span>
-          {k.label}
-          <span aria-hidden>·</span>
-          <span>for {helpsLine(s)}</span>
-        </p>
+        {inline && why}
         {panel}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {buttons}

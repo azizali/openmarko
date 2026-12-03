@@ -11,13 +11,18 @@ names a function that exists in [generate.ts](../../../modules/seo/src/to-dos/ge
 
 ## The Plays page
 
-[Plays](../../../apps/web/src/pages/seo/Plays.tsx) is where a play is worked, not only read. Each card shows where the
-play stands for the Location (`Needs setup`, `N to do`, `Done`, `Nothing to do`, `Coming soon`), then its open To-dos
-as the same cards the To-do list uses (apply, edit a post, `Not now`, Details with before and after, Undo), then what
-it did in the last 30 days. When a play found nothing it says what it checked (`idle` in `plays.ts`) and when the
-last check finished. A play that can't look yet says what it needs (`needs`: the linked profile, a map check or a site
-audit) with a button to get it. `GET .../locations/:locationId/plays` returns all of this: `openTodos`, `doneTodos`,
-`blocked` and `checkedAt` beside the counts.
+[Plays](../../../apps/web/src/pages/seo/Plays.tsx) shows, at a glance, what the app does for a Location and where
+each play stands. The header says how many plays are working on the Location (built, and not waiting on setup).
+
+The built and partial plays follow, grouped by what they move, one line each: what it `watches`, the play, and who
+makes the change: **Runs on its own** when the Organization's Auto-apply level for the play's `auto` action is on,
+**One click** when it asks first, **You add it to your site** for `applies: website`. A play with changes has a
+button that opens them under it: its summary, its open To-dos as the same cards the To-do list uses (apply, edit a
+post, `Not now`, Details with before and after, Undo), and what it did in the last 30 days. A play without any shows a
+badge (`All clear`, `Done`); one that can't look yet says what it needs (`needs`: the linked profile, a map check or a
+site audit) with a button to get it. Planned plays close the page under **Coming next**, by title.
+`GET .../locations/:locationId/plays` returns all of this: `openTodos`, `doneTodos`, `blocked` and `checkedAt` beside
+the counts.
 
 `applies` says who makes the change. `google`: the app does, when the button is pressed, through the profile, and Undo
 puts it back. `website`: the customer does, because the app has no way to edit their site; the To-do lists the pages
@@ -33,7 +38,7 @@ Every Location gets every play. A play isn't switched on per Organization or per
 2. A new kind of To-do needs a payload in `todos/kinds.ts`, a Task executor in `todos/executors.ts`,
    and a label in `apps/web/src/pages/seo/actions.tsx`. A new field on an existing kind (as `services` was for
    `profile_change`) needs only the payload variant, the apply and undo, and how the web app shows it.
-3. Add the entry to `plays.ts` and set its `status`, `needs`, `applies` and `idle`. Update the table below.
+3. Add the entry to `plays.ts` and set its `status`, `needs`, `applies`, `watches`, `auto` and `idle`. Update the table below.
 
 ## The plays
 
@@ -46,7 +51,7 @@ Status: **built** works end to end, **partial** works but leaves out part of it,
 | Say what you offer in the profile description | Maps | built | `descriptionRule`. |
 | Post on your profile | Maps | partial | `postRule`: a post when none went out in 28 days. Left: a photo from a real job, one named area, case-study posts. |
 | Reply to every review | Maps | built | `refreshReviewReplies`: one to-do while any of the newest reviews has no reply, which opens the Reviews page. There a reply is drafted (by AI when a model is set up) and posted by a person, or drafts are written for every waiting review, read under **Drafts ready**, and posted together (`draftMany`, `sendDrafts`). With Auto-apply for `seo.reply`, new reviews are drafted as they come in (ADR 0045) and 4 and 5 star ones answered on their own (ADR 0043). It leaves when none is left. |
-| Ask every customer for a review | Maps | planned | The Reviews page has the review link and a QR code to print. Left: sending the link by email or text from the app, and counting who was asked and who left a review. |
+| Ask every customer for a review | Maps | planned | The Reviews page has the review link and a QR code to print. Left: sending the link by email or text from the app, and counting who was asked and who left a review. Deferred until notifications: both need a sender in the business's name and opt-outs (root plays.md). |
 | Show up for emergency searches | Google search | built | `emergencyRule`: emergency searches (emergency, urgent, 24/7, same day, after hours, open now, tonight) that showed the profile in three months and aren't tracked get tracked; while a tracked one is past Google's first page or one isn't tracked, and the profile's description, services and categories don't mention emergency or same-day work, emergency services named after the searches (and "Same-day appointments") to tick. |
 | Link pages that get visitors to the pages that earn | Google search | partial | `linkRule` from the Key pages and the crawl. Left: choose the linking pages by Search Console clicks. |
 | Fill the gaps your competitors left | Google search | planned | An assistant Tool that compares the top three pages with yours, then interviews the owner for what they missed. |
