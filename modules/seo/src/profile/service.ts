@@ -16,6 +16,7 @@ import {
   type SpecialDay,
 } from "@app/integrations";
 import { getLocation, linkProfile, unlinkConnection, type LocationRow } from "../locations/service";
+import { watchReviews } from "../reviews/notices";
 import { checkDetails } from "./details";
 import { checkHours, checkSpecialHours } from "./hours";
 import { places, profileMetrics, profileSearchTerms } from "../schema";
@@ -86,6 +87,8 @@ export async function linkLocationProfile(
     connectionId: conn.id,
     locationName: pick.name,
   });
+  // Google's word of new reviews, from now on; the daily review sync asks again if this fails.
+  await watchReviews(ctx, orgId, conn.id, pick.name).catch((err) => console.error(`seo watch reviews ${l.id}:`, err));
   return pick.name;
 }
 
@@ -210,7 +213,9 @@ const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 const HISTORY_DAYS = 370;
 
 /**
- * Fetches the last 35 days of calls, clicks, messages, bookings and views, and last month's searches, for a linked Location. While the
+ * Fetches the last 35 days of calls, clicks, messages, bookings and views, and last month's searches until they're held,
+ * for a linked Location. Google gives the days two or three days late and revises them for a while after, so asking
+ * more than once a day would bring nothing new, and asking for 35 picks up the revisions. While the
  * Location holds less than ten months of days (just linked, or linked before the charts), it asks for the whole
  * history instead, so the charts start full; if Google refuses the long range, the 35 days still come in.
  */
@@ -265,8 +270,15 @@ export async function syncProfileMetrics(ctx: AppContext, l: LocationRow, now = 
           impressionsSearchMobile: sql`excluded.impressions_search_mobile`,
         },
       });
+  // Google gives the searches by month, and last month's never change once given: asked for only until they're held.
   const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
   const month = isoDay(lastMonth).slice(0, 7);
+  const [had] = await ctx.db
+    .select({ term: profileSearchTerms.term })
+    .from(profileSearchTerms)
+    .where(and(eq(profileSearchTerms.locationId, l.id), eq(profileSearchTerms.month, `${month}-01`)))
+    .limit(1);
+  if (had) return;
   const terms = await invoke<{
     terms: { term: string; impressions: number }[];
   }>(ctx, l.organizationId, "profile.manage", { op: "searchTerms", location: g.location, month }, { connectionId: g.connectionId });

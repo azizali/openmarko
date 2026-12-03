@@ -1,6 +1,7 @@
 // SEO's routes. Everything a Member does is under /api/v1/organizations/:orgId/seo and checks two things first: the
-// Role allows the action (access.ts), and SEO is on for the Organization (feature, Plan and module). Two more:
+// Role allows the action (access.ts), and SEO is on for the Organization (feature, Plan and module). Three more:
 //   GET /api/v1/seo/checks/:checkId/ready   the provider's pingback: a task is ready (signed, no session)
+//   POST /api/v1/seo/google/notices         Google's notice of a new review, by Pub/Sub push (a token, no session)
 //   GET /api/v1/admin/seo/costs             what search data costs, for app admins
 
 import { Elysia, t } from "elysia";
@@ -59,6 +60,7 @@ import { placeInsight } from "./results/place";
 import { auditIssue, auditPage } from "./audit/results";
 import { declineKeyPage, keyPagesView, removeKeyPage, setKeyPage } from "./key-pages/service";
 import { plays } from "./plays";
+import { receiveNotice, type PushBody } from "./reviews/notices";
 import { refreshLinksToAdd, refreshReviewReplies } from "./todos/generate";
 import { actionFor, applyTodo, dismissTodo, listTodos, openTotal, playsFor, undoTodo } from "./todos/service";
 import {
@@ -943,11 +945,26 @@ export function seoRoutes(ctx: AppContext) {
     },
   );
 
+  // Google's notice of a new or changed review, pushed by the app's Pub/Sub subscription (reviews/notices.ts). The
+  // token in the address is the subscription's; no session.
+  const notices = new Elysia({ name: "seo.notices" }).post(
+    "/api/v1/seo/google/notices",
+    async ({ query, body }) => ({ queued: await receiveNotice(ctx, query.token, body as PushBody) }),
+    {
+      query: t.Object({ token: t.Optional(t.String()) }),
+      body: t.Object(
+        { message: t.Optional(t.Object({ data: t.Optional(t.String()) }, { additionalProperties: true })) },
+        { additionalProperties: true },
+      ),
+      detail: { summary: "Google says a review came in or changed (Cloud Pub/Sub push)" },
+    },
+  );
+
   const admin = new Elysia({ name: "seo.admin" }).group("/api/v1/admin/seo", (g) =>
     g.use(ctx.adminGuard!).get("/costs", () => costs(ctx), {
       detail: { summary: "What SEO's search data costs: this month per Organization, and per Location a month" },
     }),
   );
 
-  return new Elysia({ name: "seo.all" }).use(member).use(pingback).use(admin);
+  return new Elysia({ name: "seo.all" }).use(member).use(pingback).use(notices).use(admin);
 }

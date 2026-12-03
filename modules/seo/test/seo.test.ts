@@ -12,6 +12,9 @@ import { addMember } from "@app/organizations";
 import { adminSession, composedApp, createTestDb, ownerSession, requester, userSession, type Session, type TestDb } from "@app/testkit";
 import { collectCheck, COLLECT_JOB, CHECK_JOB, dueChecks, getLocation, startCycle, generateTodos } from "../src";
 import { syncReviews } from "../src/reviews/sync";
+import { reviewsNewJob, reviewsPollJob } from "../src/checks/jobs";
+import { REVIEWS_NEW_JOB } from "../src/reviews/notices";
+import { syncProfileMetrics } from "../src/profile/service";
 import { AUTO_STARS, REPLY_ACTION, autoReply } from "../src/reviews/service";
 import { setAutoApply } from "@app/automation";
 import { refreshReviewReplies } from "../src/todos/generate";
@@ -24,6 +27,7 @@ import {
   mapPoints,
   mapScans,
   places,
+  profileSearchTerms,
   reviewDrafts,
   reviews as reviewsTable,
   siteAudits,
@@ -895,6 +899,80 @@ describe("todos", () => {
     expect(await count()).toBe(9);
     await syncReviews(t.ctx, location, { full: true });
     expect(await count()).toBe(8);
+  });
+
+  test("Google's notice of a new review queues a read of that Location's new reviews; a wrong or missing token is refused", async () => {
+    const location = await getLocation(t.ctx, owner.orgId, locationId);
+    const url = "/api/v1/seo/google/notices";
+    const push = (notice: object) => ({ message: { data: Buffer.from(JSON.stringify(notice)).toString("base64"), messageId: "1" } });
+    const notice = push({ type: "NEW_REVIEW", review: `${location.gbpLocationName}/reviews/abc` });
+    expect((await call("POST", `${url}?token=${"t".repeat(24)}`, { body: notice })).status).toBe(401); // no topic: refused
+    const was = t.ctx.cfg.googleNotices;
+    t.ctx.cfg.googleNotices = { topic: "projects/p/topics/reviews", token: "t".repeat(24) };
+    try {
+      expect((await call("POST", `${url}?token=wrong`, { body: notice })).status).toBe(401);
+      expect((await call("POST", url, { body: notice })).status).toBe(401);
+      queued = [];
+      const ok = await call("POST", `${url}?token=${"t".repeat(24)}`, { body: notice });
+      expect(ok.status).toBe(200);
+      expect(queued).toEqual([{ name: REVIEWS_NEW_JOB, data: { locationId } }]);
+      // Google names the fields only by their proto names: each spelling, with or without the account, finds it.
+      const id = location.gbpLocationName!.slice(location.gbpLocationName!.indexOf("locations/"));
+      for (const n of [
+        { type: "UPDATED_REVIEW", locationName: location.gbpLocationName },
+        { location_name: id },
+        { notificationType: "NEW_REVIEW", reviewName: `${id}/reviews/x` },
+      ]) {
+        queued = [];
+        await call("POST", `${url}?token=${"t".repeat(24)}`, { body: push(n) });
+        expect(queued).toEqual([{ name: REVIEWS_NEW_JOB, data: { locationId } }]);
+      }
+      // Not about a review, about a profile no Location links, or not a notice at all: acknowledged, nothing queued.
+      for (const body of [
+        push({ type: "GOOGLE_UPDATE", location: location.gbpLocationName }),
+        push({ type: "NEW_REVIEW", location: "accounts/0/locations/0" }),
+        { message: { data: "not json" } },
+      ])
+        expect((await call("POST", `${url}?token=${"t".repeat(24)}`, { body })).body.queued).toBe(0);
+      // With Google's notices, the hourly poll does nothing.
+      const polled: string[] = [];
+      await reviewsPollJob(t.ctx).run({}, {
+        enqueue: async (_n: string, d: Record<string, unknown>) => void polled.push(String(d.locationId)),
+      } as never);
+      expect(polled).toEqual([]);
+    } finally {
+      t.ctx.cfg.googleNotices = was;
+      queued = [];
+    }
+    // Without them it reads every linked Location's new reviews each hour, through the same job.
+    const polled: string[] = [];
+    await reviewsPollJob(t.ctx).run({}, {
+      enqueue: async (_n: string, d: Record<string, unknown>) => void polled.push(String(d.locationId)),
+    } as never);
+    expect(polled).toContain(locationId);
+    // Two at once (a notice meeting the hourly run) answer each new review once: the second waits, then finds none left.
+    const job = reviewsNewJob(t.ctx);
+    await Promise.all([1, 2].map(() => job.run({ locationId }, { enqueue: async () => {} } as never)));
+    const drafts = await t.ctx.db.select({ id: reviewDrafts.reviewId }).from(reviewDrafts).where(eq(reviewDrafts.locationId, locationId));
+    expect(new Set(drafts.map((d) => d.id)).size).toBe(drafts.length);
+    expect((await t.ctx.db.select().from(reviewsTable).where(eq(reviewsTable.locationId, locationId))).length).toBe(8);
+    // It drafted replies to the new reviews (Ask me first): the tests below start from none.
+    expect((await t.ctx.db.select().from(reviewDrafts).where(eq(reviewDrafts.locationId, locationId))).length).toBeGreaterThan(0);
+    await t.ctx.db.delete(reviewDrafts).where(eq(reviewDrafts.locationId, locationId));
+  });
+
+  test("last month's searches are asked of Google only until they're held", async () => {
+    const location = await getLocation(t.ctx, owner.orgId, locationId);
+    const now = new Date();
+    const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
+    const held = and(eq(profileSearchTerms.locationId, locationId), eq(profileSearchTerms.month, month));
+    await t.ctx.db.delete(profileSearchTerms).where(held);
+    await syncProfileMetrics(t.ctx, location);
+    const first = await t.ctx.db.select().from(profileSearchTerms).where(held);
+    expect(first.length).toBeGreaterThan(1);
+    await t.ctx.db.delete(profileSearchTerms).where(and(held, sql`${profileSearchTerms.term} <> ${first[0]!.term}`));
+    await syncProfileMetrics(t.ctx, location);
+    expect(await t.ctx.db.select().from(profileSearchTerms).where(held)).toHaveLength(1);
   });
 
   test("reviews with no reply make one to-do that follows the count and leaves when every review has a reply", async () => {

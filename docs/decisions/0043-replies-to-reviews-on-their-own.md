@@ -1,6 +1,6 @@
 # 0043. Replies to reviews can go out on their own, but only to happy reviews
 
-- Status: Accepted
+- Status: Accepted (when it runs: amended by [0045](0045-reviews-arrive-by-googles-notice.md))
 - Date: 2026-12-02
 - Affects: seo, web, automation
 

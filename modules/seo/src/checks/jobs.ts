@@ -3,11 +3,15 @@
 //                      when keywords or questions are added (scoped to just those)
 //   seo.collect        gathers one check's results: after posting, and on the provider's pingback
 //   seo.collect-due    every minute: anything still waiting (the fallback, and how development works)
-//   seo.profile-sync   daily: calls, clicks, views and searches from each linked Google Business Profile, every review, and the reviews to-do
+//   seo.profile-sync   daily: calls, clicks and views from each linked Google Business Profile (Google gives them two or
+//                      three days late, so more often brings nothing), and last month's searches until they're held
+//   seo.reviews-sync   daily: every review again, to the end; asks Google again for notices of new ones (reviews/notices.ts)
+//   seo.reviews-new    one Location's new reviews, answered as far as Auto-apply allows: on Google's notice, or hourly
+//   seo.reviews-poll   hourly, only without Google's notices (no GOOGLE_PUBSUB_TOPIC): seo.reviews-new for each Location
 //   seo.prune          daily: drops raw results older than 30 days
 // Every job checks the feature is on for the Organization before doing work.
 
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { AppContext, JobDefinition } from "@app/kernel";
 import { finishRun } from "@app/automation";
 import { featureOn } from "@app/features";
@@ -15,7 +19,9 @@ import { FEATURE } from "../access";
 import { syncProfileMetrics } from "../profile/service";
 import { locations } from "../schema";
 import { autoReply } from "../reviews/service";
+import { REVIEWS_NEW_JOB, watchReviews } from "../reviews/notices";
 import { syncReviews } from "../reviews/sync";
+import type { LocationRow } from "../locations/service";
 import { refreshReviewReplies } from "../todos/generate";
 import { CHECK_JOB } from "../locations/service";
 import { collectCheck, dueChecks, pruneRaw } from "./collect";
@@ -78,24 +84,79 @@ export const collectDueJob = (ctx: AppContext): JobDefinition => ({
   },
 });
 
+/** Active Locations linked to a Google Business Profile, in Organizations with SEO on. */
+async function linkedLocations(ctx: AppContext): Promise<LocationRow[]> {
+  const linked = await ctx.db
+    .select()
+    .from(locations)
+    .where(and(eq(locations.status, "active"), isNotNull(locations.gbpLocationName)));
+  const on: LocationRow[] = [];
+  for (const l of linked) if (await featureOn(ctx, l.organizationId, FEATURE)) on.push(l);
+  return on;
+}
+
+/**
+ * Reads a Location's reviews (`full`: to the end), answers new ones as far as Auto-apply allows, and updates the to-do.
+ * One run per Location at a time, across workers: Google's notices come in bursts and meet the hourly and daily runs,
+ * and two at once would each answer the same new review. A run that has to wait then reads what came in meanwhile.
+ */
+async function catchUpReviews(ctx: AppContext, l: LocationRow, full: boolean): Promise<void> {
+  await ctx.db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`seo.reviews:${l.id}`}))`);
+    await syncReviews(ctx, l, { full });
+    await autoReply(ctx, l).catch((err) => console.error(`seo reviews: replies ${l.id}:`, err));
+    await refreshReviewReplies(ctx, l);
+  });
+}
+
 export const profileSyncJob = (ctx: AppContext): JobDefinition => ({
   name: "seo.profile-sync",
   cron: "0 7 * * *",
   run: async () => {
-    const linked = await ctx.db
+    for (const l of await linkedLocations(ctx))
+      await syncProfileMetrics(ctx, l).catch((err) => console.error(`seo.profile-sync ${l.id}:`, err));
+  },
+});
+
+export const reviewsSyncJob = (ctx: AppContext): JobDefinition => ({
+  name: "seo.reviews-sync",
+  cron: "15 7 * * *",
+  run: async () => {
+    const watched = new Set<string>();
+    for (const l of await linkedLocations(ctx)) {
+      // Every review again, to the end: what changed on Google without moving up its list, what was deleted.
+      await catchUpReviews(ctx, l, true).catch((err) => console.error(`seo.reviews-sync ${l.id}:`, err));
+      // Google's notices are set per account: once a day each, in case they were turned off at Google.
+      const account = `${l.gbpConnectionId}|${l.gbpLocationName!.slice(0, l.gbpLocationName!.indexOf("/locations/"))}`;
+      if (l.gbpConnectionId && !watched.has(account)) {
+        watched.add(account);
+        await watchReviews(ctx, l.organizationId, l.gbpConnectionId, l.gbpLocationName!).catch((err) =>
+          console.error(`seo.reviews-sync notices ${l.id}:`, err),
+        );
+      }
+    }
+  },
+});
+
+export const reviewsNewJob = (ctx: AppContext): JobDefinition => ({
+  name: REVIEWS_NEW_JOB,
+  retry: { limit: 2, delaySeconds: 60 },
+  run: async (data) => {
+    const [l] = await ctx.db
       .select()
       .from(locations)
-      .where(and(eq(locations.status, "active"), isNotNull(locations.gbpLocationName)));
-    for (const l of linked) {
-      if (!(await featureOn(ctx, l.organizationId, FEATURE))) continue;
-      await syncProfileMetrics(ctx, l).catch((err) => console.error(`seo.profile-sync ${l.id}:`, err));
-      // Every review again, to the end (what changed on Google without moving up its list, what was deleted); then new
-      // ones are answered as far as Auto-apply allows, and the to-do says what still waits.
-      await syncReviews(ctx, l, { full: true })
-        .then(() => autoReply(ctx, l).catch((err) => console.error(`seo.profile-sync replies ${l.id}:`, err)))
-        .then(() => refreshReviewReplies(ctx, l))
-        .catch((err) => console.error(`seo.profile-sync reviews ${l.id}:`, err));
-    }
+      .where(eq(locations.id, String(data.locationId ?? "")));
+    if (!l || l.status !== "active" || !l.gbpLocationName || !(await featureOn(ctx, l.organizationId, FEATURE))) return;
+    await catchUpReviews(ctx, l, false);
+  },
+});
+
+export const reviewsPollJob = (ctx: AppContext): JobDefinition => ({
+  name: "seo.reviews-poll",
+  cron: "0 * * * *",
+  run: async (_data, { enqueue }) => {
+    if (ctx.cfg.googleNotices) return;
+    for (const l of await linkedLocations(ctx)) await enqueue(REVIEWS_NEW_JOB, { locationId: l.id }, { organizationId: l.organizationId });
   },
 });
 

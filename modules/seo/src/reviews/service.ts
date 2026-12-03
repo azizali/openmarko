@@ -2,8 +2,8 @@
 // Reviews are kept in the database (sync.ts) so the page pages, filters and searches there; a reply or its removal goes
 // out to Google under the business's name at once, is written to the kept review, and the Activity log says who did it.
 // Drafted replies are kept (review_drafts) until they are sent or discarded: one at a time, or for many reviews at once,
-// then sent together after a person has read them. With Auto-apply for `seo.reply`, the daily sync drafts replies to
-// new reviews on its own, and (when it is On) posts the ones to 4 and 5 star reviews (autoReply, ADR 0043).
+// then sent together after a person has read them. With Auto-apply for `seo.reply`, each read of new reviews drafts
+// replies to them on its own (checks/jobs.ts), and (when it is On) posts the ones to 4 and 5 star reviews (autoReply, ADR 0043).
 
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { logActivity, notFound, type AppContext } from "@app/kernel";

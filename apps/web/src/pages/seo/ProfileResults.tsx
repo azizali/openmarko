@@ -3,7 +3,8 @@
 // column each for calls, website clicks and direction requests (and messages and bookings, for a profile that has ever
 // had any): the total for the chosen period, its change against the period before, and a small line over time (a
 // point a day for 28 days, a point a week for longer). Under them, how people found the profile (views as a Google
-// search line and a Google Maps line, then each on phones and computers) beside the searches that showed it. The days
+// search line and a Google Maps line, then each on phones and computers) beside the searches that showed it. Under the
+// card, the last day held, since Google gives the days two or three days late. The days
 // come with the overview (profile/service.ts `resultsCard`); everything here is worked out from them.
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
@@ -178,6 +179,11 @@ export function ProfileResults({ profile }: { profile: Profile }) {
           </div>
         </div>
       </div>
+      {daily.length > 0 && (
+        <p className="mt-2 text-[12px] text-subtle">
+          Up to {shortDate(daily[daily.length - 1]!.day)}. Google gives calls, clicks and views two or three days late.
+        </p>
+      )}
     </section>
   );
 }

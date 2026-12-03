@@ -116,7 +116,8 @@ async function run(ctx: AppContext, l: LocationRow, opts: { full?: boolean; maxA
             updatedAt: sqlExcluded("updated_at"),
             replyComment: sqlExcluded("reply_comment"),
             replyUpdatedAt: sqlExcluded("reply_updated_at"),
-            seenAt: started,
+            // Never back: a sync that started earlier and writes later mustn't make a full sync running now drop it.
+            seenAt: sql`greatest(${reviews.seenAt}, excluded.seen_at)`,
           },
         });
     if (!out.next) {

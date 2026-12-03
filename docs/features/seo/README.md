@@ -77,7 +77,10 @@ changes what checks cost and links the Google Business Profile.
      for the chosen period (28 days, 3 months or 6 months), its change against the period before, and a small line over
      time (a point a day for 28 days, a point a week for longer). Under them, always shown, **How people found you** (views as
      a Google search line and a Google Maps line, then each on phones and computers) beside the searches that showed
-     the profile.
+     the profile. Under the card, the last day shown and that Google gives these two or three days late. They come
+     from `seo.profile-sync` (07:00 UTC): once a day, because Google has nothing newer to give more often; each run
+     reads the last 35 days again, as Google revises them. The searches come by month: last month's are asked for
+     daily only until Google has given them.
   5. **Needs your attention** (the To-do list's first three, a line each with one button: applied in place with Undo
      in a toast when the title says the whole change, else opening Reviews or the To-do list) beside **Done this
      week** (the first three applied in the last seven days, each with its proof in one line, ADR 0042). Both link to the To-do list, where the reasons, the rest
@@ -396,7 +399,7 @@ is sent anywhere. Asking customers by text or email is planned.
 its average and total. They are kept in the database (`seo.reviews`, `seo.review_sync`) and brought up to date from Google
 when the page opens (`reviews/sync.ts`), so paging, filtering and searching never wait on Google. A sync reads Google's
 list from the top, 50 a page, most recently changed first, and **stops at the first page where nothing differs** from
-what is kept, which is one call in the usual case; the first sync, the daily one and **Refresh from Google** read to the
+what is kept, which is one call in the usual case; the first sync, the daily one (`seo.reviews-sync`, 07:15 UTC) and **Refresh from Google** read to the
 end (up to 1,000 reviews) and drop reviews Google no longer lists. A sync finished in the last minute is trusted, and if
 Google can't be read the page shows what was kept with a notice saying from when. A reply made on Google to an old
 review shows after the next full sync (the daily one, or Refresh), because Google orders by when the review changed.
@@ -430,14 +433,22 @@ disconnecting Google, forgets the kept reviews and drafts. Activity records each
 the page says so, offers the link, and still shows the review link and code.
 
 **Replies on their own** (ADR 0043, `autoReply` in `reviews/service.ts`). Auto-apply has a third action for Search,
-"Reply to new Google reviews" (`seo.reply`; Ask me first by default). With the daily profile sync, each review of the last
+"Reply to new Google reviews" (`seo.reply`; Ask me first by default). Whenever new reviews are read (below), each review of the last
 30 days with no reply and no draft gets one drafted, at most 10 a Location a run. On Ask me first they all wait under
 Drafts ready. On Auto-apply, a reply a model wrote for a 4 or 5 star review, with no link in it, is posted at once; a
 lower rating, plain wording or anything else stays a draft for a person. A reply posted this way says "posted
 automatically" beside its date (`reviews.reply_auto`) and Activity records the run once, as the system's; changing it by
 hand makes it yours. Off does nothing.
 
-**The reviews to-do.** With the profile linked, the kept reviews are brought up to date after each check cycle, with the daily profile
+**New reviews within minutes** (ADR 0045, `reviews/notices.ts`). With `GOOGLE_PUBSUB_TOPIC` set, Google publishes a
+notice to that Cloud Pub/Sub topic when a review comes in or changes, and the topic's push subscription calls
+`POST /api/v1/seo/google/notices?token=<GOOGLE_PUBSUB_TOKEN>`. Each notice queues `seo.reviews-new` for the Locations
+linked to that profile: an incremental sync, then replies as above, then the reviews to-do. The app asks Google for
+the notices on linking a profile and again with each daily review sync (one setting per Google account, so it
+replaces whatever topic the account had). Without the topic, `seo.reviews-poll` runs `seo.reviews-new` for every
+linked Location each hour instead. Either way the daily full sync stays, for edits and deletions.
+
+**The reviews to-do.** With the profile linked, the kept reviews are brought up to date after each check cycle, when new reviews are read (above), with the daily review
 sync, and whenever the Reviews page is opened (so the to-do is there at once), and while some have no reply the
 To-do list has one to-do, "Reply to 6 Google reviews" (`review_replies`, rule `reviewRule`): how many reviews are
 waiting, how many are 1 or 2 stars, how long the oldest has waited. Its button opens Reviews, because each reply is

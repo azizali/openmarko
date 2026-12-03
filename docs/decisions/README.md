@@ -44,6 +44,7 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 | [0042](0042-proof-beside-a-done-to-do.md) | A done to-do shows its proof, and never claims it caused a result | Accepted |
 | [0043](0043-replies-to-reviews-on-their-own.md) | Replies to reviews can go out on their own, but only to happy reviews | Accepted |
 | [0044](0044-competitor-additions-are-ticked.md) | What a to-do takes from a competitor is ticked by the owner before it goes to Google | Accepted |
+| [0045](0045-reviews-arrive-by-googles-notice.md) | New reviews arrive by Google's notice; profile numbers stay daily, searches monthly | Accepted |
 
 ## Template
 

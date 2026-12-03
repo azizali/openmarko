@@ -1,6 +1,6 @@
 // `profile.manage` through Google's Business Profile APIs: list the locations the signed-in account manages, read a
 // profile, change its categories, description or services, publish and delete posts, and read daily calls and clicks and the
-// searches that showed it. Free to call; Google grants access per Cloud project (an application, reviewed by hand).
+// searches that showed it, and send word of new reviews to the app's Pub/Sub topic. Free to call; Google grants access per Cloud project (an application, reviewed by hand).
 //
 // Live calls follow Google's documented APIs but have not been run against an approved project yet. The stub answers
 // from the stub market (stub-world.ts): every stub business is a location the account manages.
@@ -27,6 +27,10 @@ const INFO = "https://mybusinessbusinessinformation.googleapis.com/v1";
 const ACCOUNTS = "https://mybusinessaccountmanagement.googleapis.com/v1";
 const V4 = "https://mybusiness.googleapis.com/v4";
 const PERF = "https://businessprofileperformance.googleapis.com/v1";
+const NOTIFY = "https://mybusinessnotifications.googleapis.com/v1";
+
+/** What Google is asked to tell the app about: reviews only. */
+const NOTICES = ["NEW_REVIEW", "UPDATED_REVIEW"];
 
 type GoogleError = {
   error?: {
@@ -662,6 +666,8 @@ function stubCall(input: ProfileInput): ProfileOutput {
     case "deleteReply":
       stubReplies.set(input.review, null);
       return { ok: true };
+    case "notifications":
+      return { ok: true };
     case "performance": {
       const b = stubBiz(input.location);
       const days: DailyMetrics[] = [];
@@ -757,6 +763,16 @@ export const googleBusinessProfile: Adapter = {
           terms: await liveSearchTerms(c, input.location, input.month),
         };
         break;
+      case "notifications": {
+        const account = input.location.slice(0, input.location.indexOf("/locations/"));
+        await google(c, "PATCH", `${NOTIFY}/${account}/notificationSetting?updateMask=pubsubTopic,notificationTypes`, {
+          name: `${account}/notificationSetting`,
+          pubsubTopic: input.topic ?? "",
+          notificationTypes: input.topic ? NOTICES : [],
+        });
+        output = { ok: true };
+        break;
+      }
     }
     return { output, quantity: 0, costMicros: 0 };
   },

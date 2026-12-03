@@ -568,7 +568,8 @@ erDiagram
 From the Business Profile APIs, only for a connected Location. `profile_metrics` is the dashboard's Google
 Business Profile charts (are rankings turning into calls?), a row a day; the daily sync reads the last 35 days, and
 the last 370 while a Location holds less than ten months of them, so the charts start with history;
-`profile_search_terms` are real searches that showed the profile and seed keyword suggestions. `reviews` keeps the profile's Google reviews, and `review_sync` when they were last read and Google's own average and
+`profile_search_terms` are real searches that showed the profile and seed keyword suggestions, a month at a time
+(asked for until last month's are held). `reviews` keeps the profile's Google reviews, and `review_sync` when they were last read and Google's own average and
 total, so the Reviews page pages and filters in the database (`reviews/sync.ts` brings them up to date; unlinking the
 profile forgets them). `review_drafts` keeps a drafted reply (`by` is `model` or `template`) until it is posted or
 discarded, one per review.

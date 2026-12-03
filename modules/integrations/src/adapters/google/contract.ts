@@ -117,7 +117,12 @@ export type ProfileInput =
   | { op: "reply"; review: string; comment: string }
   | { op: "deleteReply"; review: string }
   | { op: "performance"; location: string; from: string; to: string }
-  | { op: "searchTerms"; location: string; month: string };
+  | { op: "searchTerms"; location: string; month: string }
+  /**
+   * Where Google sends word of new and changed reviews for every location of the location's account: a Cloud Pub/Sub
+   * topic (`projects/<id>/topics/<id>`), or null to stop. One setting per Google account.
+   */
+  | { op: "notifications"; location: string; topic: string | null };
 
 export type ProfileOutput =
   | { locations: ProfileLocation[] }
