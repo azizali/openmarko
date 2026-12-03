@@ -876,7 +876,7 @@ describe("todos", () => {
     expect(byId["service-list"].openTodos).toHaveLength(byId["service-list"].open);
     expect(byId["service-list"].doneTodos).toHaveLength(byId["service-list"].done);
     expect(byId["service-list"].blocked).toBeNull();
-    expect(byId["review-replies"]).toMatchObject({ status: "partial", done: 0 });
+    expect(byId["review-replies"]).toMatchObject({ status: "built", done: 0 });
     expect(byId["review-replies"].open).toBe(1); // the sample reviews are waiting again, and the play carries their to-do
   });
 

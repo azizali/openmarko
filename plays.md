@@ -234,8 +234,8 @@ The customer never has to learn "plays". Plays are how we make to-dos; they see 
 | # | Build | Why it matters | Today |
 |---|-------|----------------|-------|
 | 1 | **Proof on every to-do**: after a change is applied, show rank and calls before vs after ("added 3 categories, now #4 from #7 for 'roof repair'") | This is the value. Without it the app is a checklist | Built (ADR 0042): says "since then", never "because"; calls stay on the dashboard |
-| 2 | **Ask for reviews**: text or email a customer the review link after a job, with a count of asked / left | Reviews move the map and the click more than anything else | Link and QR only |
-| 3 | **Reply to every review** (play 3) | Trust, and a ranking signal | Built; finish what is left of the play |
+| 2 | **Ask for reviews**: text or email a customer the review link after a job, with a count of asked / left | Reviews move the map and the click more than anything else | Link and QR only. Needs deciding: email or text, and where the customer list comes from |
+| 3 | **Reply to every review** (play 3) | Trust, and a ranking signal | Built: draft all, read, post together |
 | 4 | **Services from the #1 competitor** (play 1) | More searches matched | Partial: uses only the services you typed |
 | 5 | **Steal categories** (play 11) | Two-minute win | Built |
 | 6 | **Weekly post with a real job photo and ONE area** (play 4) | Fresh profile, cited in AI Mode | Partial: no photo, no area, no case study |
