@@ -234,7 +234,7 @@ The customer never has to learn "plays". Plays are how we make to-dos; they see 
 | # | Build | Why it matters | Today |
 |---|-------|----------------|-------|
 | 1 | **Proof on every to-do**: after a change is applied, show rank and calls before vs after ("added 3 categories, now #4 from #7 for 'roof repair'") | This is the value. Without it the app is a checklist | ✅ Done (ADR 0042): says "since then", never "because"; calls stay on the dashboard |
-| 2 | **Ask for reviews**: text or email a customer the review link after a job, with a count of asked / left | Reviews move the map and the click more than anything else | Link and QR only. Needs deciding: email or text, and where the customer list comes from |
+| 2 | **Ask for reviews**: text or email a customer the review link after a job, with a count of asked / left | Reviews move the map and the click more than anything else | Link and QR only. **Later, with notifications** (see below) |
 | 3 | **Reply to every review** (play 3) | Trust, and a ranking signal | ✅ Done: draft all, read, post together; Auto-apply answers 4 and 5 star reviews once a day (ADR 0043); the chat reads and replies |
 | 4 | **Services from the #1 competitor** (play 1) | More searches matched | ✅ Done (ADR 0044): from what the #1 competitor's customers mention in reviews (Google shows nobody else's service list); you tick the ones you offer |
 | 5 | **Steal categories** (play 11) | Two-minute win | ✅ Done: from the top 3's full profiles (what GMBSpy shows), you tick, each says who lists it (ADR 0044) |
@@ -245,6 +245,17 @@ The customer never has to learn "plays". Plays are how we make to-dos; they see 
 | 10 | **Better content interview** (play 6) | Unique content competitors lack | Planned |
 
 Fold into help text, not features: business name (play 9), ranking factors ABC (play 5), linking Analytics (play 2, one setup step).
+
+### Later: ask for reviews, with notifications
+
+Asking for reviews waits for the notifications feature. Both need the same groundwork: deciding who a message comes from, sending it, and keeping track of who agreed to get it.
+
+- **Who it's from.** The customer knows the business, not us and not the agency. The sender name, the reply-to address, the logo and the signature are the business's. The agency's brand (Partner, white label) is for its own clients, so it never appears in a review request.
+- **The address it's sent from.** It has to be a domain whose sending we control: ours, or the Partner's once it has verified a domain of its own. For example, "Joe's Plumbing <reviews@agency.com>", with replies going to Joe. Sending from Joe's own domain means Joe verifying it (SPF, DKIM), which can be offered later. This is the per-Partner sender that ADR 0040 leaves to a fork.
+- **Text messages.** These need an SMS provider and a number that sends for each business. In the US that number is registered for each brand (A2P 10DLC), which takes days and costs money. Email comes first.
+- **Consent.** A customer gets texted only if they agreed to it. Every email has an unsubscribe link. One request per job, never a sequence of reminders.
+- **The customer list.** Typed in one at a time, then imported from a CSV, then connected to a job system. The counts of asked vs left reviews match new reviews by date and name, so they are approximate and say so.
+- **Notifications use the same parts.** They need the same sender identity, templates and opt-out, plus the monthly email above. Build the sender once and use it for both.
 
 ## Rules that keep it from being overwhelming
 

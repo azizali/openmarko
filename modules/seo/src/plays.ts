@@ -204,7 +204,10 @@ export const plays: Play[] = [
     kind: null,
     rule: null,
     status: "planned",
-    remaining: "Sending the link by email or text from the app, and counting who was asked and who left a review.",
+    // Deferred until notifications: both need a sender in the business's name (on our or the Partner's domain), opt-outs
+    // and consent, and text needs an SMS provider. See plays.md, "Later: ask for reviews, with notifications".
+    remaining:
+      "Sending the link by email or text from the app, and counting who was asked and who left a review. Comes with notifications.",
     needs: null,
     applies: "none",
     watches: null,
