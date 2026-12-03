@@ -12,7 +12,7 @@ import { todos } from "../schema";
 import { latestAudits } from "../audit/results";
 import { lastCheckedAt, latestScans } from "../results/latest";
 import { playOf, plays } from "../plays";
-import { kindInfo, payloadSchemas, type Helps, type Source, type TodoKind } from "./kinds";
+import { addedBy, kindInfo, payloadSchemas, toChoose, type Helps, type Source, type TodoKind } from "./kinds";
 import { proofOf, type Proof } from "./proof";
 import { helpsOf, historyFor } from "./proof-history";
 
@@ -131,8 +131,22 @@ async function proposeFor(ctx: AppContext, actor: TaskActor, s: Row, payload: Re
   });
 }
 
-/** Applies a to-do through an automation Task. `text` replaces a post's draft. */
-export async function applyTodo(ctx: AppContext, actor: TaskActor, id: string, edit?: { text?: string }): Promise<void> {
+/**
+ * What a to-do to choose from becomes once the owner has chosen: `after` keeps what was there and only the chosen
+ * additions. Refused without a choice, or with a name it didn't offer.
+ */
+export function chosen(payload: Record<string, unknown>, keep: string[] | undefined): Record<string, unknown> {
+  if (!keep?.length) throw invalid("Choose which to add first: only you know what you offer.");
+  const offered = new Set(addedBy(payload as { before: unknown; after: unknown }).map((n) => n.toLowerCase()));
+  const wanted = new Set(keep.map((k) => k.trim().toLowerCase()));
+  for (const k of wanted) if (!offered.has(k)) throw invalid(`“${k}” isn't one this to-do offers.`);
+  const name = (x: unknown) => (typeof x === "string" ? x : (x as { label: string }).label).toLowerCase();
+  const after = (payload.after as unknown[]).filter((x) => !offered.has(name(x)) || wanted.has(name(x)));
+  return payloadSchemas.profile_change.parse({ ...payload, after, kept: undefined }) as Record<string, unknown>;
+}
+
+/** Applies a to-do through an automation Task. `text` replaces a post's draft; `keep` is what the owner chose to add. */
+export async function applyTodo(ctx: AppContext, actor: TaskActor, id: string, edit?: { text?: string; keep?: string[] }): Promise<void> {
   const s = await load(ctx, actor.organizationId, id);
   if (s.status !== "open") throw conflict(`This todo is ${s.status}.`);
   let payload = s.payload;
@@ -141,6 +155,14 @@ export async function applyTodo(ctx: AppContext, actor: TaskActor, id: string, e
     payload = payloadSchemas.post.parse({ text: edit.text.trim() });
     await ctx.db.update(todos).set({ payload }).where(eq(todos.id, s.id));
   }
+  if (toChoose(s.kind, payload)) {
+    // The Task gets only what was ticked; the to-do keeps the whole list, and which were ticked, for Undo.
+    const send = chosen(payload, edit?.keep);
+    const added = addedBy(send as { before: unknown; after: unknown });
+    payload = { ...payload, kept: added };
+    await ctx.db.update(todos).set({ payload }).where(eq(todos.id, s.id));
+    payload = send;
+  } else if (edit?.keep) throw invalid("There is nothing to choose in this to-do.");
   // One the assistant proposed already is that Task, applied now.
   const task = await proposeFor(ctx, actor, s, payload);
   if (!task.applied) await applyTask(ctx, actor, task.id);
@@ -159,6 +181,8 @@ export async function proposeTodo(ctx: AppContext, actor: TaskActor, id: string)
   if (s.status !== "open") throw conflict(`This todo is ${s.status}.`);
   if (kindInfo[s.kind as TodoKind].byHand)
     throw conflict("This one is done by hand, on the website or the other site. Once it's done, mark it done on the To-do list.");
+  if (toChoose(s.kind, s.payload))
+    throw conflict("Only the owner knows which of these they offer: they tick them on the To-do list, then apply it.");
   return { ...(await proposeFor(ctx, actor, s, s.payload)), title: s.title };
 }
 
@@ -174,7 +198,9 @@ export async function undoTodo(ctx: AppContext, actor: TaskActor, id: string): P
   const s = await load(ctx, actor.organizationId, id);
   if (s.status !== "applied" || !s.taskId) throw conflict("Only an applied to-do can be undone.");
   await revertTask(ctx, actor, s.taskId);
-  await ctx.db.update(todos).set({ status: "open", taskId: null, decidedBy: null, decidedAt: null }).where(eq(todos.id, s.id));
+  // A to-do to choose from offers its whole list again.
+  const { kept: _kept, ...payload } = s.payload;
+  await ctx.db.update(todos).set({ status: "open", taskId: null, decidedBy: null, decidedAt: null, payload }).where(eq(todos.id, s.id));
 }
 
 /** How many to-dos are open: the number beside To-do in the sidebar. */

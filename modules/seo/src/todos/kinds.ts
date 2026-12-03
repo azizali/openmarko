@@ -24,15 +24,22 @@ const helps = z.enum(["maps", "keywords", "ai"]);
 export type Source = "tracking" | "profile" | "listings" | "audit" | "key_pages";
 
 const serviceItems = z.array(z.object({ label: z.string().min(2).max(140), description: z.string().max(300) }));
+/**
+ * The competitor the additions were taken from. With it, the owner chooses which to add (applyTodo's `keep`): only they
+ * know what they offer, so such a to-do is never applied whole, by Auto-apply or the assistant.
+ */
+const from = z.object({ name: z.string(), placeId: z.string() }).optional();
+/** Of those, the ones the owner ticked when it was applied; Undo clears it, so the whole list is offered again. */
+const kept = z.array(z.string()).optional();
 
 export const payloadSchemas = {
   track_keyword: z.object({ term: z.string().min(2), monthlySearches: z.number().nullable() }),
   track_question: z.object({ text: z.string().min(8) }),
   profile_change: z.discriminatedUnion("field", [
-    z.object({ field: z.literal("categories"), before: z.array(z.string()), after: z.array(z.string()) }),
+    z.object({ field: z.literal("categories"), before: z.array(z.string()), after: z.array(z.string()), from, kept }),
     z.object({ field: z.literal("description"), before: z.string(), after: z.string().min(20).max(750) }),
     // Google allows 300 characters a service description and 140 a name.
-    z.object({ field: z.literal("services"), before: serviceItems, after: serviceItems.min(1) }),
+    z.object({ field: z.literal("services"), before: serviceItems, after: serviceItems.min(1), from, kept }),
   ]),
   post: z.object({ text: z.string().min(20).max(1500) }),
   listing: z.object({ domain: z.string(), citedIn: z.number(), answers: z.number() }),
@@ -88,3 +95,13 @@ export const kindInfo: Record<
   // Replies are written on the Reviews page, each by a person; the to-do only points there and leaves when none is left.
   review_replies: { helps: "maps", source: "profile", action: "publish", task: "seo.review_replies", needsProfile: true, byHand: true },
 };
+
+/** What a profile change adds: the names in `after` that `before` doesn't have. */
+export function addedBy(change: { before: unknown; after: unknown }): string[] {
+  const name = (x: unknown) => (typeof x === "string" ? x : (x as { label: string }).label);
+  const had = new Set((change.before as unknown[]).map((x) => name(x).toLowerCase()));
+  return (change.after as unknown[]).map(name).filter((n) => !had.has(n.toLowerCase()));
+}
+
+/** A to-do whose additions the owner chooses from (a competitor's services or categories) before it can be applied. */
+export const toChoose = (kind: string, payload: Record<string, unknown>) => kind === "profile_change" && !!payload.from;

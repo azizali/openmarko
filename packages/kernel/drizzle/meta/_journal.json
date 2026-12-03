@@ -148,6 +148,13 @@
       "when": 1796260765767,
       "tag": "0020_common_wrecker",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796261630836,
+      "tag": "0021_slow_morlun",
+      "breakpoints": true
     }
   ]
 }

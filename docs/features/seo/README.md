@@ -289,10 +289,17 @@ pointless never returns):
 | keyword | what your profile is found for, or a competitor's site ranks for | track the keyword |
 | description | the profile's description misses tracked services | say them (profile change) |
 | services | services you offer that the profile's Services list lacks | list them, each with a description (profile change) |
+| rivalServices | what customers of the competitor first on your map mention in its reviews, that your profile doesn't list | services to tick, each with a description naming the service and city (profile change you choose from, ADR 0044) |
 | question | Google's "People also ask" for your keywords | track the question |
 | post | no post on the profile in a month | post |
 | site | the latest site audit's errors and warnings | fix the website, one per kind of issue |
 | link | the key pages, and the latest crawl's pages and links | add links to a key page |
+
+The top three competitors' full Google profiles (every category, and what their customers mention) are read at most
+once a month each and kept on their place (`catalog/place-details.ts`), so the categories rule sees every category they
+list. A profile change taken from a competitor carries `from` and shows as a list to tick on its card ("Add 2 to
+Google"); it can't be applied whole by Auto-apply or the assistant, and applying any profile change adds to what the
+profile has then rather than replacing it.
 
 The rules are the app's **plays**; [plays.md](plays.md) lists them all, built and planned, and says how to add one.
 

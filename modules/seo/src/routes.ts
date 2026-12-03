@@ -656,8 +656,15 @@ export function seoRoutes(ctx: AppContext) {
         },
         {
           params: ids("todoId"),
-          body: t.Optional(t.Object({ text: t.Optional(t.String({ maxLength: 1500 })) })),
-          detail: { summary: "Apply a to-do (a post's text can be edited first)" },
+          body: t.Optional(
+            t.Object({
+              text: t.Optional(t.String({ maxLength: 1500 })),
+              keep: t.Optional(t.Array(t.String({ minLength: 1, maxLength: 140 }), { maxItems: 20 })),
+            }),
+          ),
+          detail: {
+            summary: "Apply a to-do (a post's text can be edited first; one taken from a competitor adds only the names in `keep`)",
+          },
         },
       )
       .post(

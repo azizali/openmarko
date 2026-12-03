@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Check, ChevronRight, Copy } from "lucide-react";
-import { Badge, Button, ButtonLink, Card, StatusMark, Textarea, cn } from "../../components/ui";
+import { Badge, Button, ButtonLink, Card, Checkbox, StatusMark, Textarea, cn } from "../../components/ui";
 import { Feedback, useFeedback, useToast } from "../../components/Feedback";
 import { fmtDate, messageOf } from "../../lib/api";
 import { seoApi, type Todo } from "./api";
@@ -163,7 +163,7 @@ export function TodoRow({ s, n, onChange }: { s: Todo; n: number; onChange: () =
   const [busy, setBusy] = useState(false);
   const k = kindOf(s);
   const one = seoApi(orgId).todos({ todoId: s.id });
-  const inPlace = appliedInPlace.has(s.kind) && can(k.needs) && !(s.needsProfile && !location.profileLinked);
+  const inPlace = appliedInPlace.has(s.kind) && !choicesOf(s) && can(k.needs) && !(s.needsProfile && !location.profileLinked);
 
   const undo = async () => {
     const r = await one.undo.post();
@@ -183,7 +183,10 @@ export function TodoRow({ s, n, onChange }: { s: Todo; n: number; onChange: () =
   const elsewhere =
     s.kind === "review_replies"
       ? { to: href("/seo/reviews"), label: "Open reviews" }
-      : { to: href(`/seo/plan?open=${s.id}`), label: s.kind === "post" ? "Review the post" : s.byHand ? "See steps" : "Open" };
+      : {
+          to: href(`/seo/plan?open=${s.id}`),
+          label: s.kind === "post" ? "Review the post" : choicesOf(s) ? "Choose" : s.byHand ? "See steps" : "Open",
+        };
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
       <Numbered n={n} />
@@ -231,6 +234,8 @@ function TodoCard({
   const k = kindOf(s);
   const draft = s.kind === "post" ? String((s.payload as { text?: string }).text ?? "") : null;
   const [text, setText] = useState(draft ?? "");
+  const choices = choicesOf(s);
+  const [keep, setKeep] = useState<string[]>([]);
   const [details, setDetails] = useState(start);
   const [busy, setBusy] = useState(false);
   const self = useRef<HTMLElement | null>(null);
@@ -248,7 +253,8 @@ function TodoCard({
   const act = async (what: "apply" | "dismiss") => {
     setBusy(true);
     fb.clear();
-    const r = what === "apply" ? await one.apply.post(draft !== null && text !== draft ? { text } : {}) : await one.dismiss.post();
+    const body = choices ? { keep } : draft !== null && text !== draft ? { text } : {};
+    const r = what === "apply" ? await one.apply.post(body) : await one.dismiss.post();
     setBusy(false);
     if (r.error) {
       const needsProfile = (r.error.value as { details?: { needs?: string } } | undefined)?.details?.needs === "profile.manage";
@@ -271,8 +277,9 @@ function TodoCard({
     await onUndone(s);
   };
 
-  // A post goes out under the business's name, so its text is read before Publish.
-  const mustReview = draft !== null && !details;
+  // A post goes out under the business's name, so its text is read before Publish; what a competitor offers is
+  // ticked by the owner, who alone knows what they offer.
+  const mustReview = (draft !== null || !!choices) && !details;
   const detailsLabel =
     s.kind === "site_fix"
       ? "How to fix it"
@@ -303,7 +310,11 @@ function TodoCard({
           </li>
         ))}
       </ul>
-      {s.kind === "profile_change" && <BeforeAfter payload={s.payload as ProfileChange} />}
+      {choices ? (
+        <ChooseList choices={choices} keep={keep} onChange={setKeep} disabled={!allowed || blocked} />
+      ) : (
+        s.kind === "profile_change" && <BeforeAfter payload={s.payload as ProfileChange} />
+      )}
       {s.kind === "site_fix" && <SiteFixSteps fix={s.payload as SiteFix} />}
       {s.kind === "add_link" && <LinkSteps link={s.payload as LinkToAdd} />}
       {draft !== null && (
@@ -353,9 +364,17 @@ function TodoCard({
           variant={s.byHand ? "secondary" : "primary"}
           size={n ? "sm" : "md"}
           onClick={() => (s.kind === "review_replies" ? go("/seo/reviews") : mustReview ? setDetails(true) : void act("apply"))}
-          disabled={busy || (draft !== null && details && text.trim().length < 20)}
+          disabled={busy || (draft !== null && details && text.trim().length < 20) || (!!choices && details && !keep.length)}
         >
-          {mustReview ? "Review the post" : k.action}
+          {mustReview
+            ? choices
+              ? `Choose ${choices.what}`
+              : "Review the post"
+            : choices
+              ? keep.length
+                ? `Add ${keep.length} to Google`
+                : `Tick the ${choices.what} you offer`
+              : k.action}
         </Button>
       )}
     </>
@@ -433,6 +452,70 @@ function HelpsIcon({ helps }: { helps: string }) {
 }
 
 type Service = { label: string; description: string };
+
+/** What a to-do taken from a competitor offers to add, for the owner to tick: only they know what they offer. */
+type Choices = { what: "services" | "categories"; from: string; items: { name: string; description: string | null }[] };
+
+function choicesOf(s: Todo): Choices | null {
+  const p = s.payload as { field?: string; before?: unknown[]; after?: unknown[]; from?: { name: string } };
+  if (s.kind !== "profile_change" || !p.from || !p.before || !p.after) return null;
+  const name = (x: unknown) => (typeof x === "string" ? x : (x as Service).label);
+  const had = new Set(p.before.map((x) => name(x).toLowerCase()));
+  return {
+    what: p.field === "categories" ? "categories" : "services",
+    from: p.from.name,
+    items: p.after
+      .filter((x) => !had.has(name(x).toLowerCase()))
+      .map((x) => ({ name: name(x), description: typeof x === "string" ? null : (x as Service).description })),
+  };
+}
+
+/** The additions as a list to tick, each with the description it will have on the profile. */
+function ChooseList({
+  choices,
+  keep,
+  onChange,
+  disabled,
+}: {
+  choices: Choices;
+  keep: string[];
+  onChange: (keep: string[]) => void;
+  disabled: boolean;
+}) {
+  const on = (name: string) => keep.includes(name);
+  const flip = (name: string, v: boolean) => onChange(v ? [...keep, name] : keep.filter((k) => k !== name));
+  return (
+    <fieldset className="mt-4 border-t border-line pt-3" disabled={disabled}>
+      <legend className="sr-only">Choose the {choices.what} to add</legend>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[12.5px] font-medium">Tick the {choices.what} you offer</p>
+        <button
+          type="button"
+          className="text-[12.5px] text-muted hover:text-fg"
+          onClick={() => onChange(keep.length === choices.items.length ? [] : choices.items.map((i) => i.name))}
+        >
+          {keep.length === choices.items.length ? "Untick all" : "Tick all"}
+        </button>
+      </div>
+      <ul className="mt-2 space-y-2">
+        {choices.items.map((i) => (
+          <li key={i.name}>
+            <label className="flex cursor-pointer gap-2.5 rounded-lg px-2 py-1.5 hover:bg-hover">
+              <span className="mt-0.5">
+                <Checkbox checked={on(i.name)} onChange={(v) => flip(i.name, v)} label={i.name} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[13.5px]">{i.name}</span>
+                {i.description && <span className="block text-[12.5px] text-muted">{i.description}</span>}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[12.5px] text-muted">Only what you tick goes on your profile. Anything already on it stays as it is.</p>
+    </fieldset>
+  );
+}
 type ProfileChange =
   | { field: "categories"; before: string[]; after: string[] }
   | { field: "description"; before: string; after: string }

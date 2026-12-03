@@ -6,6 +6,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { assignPlanManually, upsertPlan } from "@app/billing";
 import { connect, disconnect, listConnections } from "@app/integrations";
 import { activity, drainOutbox, toolsOf } from "@app/kernel";
+import { automationSchema } from "@app/automation";
 import { callerFor } from "@app/access";
 import { addMember } from "@app/organizations";
 import { adminSession, composedApp, createTestDb, ownerSession, requester, userSession, type Session, type TestDb } from "@app/testkit";
@@ -28,6 +29,8 @@ import {
   siteAudits,
   todos,
 } from "../src/schema";
+
+const tasksTable = automationSchema.tasks;
 
 let t: TestDb;
 let call: ReturnType<typeof requester>;
@@ -529,13 +532,69 @@ describe("todos", () => {
     await generateTodos(t.ctx, owner.orgId, locationId);
     const s = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     const change = s.body.open.find(
-      (x: { kind: string; payload: { field?: string } }) => x.kind === "profile_change" && x.payload.field === "services",
+      (x: { kind: string; payload: { field?: string; from?: unknown } }) =>
+        x.kind === "profile_change" && x.payload.field === "services" && !x.payload.from,
     );
     expect(change).toBeDefined();
     expect(change.payload.after.map((x: { label: string }) => x.label)).toEqual(["Teeth whitening", "Emergency visits"]);
     expect(change.payload.after[0].description).toContain("teeth whitening in Austin");
     expect((await call("POST", `${base(owner)}/todos/${change.id}/apply`, { headers: owner.headers, body: {} })).status).toBe(200);
     expect((await call("POST", `${base(owner)}/todos/${change.id}/undo`, { headers: owner.headers })).status).toBe(200);
+  });
+
+  test("the #1 competitor's services are offered to tick: only the ticked ones go on the profile, never all by themselves", async () => {
+    const todosUrl = `${base(owner)}/locations/${locationId}/todos`;
+    const fromRival = async () =>
+      (await call("GET", todosUrl, { headers: owner.headers })).body.open.find(
+        (x: { kind: string; payload: { from?: unknown } }) => x.kind === "profile_change" && !!x.payload.from,
+      );
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    const change = await fromRival();
+    expect(change).toBeDefined();
+    expect(change.payload.from.name).toBeTruthy();
+    expect(change.title).toContain(change.payload.from.name);
+    const offered = change.payload.after.slice(change.payload.before.length).map((x: { label: string; description: string }) => x.label);
+    expect(offered.length).toBeGreaterThan(0);
+    // Plain wording without a model: a service a day of the week or a feeling isn't offered.
+    expect(offered.some((o: string) => /saturday|gentle|nervous/i.test(o))).toBe(false);
+    expect(change.payload.after.at(-1).description).toContain("Austin");
+    // Its competitor's full profile was read once and kept on the place.
+    const [kept] = await t.ctx.db.select().from(places).where(eq(places.id, change.payload.from.placeId));
+    expect(kept!.detailsAt).not.toBeNull();
+    expect(kept!.topics.length).toBeGreaterThan(0);
+    // The same topics make no second to-do.
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    const again = (await call("GET", todosUrl, { headers: owner.headers })).body.open.filter(
+      (x: { payload: { from?: unknown } }) => !!x.payload.from,
+    );
+    expect(again).toHaveLength(1);
+
+    const apply = (body: Record<string, unknown>) =>
+      call("POST", `${base(owner)}/todos/${change.id}/apply`, { headers: owner.headers, body });
+    expect((await apply({})).status).toBe(422); // nothing ticked
+    expect((await apply({ keep: ["Something else"] })).status).toBe(422); // not one it offered
+    // Neither the assistant nor Auto-apply applies it whole.
+    const tool = toolsOf(t.ctx).find((x) => x.name === "seo.apply_todo")!;
+    const caller = await callerFor(t.ctx, owner.headers, owner.orgId);
+    const refused = await tool
+      .run(t.ctx, caller, { todo: change.id }, { conversationId: crypto.randomUUID(), page: null })
+      .catch((e: Error) => e);
+    expect((refused as Error).message).toContain("tick");
+
+    expect((await apply({ keep: [offered[0].toLowerCase()] })).status).toBe(200);
+    const done = (await call("GET", todosUrl, { headers: owner.headers })).body.done.find((x: { id: string }) => x.id === change.id);
+    // What was applied is only what was ticked; the to-do keeps the whole list.
+    expect(done.payload.kept).toEqual([offered[0]]);
+    const [task] = await t.ctx.db.select().from(tasksTable).where(eq(tasksTable.sourceId, change.id));
+    expect((task!.payload.after as { label: string }[]).map((x) => x.label)).toEqual([
+      ...change.payload.before.map((x: { label: string }) => x.label),
+      offered[0],
+    ]);
+    expect((await call("POST", `${base(owner)}/todos/${change.id}/undo`, { headers: owner.headers })).status).toBe(200);
+    // Undone, every service is offered again.
+    const back = await fromRival();
+    expect(back.payload.kept).toBeUndefined();
+    expect(back.payload.after).toHaveLength(change.payload.after.length);
   });
 
   test("with the profile linked, opening hours are read, set and read back; a list that overlaps is refused", async () => {

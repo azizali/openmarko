@@ -42,7 +42,7 @@ Status: **built** works end to end, **partial** works but leaves out part of it,
 | Play | Moves | Status | What it does, and what's left |
 |---|---|---|---|
 | Use the categories your competitors use | Maps | built | `categoriesRule`: categories at least two of the top three map competitors list and you don't. |
-| List every service, with a description | Maps | partial | `servicesRule`: services you entered that the profile's Services lacks, each with a description naming the service and city. Left: draft from the top competitor's services. |
+| List every service, with a description | Maps | built | `servicesRule`: services you entered that the profile's Services lacks, each with a description naming the service and city. `rivalServicesRule`: what customers of the competitor first on your map mention in its reviews, as services to tick, named and described by a model when one is set up (ADR 0044). |
 | Say what you offer in the profile description | Maps | built | `descriptionRule`. |
 | Post on your profile | Maps | partial | `postRule`: a post when none went out in 28 days. Left: a photo from a real job, one named area, case-study posts. |
 | Reply to every review | Maps | built | `refreshReviewReplies`: one to-do while any of the newest reviews has no reply, which opens the Reviews page. There a reply is drafted (by AI when a model is set up) and posted by a person, or drafts are written for every waiting review, read under **Drafts ready**, and posted together (`draftMany`, `sendDrafts`). With Auto-apply for `seo.reply`, new reviews are drafted once a day and 4 and 5 star ones answered on their own (ADR 0043). It leaves when none is left. |

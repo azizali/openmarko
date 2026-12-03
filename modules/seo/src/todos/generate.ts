@@ -6,6 +6,7 @@
 //   keyword      what your profile is found for (Google) or a competitor's site ranks for     → track_keyword
 //   description  your profile's description misses the services you track (profile linked)   → profile_change
 //   services     services you offer that your profile doesn't list, each with a description      → profile_change
+//   rivalServices  what the #1 competitor's customers mention in reviews, as services to pick from → profile_change
 //   question     Google's "People also ask" for your keywords                                  → track_question
 //   post         you haven't posted on the profile in a month (profile linked)                 → post
 //   reviews      some of your newest Google reviews have no reply (profile linked)             → review_replies
@@ -45,7 +46,11 @@ import { pathOf } from "../key-pages/logic";
 import { expireAdded, keyPageFacts, linkFingerprint } from "../key-pages/service";
 import { DESCRIPTION_MIN } from "../profile/completeness";
 import { descriptionDraft, list, serviceBlurb } from "../profile/drafts";
-import { kindInfo, payloadSchemas, type Helps, type Payload, type TodoKind } from "./kinds";
+import { serviceTopics, servicesFromRival } from "../profile/suggest";
+import { placeFacts } from "../catalog/place-details";
+import { meaningless } from "../onboarding/ideas";
+import { praise } from "../onboarding/service";
+import { kindInfo, payloadSchemas, toChoose, type Helps, type Payload, type TodoKind } from "./kinds";
 import { applyTodo } from "./service";
 
 export type Draft<K extends TodoKind = TodoKind> = {
@@ -69,7 +74,16 @@ type Context = {
   yourDomain: string | null;
   yourCategories: string[];
   profile: Profile | null;
-  rivals: { placeId: string; name: string; domain: string | null; categories: string[]; spots: number }[];
+  /** The businesses ahead of you on the map, most top-3 spots first; the first three with their full profile (place-details.ts). */
+  rivals: {
+    placeId: string;
+    name: string;
+    domain: string | null;
+    categories: string[];
+    primaryCategory: string | null;
+    topics: string[];
+    spots: number;
+  }[];
   trackedTerms: Set<string>;
   trackedQuestions: Set<string>;
 };
@@ -94,9 +108,28 @@ async function gather(ctx: AppContext, orgId: string, locationId: string): Promi
   const bySpots = new Map<string, Context["rivals"][number]>();
   for (const s of standings) {
     if (s.placeId === l.placeId || hidden.has(s.placeId)) continue;
-    const r = bySpots.get(s.placeId) ?? { placeId: s.placeId, name: s.name, domain: s.domain, categories: s.categories, spots: 0 };
+    const r = bySpots.get(s.placeId) ?? {
+      placeId: s.placeId,
+      name: s.name,
+      domain: s.domain,
+      categories: s.categories,
+      primaryCategory: s.primaryCategory,
+      topics: [],
+      spots: 0,
+    };
     r.spots += s.top3Spots;
     bySpots.set(s.placeId, r);
+  }
+  const rivals = [...bySpots.values()].filter((r) => r.spots > 0).sort((a, b) => b.spots - a.spots);
+  // The top three's whole profile: a map result shows a category or two, and nothing of what customers say.
+  const facts = await placeFacts(
+    ctx,
+    l,
+    rivals.slice(0, 3).map((r) => r.placeId),
+  );
+  for (const r of rivals.slice(0, 3)) {
+    const f = facts.get(r.placeId);
+    if (f) Object.assign(r, { categories: f.categories, primaryCategory: f.primaryCategory, topics: f.topics });
   }
   return {
     l,
@@ -105,7 +138,7 @@ async function gather(ctx: AppContext, orgId: string, locationId: string): Promi
       ? [profile.primaryCategory, ...profile.additionalCategories].filter((x): x is string => !!x)
       : (own?.categories ?? []),
     profile,
-    rivals: [...bySpots.values()].filter((r) => r.spots > 0).sort((a, b) => b.spots - a.spots),
+    rivals,
     trackedTerms: new Set((await activeKeywords(ctx.db, l.id)).map((k) => k.term)),
     trackedQuestions: new Set((await activeQuestions(ctx.db, l.id)).map((q) => q.text.toLowerCase())),
   };
@@ -284,6 +317,53 @@ function servicesRule(c: Context): Draft<"profile_change">[] {
         .sort()
         .join("|")}`,
       score: 65,
+    },
+  ];
+}
+
+/**
+ * The "copy the #1 competitor's services" play. Google shows no business's service list to anyone but its owner, so
+ * this reads what the competitor first on your map is known for: the topics its customers mention in reviews. The
+ * ones your profile doesn't list become services, named and described (service and city) by a model when one is set up.
+ * The owner ticks the ones they offer: the to-do carries `from`, so it's never applied whole. A new to-do comes only
+ * when the competitor or its topics change, so the model isn't asked every cycle.
+ */
+async function rivalServicesRule(ctx: AppContext, c: Context): Promise<Draft<"profile_change">[]> {
+  const rival = c.rivals[0];
+  if (!c.profile || !rival?.topics.length) return [];
+  const listed = [...c.profile.services.map((s) => s.label), ...c.l.services].map((s) => s.toLowerCase());
+  const known = (t: string) => listed.some((x) => x === t.toLowerCase() || x.includes(t.toLowerCase()) || t.toLowerCase().includes(x));
+  const topics = serviceTopics(rival.topics, (t) => praise.test(t), meaningless).filter((t) => !known(t));
+  if (!topics.length) return [];
+  const fingerprint = `profile_change:services:from:${rival.placeId}:${topics
+    .map((t) => t.toLowerCase())
+    .sort()
+    .join("|")}`;
+  const [seen] = await ctx.db
+    .select({ id: todos.id })
+    .from(todos)
+    .where(and(eq(todos.locationId, c.l.id), eq(todos.fingerprint, fingerprint)));
+  if (seen) return [];
+  const { services } = await servicesFromRival(ctx, c.l, c.profile, rival, topics);
+  if (!services.length) return [];
+  const where = c.l.city ? ` and ${c.l.city}` : "";
+  return [
+    {
+      kind: "profile_change",
+      title: `Add the services ${rival.name} is known for, that you offer`,
+      why: `${rival.name} leads you on Google Maps. Its customers name these services in reviews, and your profile doesn't list them. Tick the ones you offer: each goes on your profile with a description that names the service${where}.`,
+      evidence: [
+        `${rival.name} is in the top 3 on more of your map than anyone else.`,
+        `Its customers mention ${list(topics.slice(0, 6).map((t) => `“${t}”`))}.`,
+      ],
+      payload: {
+        field: "services",
+        before: c.profile.services,
+        after: [...c.profile.services, ...services],
+        from: { name: rival.name, placeId: rival.placeId },
+      },
+      fingerprint,
+      score: 70,
     },
   ];
 }
@@ -532,6 +612,7 @@ export async function generateTodos(ctx: AppContext, orgId: string, locationId: 
     ...(await keywordRule(ctx, orgId, c, runId)),
     ...descriptionRule(c),
     ...servicesRule(c),
+    ...(await rivalServicesRule(ctx, c)),
     ...(await questionRule(ctx, c)),
     ...(await postRule(ctx, c)),
     ...(await siteRule(ctx, c)),
@@ -578,7 +659,11 @@ async function store(ctx: AppContext, orgId: string, locationId: string, drafts:
       continue;
     }
     added++;
-    if (!kindInfo[d.kind].byHand && (await autoApplyFor(ctx, orgId, `seo.${kindInfo[d.kind].action}`)) === "on")
+    if (
+      !kindInfo[d.kind].byHand &&
+      !toChoose(d.kind, payload) &&
+      (await autoApplyFor(ctx, orgId, `seo.${kindInfo[d.kind].action}`)) === "on"
+    )
       await applyTodo(ctx, { organizationId: orgId, userId: null, actorType: "assistant" }, row.id).catch(() => undefined);
   }
   return added;

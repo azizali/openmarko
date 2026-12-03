@@ -103,6 +103,8 @@ erDiagram
         float lng
         text domain "null when none"
         text phone
+        text_array topics "what its customers mention in reviews"
+        timestamptz details_at "full profile last read; monthly"
         timestamptz first_seen_at
         timestamptz updated_at
     }

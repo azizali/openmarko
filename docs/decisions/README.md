@@ -43,6 +43,7 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 | [0041](0041-sidebar-by-job.md) | The sidebar is grouped by what people come to do, one row per page, with what waits counted | Accepted |
 | [0042](0042-proof-beside-a-done-to-do.md) | A done to-do shows its proof, and never claims it caused a result | Accepted |
 | [0043](0043-replies-to-reviews-on-their-own.md) | Replies to reviews can go out on their own, but only to happy reviews | Accepted |
+| [0044](0044-competitor-additions-are-ticked.md) | What a to-do takes from a competitor is ticked by the owner before it goes to Google | Accepted |
 
 ## Template
 

@@ -91,3 +91,61 @@ export async function suggestServices(ctx: AppContext, l: LocationRow, p: Profil
   const extra = p.services.filter((s) => !l.services.some((x) => x.toLowerCase() === s.label.toLowerCase()));
   return { services: checkServices([...extra, ...entered].slice(0, limits.services)), by: "template" };
 }
+
+/** Review topics that can't be a service: when people come, how it felt, who helped. The owner unticks the rest. */
+const notAService =
+  /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|morning|evening|night|gentle|nervous|anxious|clean|fast|quick|nice|great|best|good|wait|parking|office|location|appointment|insurance)\b/i;
+
+/** A review topic as a service name: "teeth whitening" → "Teeth whitening". */
+const asLabel = (t: string) => {
+  const v = t.trim().replace(/\s+/g, " ");
+  return v.charAt(0).toUpperCase() + v.slice(1);
+};
+
+/** The topics worth offering as services: not praise, not a filler word, not a time or a feeling. */
+export const serviceTopics = (topics: string[], isPraise: (t: string) => boolean, isFiller: (t: string) => boolean) =>
+  topics.filter((t) => t.trim().length >= 3 && t.length <= limits.serviceName && !isPraise(t) && !isFiller(t) && !notAService.test(t));
+
+const RIVAL_SYSTEM = [
+  "You add services to a local business's Google Business Profile, taken from what a competitor's customers mention in reviews.",
+  `Answer with a JSON array only, no other text: [{"label": "...", "description": "..."}].`,
+  'Keep only topics that are a service a business in this category would offer; drop qualities, times, places and people. Name each as customers search for it ("whitening" becomes "Teeth whitening"), at most 60 characters.',
+  `A description is one or two sentences, at most ${limits.serviceDescription} characters, that names the service and the city as people search for them, and says what the customer gets. No prices, links, phone numbers or promises.`,
+  "Never repeat a service the business already lists. An empty array is a fine answer.",
+].join(" ");
+
+/**
+ * Services to add from a competitor's review topics, each with a description that names the service and the city: what
+ * the "copy the #1 competitor's services" play does by hand. A model chooses and names them when one is set up; without
+ * one, each topic is a service with the plain blurb. The owner ticks the ones they offer before anything is sent.
+ */
+export async function servicesFromRival(
+  ctx: AppContext,
+  l: LocationRow,
+  p: Profile,
+  rival: { name: string; primaryCategory: string | null },
+  topics: string[],
+): Promise<{ services: ServiceItem[]; by: By }> {
+  const listed = new Set([...p.services.map((s) => s.label.toLowerCase()), ...l.services.map((s) => s.toLowerCase())]);
+  const fresh = (items: ServiceItem[]) => items.filter((s) => !listed.has(s.label.toLowerCase())).slice(0, 8);
+  const model = textModelOf(ctx);
+  if (model) {
+    try {
+      const text = await model.complete({
+        organizationId: l.organizationId,
+        system: RIVAL_SYSTEM,
+        prompt: [
+          facts(l, p),
+          `Competitor: ${rival.name}${rival.primaryCategory ? `, a ${rival.primaryCategory.toLowerCase()}` : ""}`,
+          `What its customers mention in reviews, most mentioned first: ${topics.join(", ")}`,
+        ].join("\n"),
+        maxOutputTokens: 1200,
+      });
+      const parsed = z.array(z.object({ label: z.string(), description: z.string() })).parse(jsonArray(text));
+      return { services: fresh(checkServices(parsed)), by: "model" };
+    } catch {
+      // No model, no allowance, or an answer that isn't a list: the topics as they are.
+    }
+  }
+  return { services: fresh(topics.map((t) => ({ label: asLabel(t), description: serviceBlurb(l, p.phone, asLabel(t)) }))), by: "template" };
+}

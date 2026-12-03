@@ -14,7 +14,7 @@ import { removeReply, replyToReview, reviewOf } from "../reviews/service";
 import { keywords, questions, todos } from "../schema";
 import { addKeywords, addQuestions } from "../tracking/service";
 import { queueScopedCheck } from "../checks/jobs";
-import { payloadSchemas } from "./kinds";
+import { addedBy, payloadSchemas } from "./kinds";
 
 const common = (p: Record<string, unknown>): { locationId: string } => {
   if (typeof p.locationId !== "string") throw invalid("The task names no location.");
@@ -79,13 +79,19 @@ export function registerExecutors(): void {
       // What Google has now, not what the to-do saw: Undo puts back exactly that.
       const now = await readProfile(ctx, l);
       if (!now) throw invalid("Link this location's Google Business Profile first.");
+      // Only what the to-do adds goes on top of what the profile has now: `before` may be stale, and replacing the
+      // whole list with `after` would drop what was added since (another to-do, the profile editor).
+      const adds = new Set(addedBy(change).map((n) => n.toLowerCase()));
       if (change.field === "categories") {
-        const additional = change.after.filter((c) => c.toLowerCase() !== (now.primaryCategory ?? "").toLowerCase());
-        await changeProfile(ctx, l, { additionalCategories: additional });
+        const have = new Set([now.primaryCategory, ...now.additionalCategories].map((c) => (c ?? "").toLowerCase()));
+        const more = change.after.filter((c) => adds.has(c.toLowerCase()) && !have.has(c.toLowerCase()));
+        await changeProfile(ctx, l, { additionalCategories: [...now.additionalCategories, ...more] });
         return { additionalCategories: now.additionalCategories };
       }
       if (change.field === "services") {
-        await changeProfile(ctx, l, { services: change.after });
+        const have = new Set(now.services.map((s) => s.label.toLowerCase()));
+        const more = change.after.filter((s) => adds.has(s.label.toLowerCase()) && !have.has(s.label.toLowerCase()));
+        await changeProfile(ctx, l, { services: [...now.services, ...more] });
         return { services: now.services };
       }
       await changeProfile(ctx, l, { description: change.after });

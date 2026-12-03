@@ -52,13 +52,14 @@ export const plays: Play[] = [
   {
     id: "service-list",
     title: "List every service, with a description",
-    summary: "Add each service you offer to your profile's Services, with a short description that names the service and the city.",
+    summary:
+      "Add each service you offer to your profile's Services, with a short description that names the service and the city: the ones you entered, and the ones customers of the business first on your map mention, which you tick.",
     helps: "maps",
     via: "todo",
     kind: "profile_change",
     rule: "servicesRule",
-    status: "partial",
-    remaining: "Write descriptions from the top competitor's services; today they come from the services you entered.",
+    status: "built",
+    remaining: null,
     needs: "profile",
     applies: "google",
     idle: "Every service you entered is already listed on your profile.",

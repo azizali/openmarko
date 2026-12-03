@@ -46,7 +46,7 @@ export async function nearbyCompetitors(ctx: AppContext, orgId: string, location
 }
 
 /** Review topics that praise the people or the price rather than name something the business does ("courteous staff"). */
-const praise =
+export const praise =
   /\b(staff|team|price|prices|pricing|communication|customer|friendly|professional|courteous|knowledgeable|helpful|attitude|experience|quality|value)\b/i;
 
 export type Details = {

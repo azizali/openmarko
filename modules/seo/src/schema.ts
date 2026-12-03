@@ -96,6 +96,13 @@ export const places = seo.table(
     lng: doublePrecision("lng"),
     domain: text("domain"),
     phone: text("phone"),
+    /** What customers mention in its reviews, most mentioned first (places.details): services and qualities. */
+    topics: text("topics")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** When its full profile (every category, the topics) was last read; null: never. Read again after a month. */
+    detailsAt: at("details_at"),
     firstSeenAt: createdAt("first_seen_at"),
     updatedAt: at("updated_at")
       .notNull()
