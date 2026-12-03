@@ -31,6 +31,11 @@ same place.
    names the count; with SEO out of the build the counting hook folds away.
 3. **A page's heading is its own name.** Tabs stay only where pages are views of one thing: the To-do list and Plays
    ("By play") under To-do. A deep page keeps "Google Maps ›" above its name as the way back.
+4. **A section's title sits above its card, not inside it.** The card holds only content; titles line up on one edge
+   and read as the page's outline. A section's controls (a period switch, "All 21 ›") sit on the title's line. Chosen
+   over titles inside after comparing both on the Dashboard and the To-do list: inside, every card gains a header row
+   and a page of them reads as a wall of boxes. The exception is a card whose label is part of its figure (the
+   Dashboard's Google Maps card).
 
 ## Consequences
 

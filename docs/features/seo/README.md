@@ -150,11 +150,18 @@ changes what checks cost and links the Google Business Profile.
   directory listings aren't compared, since that would need requests per competitor.
 - **Settings** (`/seo/settings`): one card of sections (business details; checks within the Plan, with the grid's shape and each assistant's mark; the Google Business Profile link; Auto-apply, the same two choices as setup's step, saved as each is changed and applying to every Location; pause; remove), each with its one action, and the grid size and reach edited with the same map preview as setup. With two or more Locations, a list beside the settings picks which one you're viewing, and
   Select pauses, resumes or removes several together.
-- **To-do list** (`/seo/plan`): every open to-do, most useful first, from every source: the site audit, key
-  pages, the Google Business Profile (categories, description, posts), what to track, and where to get listed. Two filters: the check it should
-  move (`?helps=maps|keywords|ai`, where each Rankings page's "· 3 actions" link lands; a site fix moving two checks
-  shows under both) and where it came from (`?from=audit|key_pages|profile|tracking|listings`). Done in the last 30 days is
-  listed under it, with Undo. The dashboard shows the first three.
+- **To-do list** (`/seo/plan`): every open to-do in one numbered list, most useful first, from every source: the
+  site audit, key pages, the Google Business Profile (categories, description, posts), reviews to answer, what to track,
+  and where to get listed. Each row says what to do, why, which ranking it helps and how it gets done ("One click, we
+  send it to Google", "On your website, you make the change"), with its button and Not now. Its details open in place
+  before anything is applied: what it's based on, a profile change's before and after, a post's text to edit (a post
+  can't be published before it's been opened), a fix's steps and what to paste. One filter, the ranking it should move
+  (`?helps=maps|keywords|ai`, where each Rankings page's "· 3 actions" link lands; a site fix moving two shows under
+  both), with a count each. `?from=audit|key_pages|profile|tracking|listings` still narrows it (Competitors links
+  there), said above the list with Show every to-do. `?open=<id>` opens one to-do's details, scrolled to: the
+  dashboard's "See steps" and "Review the post" land there. Beside the list, **Done in the last 30 days** with Undo,
+  and **Auto-apply**, a line per action (Auto-apply, Ask me first, Off) linking to Search settings. Plays is a tab
+  beside it (the same to-dos by the play that made them). The dashboard lists the first three.
 - **Site audit** (`/seo/site-audit`): one table of each kind of issue the latest audit of the Location's website found,
   worst first: severity, how many pages (or services, or AI crawlers) it's on, the change since the audit before, the
   checks it holds back, and where its fix stands in the To-do list. The header's line is the site's health (0 to

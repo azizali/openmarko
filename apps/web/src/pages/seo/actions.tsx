@@ -2,7 +2,7 @@
 // with filters; the dashboard lists the first few, a line each (`TodoRow`). Each card says what to do, why, which checks it should move and
 // where it came from, and is applied with its button right on the card. One done by hand (a listing, a site fix, links) is
 // marked done instead. An applied one stays in place saying so, with Undo, and is listed under Done from the next visit.
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Check, ChevronRight, Copy } from "lucide-react";
 import { Badge, Button, ButtonLink, Card, StatusMark, Textarea, cn } from "../../components/ui";
@@ -28,47 +28,55 @@ export const sourceNames: Record<Source, string> = {
 };
 
 /** What each kind of action is called, its button, and what it says once done. */
-const kinds: Record<string, { label: string; action: string; done: string; needs: "track" | "publish" }> = {
+/** `how` is who makes the change and where, as a list row says it under the title. */
+const kinds: Record<string, { label: string; action: string; done: string; how: string; needs: "track" | "publish" }> = {
   track_keyword: {
     label: "Track a keyword",
     action: "Track it",
     done: "Tracking. First result in a few minutes.",
+    how: "One click",
     needs: "track",
   },
   track_question: {
     label: "Track an AI question",
     action: "Track it",
     done: "Tracking. First answers in a few minutes.",
+    how: "One click",
     needs: "track",
   },
   profile_change: {
     label: "Change your Google Business Profile",
     action: "Apply to Google",
     done: "Sent to Google. Changes can take a day to show.",
+    how: "One click, we send it to Google",
     needs: "publish",
   },
   post: {
     label: "Post on your Google Business Profile",
     action: "Publish",
     done: "Published on your Google Business Profile.",
+    how: "One click, published on your profile",
     needs: "publish",
   },
   listing: {
     label: "Get listed",
     action: "Mark as done",
     done: "Marked as done.",
+    how: "On another site, you sign up",
     needs: "track",
   },
   site_fix: {
     label: "Fix your website",
     action: "Mark as done",
     done: "Marked as done. The next site audit checks it.",
+    how: "On your website, you make the change",
     needs: "track",
   },
   add_link: {
     label: "Add links on your website",
     action: "Mark as done",
     done: "Marked as done. The next site audit finds the links.",
+    how: "On your website, you add the links",
     needs: "track",
   },
   // Replies are written on the Reviews page, so its button goes there; the to-do leaves by itself once none is left.
@@ -76,6 +84,7 @@ const kinds: Record<string, { label: string; action: string; done: string; needs
     label: "Reply to your Google reviews",
     action: "Reply to reviews",
     done: "Marked as done.",
+    how: "You read the drafts and post them",
     needs: "publish",
   },
 };
@@ -86,10 +95,23 @@ const list = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${name
 export const helpsLine = (s: Todo) => list(s.helpsAll.map((h) => helpsNames[h as Helps] ?? h));
 
 /**
- * Actions as cards, keeping the ones applied on this visit where they were (saying what happened, with Undo) instead of
- * jumping to Done. `empty` is what to say when none are shown.
+ * To-dos, keeping the ones applied on this visit where they were (saying what happened, with Undo) instead of jumping
+ * to Done. As `cards` (a play's own), each is a card; as a `list` (the To-do list), they're numbered rows in one card,
+ * best first. `openId` starts that one with its details open, scrolled to. `empty` is what to say when none are shown.
  */
-export function ActionList({ open, onChange, empty }: { open: Todo[]; onChange: () => Promise<void>; empty: ReactNode }) {
+export function ActionList({
+  open,
+  onChange,
+  empty,
+  variant = "cards",
+  openId,
+}: {
+  open: Todo[];
+  onChange: () => Promise<void>;
+  empty: ReactNode;
+  variant?: "cards" | "list";
+  openId?: string | null;
+}) {
   const [settled, setSettled] = useState<Record<string, { s: Todo; at: number }>>({});
   const shown: { s: Todo; applied: boolean }[] = open.filter((s) => !settled[s.id]).map((s) => ({ s, applied: false }));
   for (const { s, at } of Object.values(settled).toSorted((a, b) => a.at - b.at))
@@ -103,14 +125,26 @@ export function ActionList({ open, onChange, empty }: { open: Todo[]; onChange: 
     setSettled((m) => Object.fromEntries(Object.entries(m).filter(([id]) => id !== s.id)));
     await onChange();
   };
-  return (
-    <div className="space-y-3">
-      {shown.map(({ s, applied: isApplied }) => (
-        <TodoCard key={s.id} s={s} applied={isApplied} onApplied={applied} onUndone={undone} onChange={onChange} />
-      ))}
-      {shown.length === 0 && <Card className="text-center">{empty}</Card>}
-    </div>
+  if (shown.length === 0) return <Card className="text-center">{empty}</Card>;
+  const card = (x: (typeof shown)[number], n?: number) => (
+    <TodoCard
+      key={x.s.id}
+      s={x.s}
+      n={n}
+      start={x.s.id === openId}
+      applied={x.applied}
+      onApplied={applied}
+      onUndone={undone}
+      onChange={onChange}
+    />
   );
+  if (variant === "list")
+    return (
+      <Card pad={false} className="overflow-hidden">
+        <ol className="divide-y divide-line">{shown.map((x, i) => card(x, i + 1))}</ol>
+      </Card>
+    );
+  return <div className="space-y-3">{shown.map((x) => card(x))}</div>;
 }
 
 /** The kinds whose title says all of the change, so a short list can apply one without opening it. */
@@ -119,9 +153,9 @@ const appliedInPlace = new Set(["track_keyword", "track_question", "profile_chan
 /**
  * A to-do in one line, for a short list (the dashboard): its title and the one button that moves it on. One whose
  * title says the whole change is applied in place, and says so in a toast with Undo, since its row then leaves. One to
- * read first (a post, steps to follow on the website, reviews to answer) opens where that's done.
+ * read first opens where that's done: reviews on Reviews, the rest on the To-do list with its details open.
  */
-export function TodoRow({ s, onChange }: { s: Todo; onChange: () => Promise<void> }) {
+export function TodoRow({ s, n, onChange }: { s: Todo; n: number; onChange: () => Promise<void> }) {
   const { orgId, location, can } = useSeo();
   const href = useSeoHref();
   const toast = useToast();
@@ -148,9 +182,10 @@ export function TodoRow({ s, onChange }: { s: Todo; onChange: () => Promise<void
   const elsewhere =
     s.kind === "review_replies"
       ? { to: href("/seo/reviews"), label: "Open reviews" }
-      : { to: href(`/seo/plan?from=${s.source}`), label: s.kind === "post" ? "Review the post" : s.byHand ? "See steps" : "Open" };
+      : { to: href(`/seo/plan?open=${s.id}`), label: s.kind === "post" ? "Review the post" : s.byHand ? "See steps" : "Open" };
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+      <Numbered n={n} />
       <span className="min-w-0 flex-1 basis-56 text-[14px] text-balance">{s.title}</span>
       {inPlace ? (
         <Button size="sm" onClick={() => void apply()} disabled={busy}>
@@ -166,18 +201,23 @@ export function TodoRow({ s, onChange }: { s: Todo; onChange: () => Promise<void
 }
 
 /**
- * One action, ready to apply: what kind it is, what to do, why, and its button. What it was based on (a post's text,
- * to edit before it goes out; a site fix's steps and what to paste) opens under Details. Once applied it says so in
- * place, with Undo.
+ * One to-do, ready to apply: what to do, why, which ranking it helps, and its button. What it was based on (a post's
+ * text, to edit before it goes out; a profile change's before and after; a site fix's steps and what to paste) opens
+ * in place under its details link. Once applied it says so in place, with Undo. With `n` it's a numbered row of the
+ * To-do list, saying how it gets done; without, a card of its own. `start` opens its details and scrolls to it.
  */
 function TodoCard({
   s,
+  n,
+  start = false,
   applied,
   onApplied,
   onUndone,
   onChange,
 }: {
   s: Todo;
+  n?: number;
+  start?: boolean;
   applied: boolean;
   onApplied: (s: Todo) => Promise<void>;
   onUndone: (s: Todo) => Promise<void>;
@@ -190,8 +230,16 @@ function TodoCard({
   const k = kindOf(s);
   const draft = s.kind === "post" ? String((s.payload as { text?: string }).text ?? "") : null;
   const [text, setText] = useState(draft ?? "");
-  const [details, setDetails] = useState(false);
+  const [details, setDetails] = useState(start);
   const [busy, setBusy] = useState(false);
+  const self = useRef<HTMLElement | null>(null);
+  const place = (el: HTMLElement | null) => {
+    self.current = el;
+  };
+  // Opened from elsewhere (the dashboard's "See steps"): bring it into view once.
+  useEffect(() => {
+    if (start) self.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [start]);
   const allowed = can(k.needs);
   const blocked = s.needsProfile && !location.profileLinked;
   const one = seoApi(orgId).todos({ todoId: s.id });
@@ -224,100 +272,158 @@ function TodoCard({
 
   // A post goes out under the business's name, so its text is read before Publish.
   const mustReview = draft !== null && !details;
+  const detailsLabel =
+    s.kind === "site_fix"
+      ? "How to fix it"
+      : s.kind === "add_link"
+        ? "How to add them"
+        : s.kind === "profile_change"
+          ? "See the change"
+          : "Details";
+  const toggle = (
+    <button
+      type="button"
+      onClick={() => setDetails(!details)}
+      aria-expanded={details}
+      className={cn("inline-flex min-h-8 items-center gap-1 text-[13px] hover:text-fg", details ? "text-fg" : "text-muted")}
+    >
+      {details ? "Hide details" : detailsLabel}
+      <ChevronRight size={14} aria-hidden className={cn("transition-transform", details && "rotate-90")} />
+    </button>
+  );
+  const panel = details && !applied && (
+    <div className="anim-fade mt-3 border-t border-line pt-3">
+      <p className="text-[12.5px] font-medium">Based on</p>
+      <ul className="mt-1.5 space-y-1 text-[13.5px] break-words text-muted">
+        {s.evidence.map((e) => (
+          <li key={e} className="flex gap-2">
+            <span className="mt-[9px] size-1 shrink-0 rounded-full bg-subtle" />
+            <span className="min-w-0">{e}</span>
+          </li>
+        ))}
+      </ul>
+      {s.kind === "profile_change" && <BeforeAfter payload={s.payload as ProfileChange} />}
+      {s.kind === "site_fix" && <SiteFixSteps fix={s.payload as SiteFix} />}
+      {s.kind === "add_link" && <LinkSteps link={s.payload as LinkToAdd} />}
+      {draft !== null && (
+        <label className="mt-4 block">
+          <span className="text-[12.5px] font-medium">The post (edit it if you like)</span>
+          <Textarea
+            className="mt-1.5 w-full"
+            rows={4}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            disabled={!allowed || blocked}
+          />
+        </label>
+      )}
+    </div>
+  );
+  const buttons = applied ? (
+    <>
+      <Badge tone="good" className="min-h-7 px-2.5 text-[13px]">
+        <Check size={14} aria-hidden /> {k.done}
+      </Badge>
+      {can(k.needs) && (
+        <Button variant="ghost" size="sm" onClick={() => void undo()} disabled={busy}>
+          Undo
+        </Button>
+      )}
+    </>
+  ) : (
+    <>
+      {allowed && blocked && (
+        <>
+          <span className="text-[13px] text-muted">Needs your Google Business Profile linked.</span>
+          {can("manage") && (
+            <Button size="sm" onClick={() => go("/seo/settings")}>
+              Link it
+            </Button>
+          )}
+        </>
+      )}
+      {can("track") && s.kind !== "review_replies" && (
+        <Button variant="ghost" size={n ? "sm" : "md"} onClick={() => void act("dismiss")} disabled={busy}>
+          Not now
+        </Button>
+      )}
+      {allowed && !blocked && (
+        <Button
+          variant={s.byHand ? "secondary" : "primary"}
+          size={n ? "sm" : "md"}
+          onClick={() => (s.kind === "review_replies" ? go("/seo/reviews") : mustReview ? setDetails(true) : void act("apply"))}
+          disabled={busy || (draft !== null && details && text.trim().length < 20)}
+        >
+          {mustReview ? "Review the post" : k.action}
+        </Button>
+      )}
+    </>
+  );
+
+  if (n !== undefined)
+    return (
+      <li ref={place} className={cn("flex scroll-mt-6 gap-3 px-4 py-4 sm:gap-4 sm:px-5", details && "bg-bg/60")}>
+        {applied ? <StatusMark tone="good" kind="check" size={24} label="Done" className="mt-px" /> : <Numbered n={n} className="mt-px" />}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <div className="min-w-0 flex-1 basis-72">
+              <h3 className="text-[14px] leading-snug font-medium text-balance">{s.title}</h3>
+              <p className="mt-0.5 max-w-[68ch] text-[13px] text-muted">{s.why}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">{buttons}</div>
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1">
+                {s.helpsAll.map((h) => (
+                  <HelpsIcon key={h} helps={h} />
+                ))}
+              </span>
+              Helps {helpsLine(s)}
+            </span>
+            <span>{k.how}</span>
+            {!applied && s.kind !== "review_replies" && <span className="ml-auto">{toggle}</span>}
+          </div>
+          {panel}
+          <Feedback {...fb.props} />
+        </div>
+      </li>
+    );
+
   return (
     <Card pad={false} className="p-4 sm:p-5">
-      <h3 className="text-[15px] leading-snug font-medium text-balance">{s.title}</h3>
-      <p className="mt-1 max-w-[68ch] text-[13px] text-muted">{s.why}</p>
-      <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-muted">
-        <span className="inline-flex items-center gap-1">
-          {s.helpsAll.map((h) => (
-            <HelpsIcon key={h} helps={h} />
-          ))}
-        </span>
-        {k.label}
-        <span aria-hidden>·</span>
-        <span>for {helpsLine(s)}</span>
-      </p>
-      {details && !applied && (
-        <div className="anim-fade mt-3 border-t border-line pt-3">
-          <p className="text-[12.5px] font-medium">Based on</p>
-          <ul className="mt-1.5 space-y-1 text-[13.5px] break-words text-muted">
-            {s.evidence.map((e) => (
-              <li key={e} className="flex gap-2">
-                <span className="mt-[9px] size-1 shrink-0 rounded-full bg-subtle" />
-                <span className="min-w-0">{e}</span>
-              </li>
+      <section ref={place} className="scroll-mt-6">
+        <h3 className="text-[15px] leading-snug font-medium text-balance">{s.title}</h3>
+        <p className="mt-1 max-w-[68ch] text-[13px] text-muted">{s.why}</p>
+        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-muted">
+          <span className="inline-flex items-center gap-1">
+            {s.helpsAll.map((h) => (
+              <HelpsIcon key={h} helps={h} />
             ))}
-          </ul>
-          {s.kind === "profile_change" && <BeforeAfter payload={s.payload as ProfileChange} />}
-          {s.kind === "site_fix" && <SiteFixSteps fix={s.payload as SiteFix} />}
-          {s.kind === "add_link" && <LinkSteps link={s.payload as LinkToAdd} />}
-          {draft !== null && (
-            <label className="mt-4 block">
-              <span className="text-[12.5px] font-medium">The post (edit it if you like)</span>
-              <Textarea
-                className="mt-1.5 w-full"
-                rows={4}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                disabled={!allowed || blocked}
-              />
-            </label>
-          )}
+          </span>
+          {k.label}
+          <span aria-hidden>·</span>
+          <span>for {helpsLine(s)}</span>
+        </p>
+        {panel}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {buttons}
+          {!applied && <span className="ml-auto">{toggle}</span>}
+          {!applied && <Feedback {...fb.props} />}
         </div>
-      )}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {applied ? (
-          <>
-            <Badge tone="good" className="min-h-7 px-2.5 text-[13px]">
-              <Check size={14} aria-hidden /> {k.done}
-            </Badge>
-            {can(k.needs) && (
-              <Button variant="ghost" size="sm" onClick={() => void undo()} disabled={busy}>
-                Undo
-              </Button>
-            )}
-          </>
-        ) : (
-          <>
-            {allowed && blocked && (
-              <>
-                <span className="text-[13px] text-muted">Needs your Google Business Profile linked.</span>
-                {can("manage") && (
-                  <Button size="sm" onClick={() => go("/seo/settings")}>
-                    Link it
-                  </Button>
-                )}
-              </>
-            )}
-            {allowed && !blocked && (
-              <Button
-                variant="primary"
-                onClick={() => (s.kind === "review_replies" ? go("/seo/reviews") : mustReview ? setDetails(true) : void act("apply"))}
-                disabled={busy || (draft !== null && details && text.trim().length < 20)}
-              >
-                {mustReview ? "Review the post" : k.action}
-              </Button>
-            )}
-            {can("track") && (
-              <Button variant="ghost" onClick={() => void act("dismiss")} disabled={busy}>
-                Not now
-              </Button>
-            )}
-            <button
-              type="button"
-              onClick={() => setDetails(!details)}
-              aria-expanded={details}
-              className="ml-auto inline-flex min-h-9 items-center gap-1 text-[13px] text-muted hover:text-fg"
-            >
-              {details ? "Hide details" : s.kind === "site_fix" ? "How to fix it" : s.kind === "add_link" ? "How to add them" : "Details"}
-              <ChevronRight size={14} aria-hidden className={cn("transition-transform", details && "rotate-90")} />
-            </button>
-            <Feedback {...fb.props} />
-          </>
-        )}
-      </div>
+      </section>
     </Card>
+  );
+}
+
+/** A to-do's place in a list, best first: the To-do list's rows and the dashboard's first few. */
+export function Numbered({ n, className }: { n: number; className?: string }) {
+  return (
+    <span
+      className={cn("num grid size-6 shrink-0 place-items-center rounded-full bg-hover text-[12px] font-semibold text-muted", className)}
+    >
+      {n}
+    </span>
   );
 }
 
@@ -443,7 +549,6 @@ export function Snippet({ label, text }: { label: string; text: string }) {
   );
 }
 
-/** What was done in the last 30 days, each with Undo. */
 /** What was done, with Undo. `title` names the list (the To-do list's "Done (3)"); `empty` stands in for an empty one. */
 export function DoneList({
   done,
@@ -472,11 +577,11 @@ export function DoneList({
   };
   return (
     <div className={className}>
-      <h3 className="mb-2 text-[13px] font-medium text-muted">{title}</h3>
+      <h2 className="mb-2 text-[14px] font-medium">{title}</h2>
       {!done.length && empty ? (
-        <div className="rounded-xl border border-line bg-surface px-4 py-3 text-[13px] text-muted">{empty}</div>
+        <div className="rounded-xl border border-line bg-surface px-4 py-3 text-[13px] text-muted shadow-card">{empty}</div>
       ) : (
-        <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+        <ul className="divide-y divide-line rounded-xl border border-line bg-surface shadow-card">
           {done.map((s) => (
             <li key={s.id} className="flex items-start gap-3 px-4 py-3">
               <StatusMark tone="good" kind="check" className="mt-0.5" />

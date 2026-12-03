@@ -8,7 +8,7 @@
 // else the first), with a switcher when there are several; with none launched, the dashboard offers setup.
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowRight, Check, ChevronRight, Globe, Loader2, Plug } from "lucide-react";
+import { ArrowRight, ChevronRight, Globe, Loader2, Plug } from "lucide-react";
 import { Button, ButtonLink, Card, PageHeader, Progress, StatusMark, cn } from "../../components/ui";
 import { LoadError, useToast } from "../../components/Feedback";
 import { GoogleIcon } from "../../components/GoogleMarks";
@@ -94,7 +94,7 @@ function Standing() {
       {overview.error ? (
         <LoadError what="where you stand">{overview.error}</LoadError>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-8">
           <FirstCheck />
           <MapStanding data={o} open={todos.data?.open.length ?? null} />
           {!location.profileLinked && can("manage") && <ConnectGoogle />}
@@ -104,7 +104,7 @@ function Standing() {
             <LoadError what="your to-dos">{todos.error}</LoadError>
           ) : (
             todos.data && (
-              <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+              <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <Attention open={todos.data.open} onChange={reload} />
                 <DoneThisWeek done={todos.data.done.filter((d) => thisWeek(d.decidedAt))} />
               </div>
@@ -408,11 +408,11 @@ function Figures({ data }: { data: Overview | null }) {
       : t,
   );
   return (
-    <section aria-labelledby="how" className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
-      <h2 id="how" className="px-4 pt-4 text-[14px] font-medium sm:px-5">
+    <section aria-labelledby="how">
+      <h2 id="how" className="mb-2 text-[14px] font-medium">
         How you're doing
       </h2>
-      <div className="grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <div className="grid divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface shadow-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {list.map((t) => {
           const box = "flex min-w-0 items-center gap-4 p-4 sm:px-5";
           const ring = t.ring ? <Ring {...t.ring} /> : emptyRing;
@@ -547,10 +547,10 @@ function tiles(o: Overview, locationId: string, manage: boolean): Tile[] {
 /** How many to-dos the dashboard shows: the rest are on the To-do list. */
 const FIRST = 3;
 
-/** A card's heading with its way to the whole list. */
+/** A section's heading, above its card, with its way to the whole list. */
 function ListHeading({ id, title, to, more }: { id: string; title: string; to: string; more?: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
+    <div className="mb-2 flex items-baseline justify-between gap-3">
       <h2 id={id} className="text-[14px] font-medium">
         {title}
       </h2>
@@ -568,22 +568,24 @@ function ListHeading({ id, title, to, more }: { id: string; title: string; to: s
 function Attention({ open, onChange }: { open: Todo[]; onChange: () => Promise<void> }) {
   const href = useSeoHref();
   return (
-    <section aria-labelledby="attention" className="rounded-xl border border-line bg-surface px-4 pt-4 pb-1.5 shadow-card sm:px-5">
+    <section aria-labelledby="attention">
       <ListHeading
         id="attention"
         title="Needs your attention"
         to={href("/seo/plan")}
         more={open.length ? `All ${plural(open.length, "to-do", "to-dos")}` : undefined}
       />
-      {open.length ? (
-        <ul className="mt-2 divide-y divide-line">
-          {open.slice(0, FIRST).map((s) => (
-            <TodoRow key={s.id} s={s} onChange={onChange} />
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-2 pb-3 text-[13.5px] text-muted">Nothing needs you right now. More after the next check.</p>
-      )}
+      <div className="rounded-xl border border-line bg-surface px-4 shadow-card sm:px-5">
+        {open.length ? (
+          <ul className="divide-y divide-line">
+            {open.slice(0, FIRST).map((s, i) => (
+              <TodoRow key={s.id} s={s} n={i + 1} onChange={onChange} />
+            ))}
+          </ul>
+        ) : (
+          <p className="py-3 text-[13.5px] text-muted">Nothing needs you right now. More after the next check.</p>
+        )}
+      </div>
     </section>
   );
 }
@@ -592,25 +594,27 @@ function Attention({ open, onChange }: { open: Todo[]; onChange: () => Promise<v
 function DoneThisWeek({ done }: { done: Todos["done"] }) {
   const href = useSeoHref();
   return (
-    <section aria-labelledby="done-week" className="rounded-xl border border-line bg-surface px-4 pt-4 pb-1.5 shadow-card sm:px-5">
+    <section aria-labelledby="done-week">
       <ListHeading
         id="done-week"
         title="Done this week"
         to={href("/seo/plan")}
         more={done.length > FIRST ? `All ${done.length}` : done.length ? "To-do list" : undefined}
       />
-      {done.length ? (
-        <ul className="mt-2 divide-y divide-line">
-          {done.slice(0, FIRST).map((d) => (
-            <li key={d.id} className="flex gap-2.5 py-3 text-[14px]">
-              <Check size={15} className="mt-0.5 shrink-0 text-good" aria-hidden />
-              <span className="min-w-0 text-balance">{d.title}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-2 pb-3 text-[13.5px] text-muted">Nothing yet. What you or Auto-apply do shows here.</p>
-      )}
+      <div className="rounded-xl border border-line bg-surface px-4 shadow-card sm:px-5">
+        {done.length ? (
+          <ul className="divide-y divide-line">
+            {done.slice(0, FIRST).map((d) => (
+              <li key={d.id} className="flex items-center gap-3 py-3 text-[14px]">
+                <StatusMark tone="good" kind="check" label="Done" />
+                <span className="min-w-0 text-balance">{d.title}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-3 text-[13.5px] text-muted">Nothing yet. What you or Auto-apply do shows here.</p>
+        )}
+      </div>
     </section>
   );
 }
