@@ -40,4 +40,6 @@ business doesn't do sends the wrong customers.
 - Reading three competitors' profiles costs about $0.016 a Location a month on DataForSEO's price.
 - Without a model the service names are the customers' own words ("Cosmetic"), which the owner can untick; the
   descriptions are the plain blurb.
+- Every competitor's page offers the same: its categories and topics join the open list to tick (or start one), so
+  acting on what a competitor page shows never means a second list.
 - Review topics miss services nobody mentions. A competitor's website, crawled, would find more; not done here.

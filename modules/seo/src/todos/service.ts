@@ -34,6 +34,8 @@ export type TodoView = {
   needsProfile: boolean;
   createdAt: Date;
   decidedAt: Date | null;
+  /** The play that made it (plays.ts): what the To-do list groups by. */
+  play: string | null;
   /** For a done to-do: whether the change landed, and what the numbers did since (proof.ts). Null while open. */
   proof: Proof | null;
 };
@@ -53,6 +55,7 @@ const view = (s: typeof todos.$inferSelect): TodoView => ({
   needsProfile: kindInfo[s.kind as TodoKind].needsProfile,
   createdAt: s.createdAt,
   decidedAt: s.decidedAt,
+  play: playOf(s.kind, s.payload),
   proof: null,
 });
 

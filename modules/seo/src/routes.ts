@@ -61,7 +61,7 @@ import { auditIssue, auditPage } from "./audit/results";
 import { declineKeyPage, keyPagesView, removeKeyPage, setKeyPage } from "./key-pages/service";
 import { plays } from "./plays";
 import { receiveNotice, type PushBody } from "./reviews/notices";
-import { refreshLinksToAdd, refreshReviewReplies } from "./todos/generate";
+import { refreshLinksToAdd, refreshReviewReplies, todosFromPlace } from "./todos/generate";
 import { actionFor, applyTodo, dismissTodo, listTodos, openTotal, playsFor, undoTodo } from "./todos/service";
 import {
   addKeywords,
@@ -145,6 +145,7 @@ export function seoRoutes(ctx: AppContext) {
         },
         { params: loc, detail: { summary: "The plays, with how many to-dos each made for this location" } },
       )
+
       // ---------- Locations ----------
       .get(
         "/locations",
@@ -506,6 +507,19 @@ export function seoRoutes(ctx: AppContext) {
         {
           params: ids("locationId", "placeId"),
           detail: { summary: "One business up close: profile, reviews over 90 days, and where it stands on each Maps keyword" },
+        },
+      )
+      .post(
+        "/locations/:locationId/places/:placeId/suggest",
+        async ({ caller, params }) => {
+          await gate(caller, "track");
+          return todosFromPlace(ctx, caller.orgId, params.locationId, params.placeId);
+        },
+        {
+          params: ids("locationId", "placeId"),
+          detail: {
+            summary: "To-dos from one competitor: its categories you don't list, and services its customers mention, each to tick",
+          },
         },
       )
       .get(

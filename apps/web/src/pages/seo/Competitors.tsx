@@ -15,6 +15,7 @@ import { locationApi, type Channel, type CompetitorGaps, type CompetitorsPage, t
 import { AddCompetitor } from "./AddDrawers";
 import { CheckIcon, Source, Units, stack, type CheckId } from "./parts";
 import { kindsOf, useAfterCheck } from "./checks";
+import { FromCompetitor } from "./FromCompetitor";
 import { SeoHeader, useSeo, useSeoHref } from "./Seo";
 
 type Row = CompetitorsPage["rows"][number];
@@ -627,6 +628,18 @@ function Exceptions({
 
 // ---------- One competitor ----------
 
+/** What you can take from this business (FromCompetitor.tsx), from its full profile. */
+function TakeFrom({ placeId }: { placeId: string }) {
+  const { orgId, location } = useSeo();
+  const page = useLoad(() => locationApi(orgId, location.id).places({ placeId }).get(), [orgId, location.id, placeId]);
+  if (!page.data) return null;
+  return (
+    <div className="mt-8">
+      <FromCompetitor p={page.data} onChanged={async () => void (await page.reload())} />
+    </div>
+  );
+}
+
 function CompetitorPage({ id }: { id: string }) {
   const { orgId, location, can } = useSeo();
   const toast = useToast();
@@ -741,6 +754,7 @@ function CompetitorPage({ id }: { id: string }) {
         checked={{ maps: maps.data.columns.length, google: google.data.columns.length, ai: ai.data.columns.length }}
       />
       {gaps.data?.compared && <Gaps facts={gaps.data.facts} />}
+      {isPlace && any.kind === "business" && <TakeFrom placeId={id} />}
       {gaps.data?.compared && <h2 className="mt-8 mb-2 text-[15px] font-medium">Keyword by keyword</h2>}
       {/* One card, a section per channel they show up in, as the overview's breakdown reads. */}
       <Card pad={false} className="divide-y divide-line">

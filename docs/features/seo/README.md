@@ -99,7 +99,7 @@ changes what checks cost and links the Google Business Profile.
   a week in the check's colour (the `history` its results route returns), then what the figure is made of: every grid
   spot of every Maps keyword, or every search keyword, split into rank bands in the grid's colours (top 3, 4–10, below,
   not found), and for AI answers each assistant's share. It shows once the first results are in.
-- **Every page's header** says, under Check now at its top right, when its data was last checked and, while a check runs, which kind and since when, with
+- **Every page's header** (`CheckNow` in `checks.tsx`, the button and its line as one piece, used by `SeoHeader` and the dashboard so no page has one without the other) says, under Check now at its top right, when its data was last checked and, while a check runs, which kind and since when, with
   a link to its status (each kind's results in so far). **Check now** checks what the page shows (Google Maps,
   Google search or AI answers; everything on the dashboard and competitors) and offers the other kinds in the same
   drawer. A kind already running is skipped, never run twice.
@@ -304,6 +304,23 @@ once a month each and kept on their place (`catalog/place-details.ts`), so the c
 list. A profile change taken from a competitor carries `from` and shows as a list to tick on its card ("Add 2 to
 Google"); it can't be applied whole by Auto-apply or the assistant, and applying any profile change adds to what the
 profile has then rather than replacing it.
+
+The rules run when every check cycle ends, and once a day for every active business (`seo.plays-daily`, 07:30 UTC)
+over the latest results, so a new or changed rule reaches each business within a day without a check. The To-do list
+and Plays have the same **Check now** as the other pages, checking everything, with when it last checked under it.
+
+Both competitor pages (the Maps business page and the Competitors page) end with **What you can take from
+<business>** (`FromCompetitor.tsx`): the categories it lists that you don't, as a list to tick, with the ones you share
+named, and a button that sends the ticked ones to Google at once ("Add 2 to your Google profile", with Undo; without
+Publish it puts them on the To-do list instead); and the services its customers mention, which "Draft services from
+these" turns into the To-do card to tick and send, in place. Both go through `POST …/places/:placeId/suggest` and the
+to-do's apply, so what's done there shows on the To-do list with its proof. What one competitor adds joins the open
+list to tick of the same kind, and a newer list replaces an older open one, so there is one list of categories to
+tick, not one per competitor.
+
+The To-do list has two views of the same to-dos (`?view=plays`): **Most useful first**, and **By play**, each play's
+to-dos under its name and what it does, the play with the most useful to-do first. Every kind of to-do belongs to a
+play (`playOf`; the tracking, listing and site-fix rules are plays too), and each to-do carries its `play`.
 
 The rules are the app's **plays**; [plays.md](plays.md) lists them all, built and planned, and says how to add one.
 

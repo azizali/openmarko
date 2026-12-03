@@ -20,7 +20,7 @@
 // it's the same to-do (refreshed with the latest counts while open); once an audit no longer finds it, an open
 // one expires, and if the issue comes back later that's a new to-do, even if the old one was marked done.
 
-import { and, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import { newId, type AppContext } from "@app/kernel";
 import { autoApplyFor } from "@app/automation";
 import { invoke, type KeywordIdea, type Profile } from "@app/integrations";
@@ -699,6 +699,40 @@ async function linkRule(ctx: AppContext, l: LocationRow): Promise<Draft<"add_lin
   return drafts;
 }
 
+/**
+ * A list to tick that a newer one replaces: the categories or services the competitors offer change as their profiles
+ * do, and each set is its own to-do, so the open ones of an older set leave when a newer set is written. One asked for
+ * on a competitor's page is kept.
+ */
+async function expireSuperseded(ctx: AppContext, locationId: string, drafts: Draft[]): Promise<void> {
+  for (const field of ["categories", "services"] as const) {
+    const now = drafts.filter(
+      (d) =>
+        d.kind === "profile_change" &&
+        (d.payload as { field: string; from?: unknown }).field === field &&
+        (d.payload as { from?: unknown }).from,
+    );
+    if (!now.length) continue;
+    await ctx.db
+      .update(todos)
+      .set({ status: "expired", decidedAt: new Date() })
+      .where(
+        and(
+          eq(todos.locationId, locationId),
+          eq(todos.kind, "profile_change"),
+          eq(todos.status, "open"),
+          sql`${todos.payload}->>'field' = ${field}`,
+          sql`${todos.payload} ? 'from'`,
+          sql`not (${todos.evidence}->>0 like '%asked for on its page%')`,
+          notInArray(
+            todos.fingerprint,
+            now.map((d) => d.fingerprint),
+          ),
+        ),
+      );
+  }
+}
+
 /** Open site fixes for issues the latest audit no longer found: fixed, so they leave the plan. */
 async function expireFixed(ctx: AppContext, locationId: string): Promise<void> {
   const [now] = await latestAudits(ctx.db, locationId, 1);
@@ -738,6 +772,7 @@ export async function generateTodos(ctx: AppContext, orgId: string, locationId: 
     ...(await linkRule(ctx, c.l)),
   ];
   await expireFixed(ctx, locationId);
+  await expireSuperseded(ctx, locationId, drafts);
   // Every review answered: the to-do is done, whoever answered them.
   const reviews = c.profile ? await refreshReviewReplies(ctx, c.l) : 0;
   return reviews + (await store(ctx, orgId, locationId, drafts));
@@ -792,4 +827,109 @@ async function store(ctx: AppContext, orgId: string, locationId: string, drafts:
 export async function refreshLinksToAdd(ctx: AppContext, orgId: string, locationId: string): Promise<number> {
   const l = await getLocation(ctx, orgId, locationId);
   return store(ctx, orgId, locationId, await linkRule(ctx, l));
+}
+
+/**
+ * To-dos from one competitor, asked for on its page: the categories it lists that you don't, and the services its
+ * customers mention that your profile doesn't list, each to tick (ADR 0044). What it adds joins the open to-do of the
+ * same field when there is one (one list of categories to tick, not one per competitor); otherwise it's a new to-do,
+ * and one dismissed before opens again, since it's asked for. Returns each one's id, so the page can open it.
+ */
+export async function todosFromPlace(
+  ctx: AppContext,
+  orgId: string,
+  locationId: string,
+  placeId: string,
+): Promise<{ categories: string | null; services: string | null }> {
+  const c = await gather(ctx, orgId, locationId);
+  const facts = (await placeFacts(ctx, c.l, [placeId], 1)).get(placeId);
+  if (!facts) return { categories: null, services: null };
+  const [p] = await ctx.db.select({ name: places.name, domain: places.domain }).from(places).where(eq(places.id, placeId));
+  const one: Context = {
+    ...c,
+    rivals: [
+      {
+        placeId,
+        name: p!.name,
+        domain: p!.domain,
+        categories: facts.categories,
+        primaryCategory: facts.primaryCategory,
+        topics: facts.topics,
+        spots: 0,
+      },
+    ],
+  };
+  const asked = `From ${p!.name}'s Google profile, asked for on its page.`;
+  const drafts = [...categoriesRule(one), ...(await rivalServicesRule(ctx, one))].map((d) => ({
+    ...d,
+    evidence: [asked, ...d.evidence.slice(1)],
+  }));
+  const out = { categories: null as string | null, services: null as string | null };
+  for (const d of drafts as Draft<"profile_change">[]) {
+    const field = d.payload.field as "categories" | "services";
+    out[field] = (await joinOpen(ctx, locationId, d, p!.name)) ?? (await storeOrReopen(ctx, orgId, locationId, d));
+  }
+  return out;
+}
+
+/** Adds a draft's additions to the open to-do of its field that's chosen from, if there is one; returns its id. */
+async function joinOpen(ctx: AppContext, locationId: string, d: Draft<"profile_change">, from: string): Promise<string | null> {
+  const field = d.payload.field;
+  const [open] = await ctx.db
+    .select()
+    .from(todos)
+    .where(
+      and(
+        eq(todos.locationId, locationId),
+        eq(todos.kind, "profile_change"),
+        eq(todos.status, "open"),
+        sql`${todos.payload}->>'field' = ${field}`,
+        sql`${todos.payload} ? 'from'`,
+      ),
+    )
+    .orderBy(desc(todos.createdAt))
+    .limit(1);
+  if (!open) return null;
+  const name = (x: unknown) => (typeof x === "string" ? x : (x as { label: string }).label).toLowerCase();
+  const have = new Set((open.payload.after as unknown[]).map(name));
+  const more = (d.payload.after as unknown[]).filter((x) => !have.has(name(x)));
+  if (more.length) {
+    const notes: Record<string, string> = { ...(open.payload.notes as Record<string, string> | undefined) };
+    for (const x of more) if (typeof x === "string") notes[x] = `Listed by ${from}`;
+    const payload = payloadSchemas.profile_change.parse({
+      ...open.payload,
+      after: [...(open.payload.after as unknown[]), ...more],
+      ...(field === "categories" && { notes }),
+    }) as Record<string, unknown>;
+    // A list of more than one competitor's services no longer names one of them.
+    const mixed = field === "services" && (open.payload.from as { name?: string } | undefined)?.name !== from;
+    await ctx.db
+      .update(todos)
+      .set({
+        ...(mixed && {
+          title: "Add the services your competitors are known for, that you offer",
+          why: "Customers of the businesses you compete with name these services in their reviews, and your profile doesn't list them. Tick the ones you offer: each goes on your profile with a description that names the service and your city.",
+        }),
+        payload,
+        evidence: [
+          ...open.evidence,
+          `${from} adds ${list(more.map((x) => `“${typeof x === "string" ? x : (x as { label: string }).label}”`))}, asked for on its page.`,
+        ],
+      })
+      .where(eq(todos.id, open.id));
+  }
+  return open.id;
+}
+
+/** Stores a draft, or finds the to-do it already is, opening it again if it was dismissed or expired. */
+async function storeOrReopen(ctx: AppContext, orgId: string, locationId: string, d: Draft): Promise<string | null> {
+  await store(ctx, orgId, locationId, [d]);
+  const [row] = await ctx.db
+    .select({ id: todos.id, status: todos.status })
+    .from(todos)
+    .where(and(eq(todos.locationId, locationId), eq(todos.fingerprint, d.fingerprint)));
+  if (!row) return null;
+  if (row.status === "dismissed" || row.status === "expired")
+    await ctx.db.update(todos).set({ status: "open", decidedBy: null, decidedAt: null }).where(eq(todos.id, row.id));
+  return row.id;
 }

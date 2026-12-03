@@ -418,29 +418,47 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
   );
 }
 
+/**
+ * Every page's header, one rhythm everywhere: the way back (`crumbs`), then the title with its line of help directly
+ * under it, the page's controls at the top right (aligned with the title's top, whatever they hold underneath), then
+ * its tabs, and one gap to the content. `detail` is a page about one thing (a keyword, a business), whose title is
+ * smaller than a section's.
+ */
 export function PageHeader({
   title,
   sub,
   actions,
   crumbs,
+  tabs,
+  detail = false,
 }: {
   title: ReactNode;
   sub?: ReactNode;
   actions?: ReactNode;
   crumbs?: ReactNode;
+  tabs?: ReactNode;
+  detail?: boolean;
 }) {
   return (
-    <div className="mb-5">
-      {crumbs && <div className="mb-3 text-[13px] text-muted">{crumbs}</div>}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        {/* A long title (a question) wraps in the space the actions leave, rather than pushing them to a row of their own. */}
+    <header className="mb-8">
+      {crumbs && <div className="mb-2 text-[13px] text-muted">{crumbs}</div>}
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        {/* A long title (a question, a business) wraps in the space the actions leave, rather than pushing them to a row of their own. */}
         <div className="min-w-0 flex-1 basis-[20rem]">
-          <h1 className="font-serif text-[34px] leading-[1.1] tracking-[-0.02em] text-balance">{title}</h1>
-          {sub && <p className="mt-1.5 max-w-2xl text-[14px] text-muted">{sub}</p>}
+          <h1
+            className={cn(
+              "font-serif tracking-[-0.02em] text-balance",
+              detail ? "text-[28px] leading-[1.15]" : "text-[34px] leading-[1.1]",
+            )}
+          >
+            {title}
+          </h1>
+          {sub && <div className="mt-2 max-w-2xl text-[14px] text-muted">{sub}</div>}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex shrink-0 flex-wrap items-start gap-2">{actions}</div>}
       </div>
-    </div>
+      {tabs && <div className="mt-6">{tabs}</div>}
+    </header>
   );
 }
 

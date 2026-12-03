@@ -1,11 +1,13 @@
 // One business up close, for the drawer that opens from a Google Maps leaderboard: its profile (categories, website,
 // phone, claimed), how its rating and reviews moved over the last 90 days and when new reviews came in, and where it
-// stands on each of the Location's Maps keywords beside you. Everything is from the shared catalog and the
-// Location's own scans; nothing here calls a provider.
+// stands on each of the Location's Maps keywords beside you. From the shared catalog and the Location's own scans; the
+// business's full profile (every category, what its customers mention) is read once a month (place-details.ts).
 
 import { and, eq, gte, sql } from "drizzle-orm";
 import { notFound, type AppContext } from "@app/kernel";
 import { numbersOf } from "../catalog/places";
+import { placeFacts } from "../catalog/place-details";
+import { readProfile } from "../profile/service";
 import { getLocation } from "../locations/service";
 import { placeSnapshots, places } from "../schema";
 import { activeKeywords, latestScans, standingsOf } from "./latest";
@@ -23,8 +25,10 @@ const at = (on: string) => new Date(`${on}T12:00:00Z`);
 
 export async function placeInsight(ctx: AppContext, orgId: string, locationId: string, placeId: string) {
   const l = await getLocation(ctx, orgId, locationId);
-  const [p] = await ctx.db.select().from(places).where(eq(places.id, placeId));
-  if (!p) throw notFound("Business");
+  const [found] = await ctx.db.select().from(places).where(eq(places.id, placeId));
+  if (!found) throw notFound("Business");
+  const facts = (await placeFacts(ctx, l, [found.id], 1)).get(found.id);
+  const p = facts ? { ...found, categories: facts.categories, primaryCategory: facts.primaryCategory, topics: facts.topics } : found;
 
   const [numbers, snaps, kws, scans, mine] = await Promise.all([
     numbersOf(ctx.db, [p.id]),
@@ -38,6 +42,11 @@ export async function placeInsight(ctx: AppContext, orgId: string, locationId: s
     l.placeId ? ctx.db.select({ categories: places.categories }).from(places).where(eq(places.id, l.placeId)) : Promise.resolve([]),
   ]);
   const n = numbers.get(p.id);
+  // Your categories as Google has them now, when the profile is linked: what adding one would change.
+  const profile = await readProfile(ctx, l).catch(() => null);
+  const yours = profile
+    ? [profile.primaryCategory, ...profile.additionalCategories].filter((x): x is string => !!x)
+    : (mine[0]?.categories ?? []);
 
   // Reviews: the count each week, and the new ones each week (the rise from the week before; null until there are two).
   const reviewCount = weekly(
@@ -86,8 +95,12 @@ export async function placeInsight(ctx: AppContext, orgId: string, locationId: s
     name: p.name,
     category: p.primaryCategory,
     categories: p.categories,
+    /** What its customers mention in reviews, most mentioned first: ideas for services. */
+    topics: p.topics,
     /** Your own categories, so the page can show which of theirs you don't list. */
-    yourCategories: mine[0]?.categories ?? [],
+    yourCategories: yours,
+    /** Whether the Google Business Profile is linked, so the page can add categories to it. */
+    profileLinked: !!profile,
     address: p.address,
     website: p.domain,
     phone: p.phone,

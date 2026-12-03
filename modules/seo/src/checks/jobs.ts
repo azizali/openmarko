@@ -22,7 +22,7 @@ import { autoReply } from "../reviews/service";
 import { REVIEWS_NEW_JOB, watchReviews } from "../reviews/notices";
 import { syncReviews } from "../reviews/sync";
 import type { LocationRow } from "../locations/service";
-import { refreshReviewReplies } from "../todos/generate";
+import { generateTodos, refreshReviewReplies } from "../todos/generate";
 import { CHECK_JOB } from "../locations/service";
 import { collectCheck, dueChecks, pruneRaw } from "./collect";
 import { COLLECT_JOB, startCycle, type CycleScope } from "./cycle";
@@ -157,6 +157,22 @@ export const reviewsPollJob = (ctx: AppContext): JobDefinition => ({
   run: async (_data, { enqueue }) => {
     if (ctx.cfg.googleNotices) return;
     for (const l of await linkedLocations(ctx)) await enqueue(REVIEWS_NEW_JOB, { locationId: l.id }, { organizationId: l.organizationId });
+  },
+});
+
+/**
+ * The plays over the latest results, once a day, for every active business: a play added or changed reaches each one
+ * within a day, without waiting for its next check or paying for one. Each check cycle runs them too, when it ends.
+ */
+export const playsDailyJob = (ctx: AppContext): JobDefinition => ({
+  name: "seo.plays-daily",
+  cron: "30 7 * * *",
+  run: async () => {
+    const active = await ctx.db.select().from(locations).where(eq(locations.status, "active"));
+    for (const l of active) {
+      if (!(await featureOn(ctx, l.organizationId, FEATURE))) continue;
+      await generateTodos(ctx, l.organizationId, l.id).catch((err) => console.error(`seo.plays-daily ${l.id}:`, err));
+    }
   },
 });
 

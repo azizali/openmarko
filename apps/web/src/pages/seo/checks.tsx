@@ -31,7 +31,10 @@ const shortNames: Record<CheckKind, string> = { maps: "Maps", organic: "Search",
 
 /** A page with a Check now: Search's pages, and the dashboard. */
 export type ChecksView = SeoTab | "dashboard";
-/** What each page shows, so what its Check now checks. The To-do list and Settings show no results of their own. */
+/**
+ * What each page shows, so what its Check now checks. The To-do list and Plays show what every check finds (each
+ * cycle ends by running the plays), so theirs checks everything. Settings, the profile and reviews have none.
+ */
 export const kindsOf: Record<ChecksView, CheckKind[]> = {
   dashboard: rankingKinds,
   competitors: rankingKinds,
@@ -39,8 +42,8 @@ export const kindsOf: Record<ChecksView, CheckKind[]> = {
   keywords: ["organic"],
   ai: ["ai"],
   "site-audit": ["audit"],
-  plan: [],
-  plays: [],
+  plan: everyKind,
+  plays: everyKind,
   profile: [],
   reviews: [],
   settings: [],
@@ -162,7 +165,7 @@ const clock = (d: string | Date) =>
 const list = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 /** Under Check now: when the page's data was last checked, and what's checking now. Quiet unless something's running. */
-export function CheckLine({ tab, className }: { tab: ChecksView; className?: string }) {
+function CheckLine({ tab, className }: { tab: ChecksView; className?: string }) {
   const { status, starting } = use(ChecksContext);
   const [open, setOpen] = useState(false);
   const kinds = kindsOf[tab];
@@ -227,6 +230,25 @@ export function CheckLine({ tab, className }: { tab: ChecksView; className?: str
 }
 
 /** Check now: checks this page's kinds, offering the others. Disabled while all of this page's kinds are running. */
+/**
+ * A page's check controls, always together: Check now (for what the page shows, `kindsOf`), with when it was last
+ * checked, or what is checking now, right under it. `before` sits on the button's row (the Location switcher, a page's
+ * own buttons). Every page header uses this, so no page gets the button without the line, or the line out of place;
+ * on a page with nothing to check only `before` shows.
+ */
+export function CheckNow({ view, before }: { view: ChecksView; before?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2 sm:items-end">
+      <div className="flex flex-wrap items-center gap-2">
+        {before}
+        <CheckNowButton tab={view} />
+      </div>
+      <CheckLine tab={view} className="sm:justify-end" />
+    </div>
+  );
+}
+
+/** Check now on its own, for a prompt inside a page (Key pages' "audit again"). A page header uses CheckNow. */
 export function CheckNowButton({ tab }: { tab: ChecksView }) {
   const { status, starting } = use(ChecksContext);
   const { can } = useSeo();

@@ -33,12 +33,80 @@ export type Play = {
   /** What the play reads to decide, in the customer's words: the signal it watches. */
   watches: string | null;
   /** The Auto-apply action that lets it act on its own, when it can (see the web app's autoApply.tsx). */
-  auto: "seo.publish" | "seo.reply" | null;
+  auto: "seo.track" | "seo.publish" | "seo.reply" | null;
   /** What the page says when the play looked and found nothing to do. */
   idle: string | null;
+  /** What it adds is ticked by the owner before it goes out (ADR 0044): never one click, never on its own. */
+  picks?: true;
 };
 
 export const plays: Play[] = [
+  // The rules that were here before the plays: each is a play too, so every to-do belongs to one.
+  {
+    id: "track-searches",
+    title: "Track what people search to find you",
+    summary:
+      "Track the searches people already find your profile with, and the ones the strongest competitor's website ranks for, so you see where you stand on each.",
+    helps: "keywords",
+    via: "todo",
+    kind: "track_keyword",
+    rule: "keywordRule",
+    status: "built",
+    remaining: null,
+    needs: null,
+    applies: "app",
+    watches: "The searches that show your profile, and what the strongest competitor ranks for",
+    auto: "seo.track",
+    idle: "Every search that finds your profile is tracked, and the competitor's had nothing new this month.",
+  },
+  {
+    id: "track-questions",
+    title: "Track what people ask AI assistants",
+    summary: "Ask the AI assistants the questions Google shows people asking about your keywords, to see whether they name you.",
+    helps: "ai",
+    via: "todo",
+    kind: "track_question",
+    rule: "questionRule",
+    status: "built",
+    remaining: null,
+    needs: null,
+    applies: "app",
+    watches: "The questions Google shows people asking about your keywords",
+    auto: "seo.track",
+    idle: "Every question Google shows for your keywords is already asked.",
+  },
+  {
+    id: "get-listed",
+    title: "Get listed where AI assistants look",
+    summary: "Get listed on the directories AI assistants keep citing when they recommend businesses like yours.",
+    helps: "ai",
+    via: "todo",
+    kind: "listing",
+    rule: "listingRule",
+    status: "built",
+    remaining: null,
+    needs: null,
+    applies: "none",
+    watches: "The sites AI answers cite when they name businesses like yours",
+    auto: null,
+    idle: "No directory keeps coming up in AI answers that you're missing from.",
+  },
+  {
+    id: "fix-website",
+    title: "Fix what holds your website back",
+    summary: "Fix the errors and warnings the site audit finds, one kind of issue at a time, with the steps and what to paste.",
+    helps: "keywords",
+    via: "todo",
+    kind: "site_fix",
+    rule: "siteRule",
+    status: "built",
+    remaining: null,
+    needs: "site_audit",
+    applies: "website",
+    watches: "Every page of your website, at each site audit",
+    auto: null,
+    idle: "The latest site audit found no errors or warnings.",
+  },
   {
     id: "steal-categories",
     title: "Use the categories your competitors use",
@@ -48,11 +116,12 @@ export const plays: Play[] = [
     via: "todo",
     kind: "profile_change",
     rule: "categoriesRule",
+    picks: true,
     status: "built",
     remaining: null,
     needs: "map_scan",
     applies: "google",
-    watches: "The categories of the top three businesses on your map",
+    watches: "The top 3 on your map",
     // You tick which categories describe the business, so Auto-apply never adds them on its own (ADR 0044).
     auto: null,
     idle: "Neither the business first on your map nor two of the top three list a category you are missing.",
@@ -66,11 +135,12 @@ export const plays: Play[] = [
     via: "todo",
     kind: "profile_change",
     rule: "servicesRule",
+    picks: true,
     status: "built",
     remaining: null,
     needs: "profile",
     applies: "google",
-    watches: "Your services, and what customers of the business first on your map praise",
+    watches: "Your services, and the leader's reviews",
     auto: "seo.publish",
     idle: "Every service you entered is already listed on your profile.",
   },
@@ -86,7 +156,7 @@ export const plays: Play[] = [
     remaining: null,
     needs: "profile",
     applies: "google",
-    watches: "Your profile description, for your services and city",
+    watches: "Your profile description",
     auto: "seo.publish",
     idle: "Your description is long enough and names your services.",
   },
@@ -103,7 +173,7 @@ export const plays: Play[] = [
     remaining: "Attach a photo from a real job, name one area, and draft case-study posts.",
     needs: "profile",
     applies: "google",
-    watches: "When you last posted on your profile",
+    watches: "Your last post",
     auto: "seo.publish",
     idle: "You posted in the last 28 days.",
   },
@@ -120,7 +190,7 @@ export const plays: Play[] = [
     remaining: null,
     needs: "profile",
     applies: "google",
-    watches: "Your newest Google reviews, for any without a reply",
+    watches: "Your newest reviews",
     auto: "seo.reply",
     idle: "Every one of your newest reviews has a reply.",
   },
@@ -150,6 +220,7 @@ export const plays: Play[] = [
     via: "todo",
     kind: "track_keyword",
     rule: "emergencyRule",
+    picks: true,
     status: "built",
     remaining: null,
     needs: "profile",
@@ -171,7 +242,7 @@ export const plays: Play[] = [
     remaining: "Pick the linking pages by Search Console clicks; today they come from the site crawl.",
     needs: "site_audit",
     applies: "website",
-    watches: "Your key pages, and every page that links to them",
+    watches: "Links to your key pages",
     auto: null,
     idle: "Every key page already has links from the pages about its keywords.",
   },
@@ -259,13 +330,17 @@ export const plays: Play[] = [
 ];
 
 /**
- * Which play made a To-do, read from its kind (and, for a profile change, the field it changes). Null for the
- * rules that track and fix rather than come from a play: a keyword or question to track, a directory to get listed in,
- * a site fix. To-dos don't store their play, so adding one never needs a migration.
+ * Which play made a To-do, read from its kind (and, for a profile change, the field it changes; for an emergency
+ * search, `for`). Every kind has one, so the To-do list can group by play. To-dos don't store their play, so adding
+ * one never needs a migration.
  */
 export function playOf(kind: string, payload: unknown): string | null {
   if ((payload as { for?: string } | null)?.for === "emergency") return "emergency-keywords";
   if (kind === "post") return "google-posts";
+  if (kind === "listing") return "get-listed";
+  if (kind === "site_fix") return "fix-website";
+  if (kind === "track_keyword") return "track-searches";
+  if (kind === "track_question") return "track-questions";
   if (kind === "add_link") return "internal-links";
   if (kind === "review_replies") return "review-replies";
   if (kind !== "profile_change") return null;

@@ -9,12 +9,12 @@
 import { createContext, lazy, use, useEffect, useMemo, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChevronRight, MapPin } from "lucide-react";
-import { Select, cn, type Crumb } from "../../components/ui";
+import { PageHeader, Select, cn, type Crumb } from "../../components/ui";
 import { LoadError } from "../../components/Feedback";
 import { useLoad } from "../../lib/useLoad";
 import { useOrg, useSession } from "../../lib/session";
 import { locationApi, seoApi, type LocationView } from "./api";
-import { CheckLine, CheckNowButton, ChecksProvider, kindsOf, useAfterCheck } from "./checks";
+import { CheckNow, ChecksProvider, kindsOf, useAfterCheck } from "./checks";
 import { remember, remembered } from "./remember";
 
 const pages = {
@@ -51,7 +51,7 @@ const sections: { label: string; tabs: { tab: SeoTab; label: string }[] }[] = [
     label: "To-do",
     tabs: [
       { tab: "plan", label: "To-do list" },
-      { tab: "plays", label: "By play" },
+      { tab: "plays", label: "Plays" },
     ],
   },
 ];
@@ -169,8 +169,9 @@ export function LocationSwitcher() {
 
 /**
  * A page's header: the page's name (a deep page's own name, under "Google Maps ›" as the way back; a page further down
- * adds the steps between, "Google Maps › dentist ›"), the Location switcher, the page's own buttons and Check now, then
- * the page's line. The To-do list and Plays share the heading "To-do" with the two as tabs under it. Check now's
+ * adds the steps between, "Google Maps › dentist ›") with the page's line under it, the Location switcher, the page's
+ * own buttons and Check now at the top right, then the To-do list and Plays as tabs under their shared heading "To-do".
+ * It is the app's PageHeader, so every page has the same rhythm. Check now's
  * caption says when the data was last checked (checks.tsx). `trail` is the steps below the page, ending with this page.
  */
 export function SeoHeader({
@@ -207,60 +208,60 @@ export function SeoHeader({
   // The way back up from a deep page: its list first ("Google Maps ›"), then the steps between it and this page.
   const back: Crumb[] = deep ? [{ label: tabNames[tab], to: href(`/seo/${tab}`) }, ...trail.slice(0, -1)] : [];
   return (
-    <div className="mb-7">
-      {back.length > 0 && (
-        <nav aria-label="Back" className="mb-2 flex flex-wrap items-center gap-1 text-[13px] text-muted">
-          {back.map((c, i) => (
-            <span key={i} className="flex min-w-0 items-center gap-1">
-              {c.to ? (
-                <Link to={c.to} className="truncate underline-offset-2 hover:text-fg hover:underline">
-                  {c.label}
-                </Link>
-              ) : (
-                <span className="truncate">{c.label}</span>
-              )}
-              <ChevronRight size={13} className="shrink-0 text-subtle" aria-hidden />
-            </span>
-          ))}
-        </nav>
-      )}
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <h1
-          className={cn(
-            "min-w-0 font-serif tracking-[-0.02em] text-balance",
-            deep ? "text-[28px] leading-[1.15]" : "text-[34px] leading-[1.1]",
-          )}
-        >
-          {deep ? title : (section?.label ?? title ?? tabNames[tab])}
-        </h1>
-        <div className="flex flex-wrap items-center gap-2">
-          {switcher && <LocationSwitcher />}
-          {actions}
-          <CheckNowButton tab={tab} />
-        </div>
-      </div>
-      {section && !deep && (
-        <nav aria-label={section.label} className="mt-5 flex gap-6 overflow-x-auto border-b border-line">
-          {section.tabs.map((t) => (
-            <Link
-              key={t.tab}
-              to={href(`/seo/${t.tab}`)}
-              aria-current={t.tab === tab ? "page" : undefined}
-              className={cn(
-                "-mb-px border-b-2 pb-2.5 text-[14px] whitespace-nowrap transition-colors",
-                t.tab === tab ? "border-ink font-medium text-fg" : "border-transparent text-muted hover:text-fg",
-              )}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </nav>
-      )}
-      <div className={cn("flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2", section && !deep ? "mt-4" : "mt-2")}>
-        {line && <p className="max-w-2xl min-w-0 flex-1 basis-[20rem] text-[14px] text-muted">{line}</p>}
-        <CheckLine tab={tab} className="sm:justify-end" />
-      </div>
-    </div>
+    <PageHeader
+      detail={deep}
+      title={deep ? title : (section?.label ?? title ?? tabNames[tab])}
+      sub={line || undefined}
+      crumbs={
+        back.length > 0 && (
+          <nav aria-label="Back" className="flex flex-wrap items-center gap-1">
+            {back.map((c, i) => (
+              <span key={i} className="flex min-w-0 items-center gap-1">
+                {c.to ? (
+                  <Link to={c.to} className="truncate underline-offset-2 hover:text-fg hover:underline">
+                    {c.label}
+                  </Link>
+                ) : (
+                  <span className="truncate">{c.label}</span>
+                )}
+                <ChevronRight size={13} className="shrink-0 text-subtle" aria-hidden />
+              </span>
+            ))}
+          </nav>
+        )
+      }
+      actions={
+        <CheckNow
+          view={tab}
+          before={
+            <>
+              {switcher && <LocationSwitcher />}
+              {actions}
+            </>
+          }
+        />
+      }
+      tabs={
+        section &&
+        !deep && (
+          <nav aria-label={section.label} className="flex gap-6 overflow-x-auto border-b border-line">
+            {section.tabs.map((t) => (
+              <Link
+                key={t.tab}
+                to={href(`/seo/${t.tab}`)}
+                aria-current={t.tab === tab ? "page" : undefined}
+                className={cn(
+                  "-mb-px border-b-2 pb-2.5 text-[14px] whitespace-nowrap transition-colors",
+                  t.tab === tab ? "border-ink font-medium text-fg" : "border-transparent text-muted hover:text-fg",
+                )}
+              >
+                {t.label}
+              </Link>
+            ))}
+          </nav>
+        )
+      }
+    />
   );
 }
 

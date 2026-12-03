@@ -91,7 +91,8 @@ const kinds: Record<string, { label: string; action: string; done: string; how: 
 };
 export const kindOf = (s: Todo) => kinds[s.kind] ?? kinds.listing!;
 
-const list = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+/** "a, b and c". */
+export const list = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 /** "Google Maps and AI answers": every check an action should move. */
 export const helpsLine = (s: Todo) => list(s.helpsAll.map((h) => helpsNames[h as Helps] ?? h));
 
@@ -401,7 +402,7 @@ function TodoCard({
               </span>
               Helps {helpsLine(s)}
             </span>
-            <span>{k.how}</span>
+            <span>{choices ? "You tick, we send it to Google" : k.how}</span>
             {!applied && s.kind !== "review_replies" && <span className="ml-auto">{toggle}</span>}
           </div>
           {panel}

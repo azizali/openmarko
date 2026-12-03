@@ -12,7 +12,7 @@ import { addMember } from "@app/organizations";
 import { adminSession, composedApp, createTestDb, ownerSession, requester, userSession, type Session, type TestDb } from "@app/testkit";
 import { collectCheck, COLLECT_JOB, CHECK_JOB, dueChecks, getLocation, startCycle, generateTodos } from "../src";
 import { syncReviews } from "../src/reviews/sync";
-import { reviewsNewJob, reviewsPollJob } from "../src/checks/jobs";
+import { playsDailyJob, reviewsNewJob, reviewsPollJob } from "../src/checks/jobs";
 import { REVIEWS_NEW_JOB } from "../src/reviews/notices";
 import { syncProfileMetrics } from "../src/profile/service";
 import { AUTO_STARS, REPLY_ACTION, autoReply } from "../src/reviews/service";
@@ -570,6 +570,52 @@ describe("todos", () => {
     expect((await call("POST", `${base(owner)}/todos/${cats.id}/undo`, { headers: owner.headers })).status).toBe(200);
   });
 
+  test("plays run daily over the latest results, and a competitor's page makes its categories and services a to-do to tick", async () => {
+    const loc = `${base(owner)}/locations/${locationId}`;
+    const checksBefore = (await t.ctx.db.select().from(checks).where(eq(checks.locationId, locationId))).length;
+    // The daily run: the plays over the latest results, with no new check.
+    await playsDailyJob(t.ctx).run({}, { enqueue: async () => {} } as never);
+    expect((await t.ctx.db.select().from(checks).where(eq(checks.locationId, locationId))).length).toBe(checksBefore);
+    const playsNow = (await call("GET", `${loc}/plays`, { headers: owner.headers })).body;
+    expect(playsNow.find((p: { id: string }) => p.id === "steal-categories")).toMatchObject({ picks: true });
+
+    // A competitor that isn't first on the map: its page reads its full profile and offers what it has.
+    const rivals = await t.ctx.db
+      .select()
+      .from(places)
+      .where(sql`${places.name} <> 'Maple & Main Dental'`);
+    const other = rivals.find((r) => r.name === "Downtown Austin Dental")!;
+    const page = (await call("GET", `${loc}/places/${other.id}`, { headers: owner.headers })).body;
+    expect(page.topics.length).toBeGreaterThan(0);
+    const cats = (await call("GET", `${loc}/todos`, { headers: owner.headers })).body.open.find(
+      (x: { payload: { field?: string; from?: unknown } }) => x.payload.field === "categories" && !!x.payload.from,
+    );
+    const made = await call("POST", `${loc}/places/${other.id}/suggest`, { headers: owner.headers });
+    expect(made.status).toBe(200);
+    // Its categories join the open list to tick, not a second one.
+    expect(made.body.categories).toBe(cats.id);
+    const open = (await call("GET", `${loc}/todos`, { headers: owner.headers })).body.open;
+    const joined = open.find((x: { id: string }) => x.id === cats.id);
+    expect(joined.payload.after.length).toBeGreaterThanOrEqual(cats.payload.after.length);
+    expect(
+      open.filter((x: { payload: { field?: string; from?: unknown } }) => x.payload.field === "categories" && !!x.payload.from),
+    ).toHaveLength(1);
+    // With none open, asking makes one, and opens it again after a "Not now".
+    await call("POST", `${base(owner)}/todos/${cats.id}/dismiss`, { headers: owner.headers });
+    const own = await call("POST", `${loc}/places/${other.id}/suggest`, { headers: owner.headers });
+    const id = own.body.categories;
+    expect(id).toBeTruthy();
+    await call("POST", `${base(owner)}/todos/${id}/dismiss`, { headers: owner.headers });
+    const again = await call("POST", `${loc}/places/${other.id}/suggest`, { headers: owner.headers });
+    expect(again.body.categories).toBe(id);
+    const after = (await call("GET", `${loc}/todos`, { headers: owner.headers })).body.open;
+    const back = after.find((x: { id: string }) => x.id === id);
+    expect(back.evidence[0]).toContain("asked for on its page");
+    // Put the map's own list back for the tests after.
+    await call("POST", `${base(owner)}/todos/${id}/dismiss`, { headers: owner.headers });
+    await t.ctx.db.update(todos).set({ status: "open", decidedAt: null, decidedBy: null }).where(eq(todos.id, cats.id));
+  });
+
   test("emergency searches: the ones nobody tracks are tracked, and emergency services offered to tick while the profile doesn't say so", async () => {
     const todosUrl = `${base(owner)}/locations/${locationId}/todos`;
     await generateTodos(t.ctx, owner.orgId, locationId);
@@ -608,14 +654,16 @@ describe("todos", () => {
     const todosUrl = `${base(owner)}/locations/${locationId}/todos`;
     const fromRival = async () =>
       (await call("GET", todosUrl, { headers: owner.headers })).body.open.find(
-        (x: { kind: string; payload: { field: string; from?: unknown } }) =>
-          x.kind === "profile_change" && x.payload.field === "services" && !!x.payload.from,
+        // The one the rules made from the business first on the map, not one asked for on a competitor's page.
+        (x: { kind: string; evidence: string[]; payload: { field: string; from?: unknown } }) =>
+          x.kind === "profile_change" && x.payload.field === "services" && !!x.payload.from && !x.evidence[0]!.includes("asked for"),
       );
     await generateTodos(t.ctx, owner.orgId, locationId);
     const change = await fromRival();
     expect(change).toBeDefined();
     expect(change.payload.from.name).toBeTruthy();
-    expect(change.title).toContain(change.payload.from.name);
+    // Named after its competitor, or after "your competitors" once another's services joined it.
+    expect(change.title).toMatch(new RegExp(`${change.payload.from.name}|your competitors`));
     const offered = change.payload.after.slice(change.payload.before.length).map((x: { label: string; description: string }) => x.label);
     expect(offered.length).toBeGreaterThan(0);
     // Plain wording without a model: a service a day of the week or a feeling isn't offered.
@@ -628,7 +676,8 @@ describe("todos", () => {
     // The same topics make no second to-do.
     await generateTodos(t.ctx, owner.orgId, locationId);
     const again = (await call("GET", todosUrl, { headers: owner.headers })).body.open.filter(
-      (x: { payload: { field: string; from?: unknown } }) => x.payload.field === "services" && !!x.payload.from,
+      (x: { payload: { field: string; from?: { placeId: string } } }) =>
+        x.payload.field === "services" && x.payload.from?.placeId === change.payload.from.placeId,
     );
     expect(again).toHaveLength(1);
 

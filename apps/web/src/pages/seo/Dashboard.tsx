@@ -17,7 +17,7 @@ import { useSession } from "../../lib/session";
 import { locationApi, seoApi, type Overview, type Todo, type Todos } from "./api";
 import { Change, CheckIcon, GridThumb, type CheckId } from "./parts";
 import { connectGoogle } from "./fields";
-import { CheckLine, CheckNowButton, kindsOf, useAfterCheck, useCheckStatus, type CheckKind } from "./checks";
+import { CheckNow, kindsOf, useAfterCheck, useCheckStatus, type CheckKind } from "./checks";
 import { ProfileResults } from "./ProfileResults";
 import { TodoRow } from "./actions";
 import { Proof } from "./proof";
@@ -82,15 +82,8 @@ function Standing() {
     <>
       <PageHeader
         title="Dashboard"
-        actions={
-          <div className="flex flex-col gap-2 sm:items-end">
-            <div className="flex flex-wrap items-center gap-2">
-              <LocationSwitcher />
-              <CheckNowButton tab="dashboard" />
-            </div>
-            <CheckLine tab="dashboard" className="sm:justify-end" />
-          </div>
-        }
+        sub={`How ${location.name} shows up on Google and in AI answers, and what to do next.`}
+        actions={<CheckNow view="dashboard" before={<LocationSwitcher />} />}
       />
       {overview.error ? (
         <LoadError what="where you stand">{overview.error}</LoadError>
