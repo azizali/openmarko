@@ -271,6 +271,8 @@ export async function playsFor(ctx: AppContext, orgId: string, locationId: strin
         ? { idle: "You said you don't take emergency work, so nothing about it is suggested. Change that in Settings." }
         : {}),
       checkedAt,
+      // A setup step: whether the owner has done it. Only the Analytics link is one today.
+      step: p.via === "setup" ? { done: p.id === "analytics-link" && !!l.analyticsLinkedAt } : null,
     };
   });
 }

@@ -9,6 +9,8 @@ What changed while building (2026-11-22):
   is no `next_check_at`. Each cycle of checks is one automation Run; its cost is the sum of its provider calls.
 - `locations.takes_emergencies` (nullable boolean) is the owner's answer to whether the business takes emergency or same-day
   work: null until answered, and only true lets emergency searches, services and categories be suggested (ADR 0046).
+- `locations.analytics_linked_at` is when the owner closed the step that links the profile to Google Analytics (linked
+  it, or doesn't use Analytics). Google has no API to make or read that link, so it's the owner's word.
 - `locations` also keeps `city`, `country_code`, `services` (keyword and question ideas come from them) and `engines` (the
   AI assistants its questions are asked of). `check_every` is `daily`, `weekly` or `monthly`.
 - `keyword_metrics` is keyed by `country_code` (two letters) rather than a provider location code.
@@ -180,6 +182,7 @@ erDiagram
         text check_every "daily | weekly | monthly"
         uuid gbp_connection_id FK "integrations.connections"
         text gbp_location_name "locations/123..."
+        timestamptz analytics_linked_at "the Analytics step closed"
         text created_by
         timestamptz created_at
     }

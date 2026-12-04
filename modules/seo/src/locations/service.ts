@@ -40,6 +40,8 @@ export type LocationView = {
   profileLinked: boolean;
   /** Google's name for the linked profile (`accounts/1/locations/2`), to look its title up. Null when not linked. */
   profileName: string | null;
+  /** The owner closed the step that links the profile to Google Analytics (the analytics-link play). */
+  analyticsLinked: boolean;
   createdAt: Date;
 };
 
@@ -66,6 +68,7 @@ const view = (l: LocationRow, domain: string | null, googlePlaceId: string | nul
   googlePlaceId,
   profileLinked: !!l.gbpLocationName,
   profileName: l.gbpLocationName,
+  analyticsLinked: !!l.analyticsLinkedAt,
   createdAt: l.createdAt,
 });
 
@@ -183,6 +186,8 @@ export type LocationChange = {
   categories?: string[];
   cities?: string[];
   takesEmergencies?: boolean;
+  /** True closes the Analytics step (linked, or not used); false opens it again. */
+  analyticsLinked?: boolean;
   gridSize?: number;
   gridRadiusM?: number;
   checkEvery?: CheckEvery;
@@ -212,6 +217,7 @@ export async function updateLocation(ctx: AppContext, orgId: string, by: string 
         ...(change.categories !== undefined ? { categories: cleanList(change.categories).slice(0, 10) } : {}),
         ...(change.cities !== undefined ? { cities: cleanList(change.cities).slice(0, 10) } : {}),
         ...(change.takesEmergencies !== undefined ? { takesEmergencies: change.takesEmergencies } : {}),
+        ...(change.analyticsLinked !== undefined ? { analyticsLinkedAt: change.analyticsLinked ? new Date() : null } : {}),
         ...(change.gridSize !== undefined ? { gridSize: change.gridSize } : {}),
         ...(change.gridRadiusM !== undefined ? { gridRadiusM: change.gridRadiusM } : {}),
         ...(change.checkEvery !== undefined ? { checkEvery: change.checkEvery } : {}),

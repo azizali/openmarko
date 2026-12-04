@@ -22,7 +22,7 @@ post, `Not now`, Details with before and after, Undo), and what it did in the la
 badge (`All clear`, `Done`); one that can't look yet says what it needs (`needs`: the linked profile, a map check or a
 site audit) with a button to get it. Planned plays close the page under **Coming next**, by title.
 `GET .../locations/:locationId/plays` returns all of this: `openTodos`, `doneTodos`, `blocked` and `checkedAt` beside
-the counts.
+the counts, and `step` (`{ done }`) for a setup play. A setup play still to do shows `To do` and opens its steps.
 
 `applies` says who makes the change. `google`: the app does, when the button is pressed, through the profile, and Undo
 puts it back. `website`: the customer does, because the app has no way to edit their site; the To-do lists the pages
@@ -56,8 +56,7 @@ Status: **built** works end to end, **partial** works but leaves out part of it,
 | Link pages that get visitors to the pages that earn | Google search | partial | `linkRule` from the Key pages and the crawl. Left: choose the linking pages by Search Console clicks. |
 | Fill the gaps your competitors left | Google search | planned | An assistant Tool that compares the top three pages with yours, then interviews the owner for what they missed. |
 | Get the links your competitors have | Google search | planned | Needs a backlinks provider. A by-hand To-do per link, with a check that it isn't nofollow. |
-| Link Google Analytics to your profile | Maps | planned | A step on the Dashboard's list of what to connect. |
-| Put your main service in your business name | Maps | planned | A hint where a Location is named in onboarding. |
+| Link Google Analytics to your profile | Maps | built | A setup step, not a To-do: it doesn't move calls, so it doesn't compete with those that do. Once the profile is linked, the Dashboard shows a row with the clicks to make in Analytics (Admin, Product links, Google Business Profile links), and Plays opens the same steps. Google offers no way to make or see the link, so the owner closes it ("I've linked it" or "I don't use Analytics", `locations.analytics_linked_at`). |
 | How Google ranks you: anchors, body, clicks | Google search | planned | Help text. |
 
 The rules that were already here, for tracking and fixing rather than from a play, are in the table in the

@@ -2,8 +2,9 @@
 // Under the title, how many plays are working on this business. Then each play, grouped by what it moves, as one line: what it watches, the play,
 // who makes the change (on its own, one click, you tick, or you on your website) and where it stands. A play with
 // changes shows them open, with their buttons; one with none says what it looked at and when. What it did in the last
-// 30 days is under it with Undo. One that can't look yet says what it needs. Plays not built yet close the page by
-// title. The plays run when each check finishes (Check now, top right) and once a day.
+// 30 days is under it with Undo. One that can't look yet says what it needs. A setup step (linking Analytics) opens its
+// steps until it's done. Plays not built yet close the page by title. The plays run when each check finishes (Check
+// now, top right) and once a day.
 import { Link } from "react-router";
 import { useState } from "react";
 import { ArrowRight, ChevronDown } from "lucide-react";
@@ -13,6 +14,7 @@ import { fmtDate } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, type Plays } from "./api";
 import { ActionList, DoneList } from "./actions";
+import { AnalyticsSteps } from "./AnalyticsStep";
 import { useAutoApply, withDefaults, type Levels } from "./autoApply";
 import { CheckIcon } from "./parts";
 import { SeoHeader, useSeo, useSeoHref, useSeoNavigate } from "./Seo";
@@ -59,6 +61,7 @@ const modeLabel: Record<Mode, { text: string; dot: string }> = {
 function standing(play: Play): { tone: "good" | "warn" | "accent" | "neutral"; label: string } {
   if (play.blocked) return { tone: "warn", label: "Needs setup" };
   if (play.off) return { tone: "neutral", label: "Off" };
+  if (play.step) return play.step.done ? { tone: "good", label: "Done" } : { tone: "accent", label: "To do" };
   if (play.open > 0) return { tone: "accent", label: `${play.open} ready` };
   return { tone: "good", label: play.done > 0 ? "Done" : "All clear" };
 }
@@ -78,6 +81,8 @@ function PlayCard({ play, levels, reload }: { play: Play; levels: Levels; reload
   const mode = modeOf(play, levels);
   const badge = standing(play);
   const changes = play.open + play.doneTodos.length;
+  // A setup step still to do opens its steps, for someone who can make it.
+  const steps = !need && !!play.step && !play.step.done && can("manage");
   const panelId = `play-${play.id}`;
   return (
     <Card pad={false} className="overflow-hidden">
@@ -113,8 +118,8 @@ function PlayCard({ play, levels, reload }: { play: Play; levels: Levels; reload
               {/* Nothing to do: say what it looked at and when, so "All clear" means something. */}
               {!need && play.open === 0 && (
                 <p className="mt-1 max-w-[66ch] text-[12.5px] text-muted">
-                  {play.idle ?? "It found nothing to change."}
-                  {play.checkedAt && ` Looked ${fmtDate(play.checkedAt)}.`}
+                  {play.step && !play.step.done ? play.summary : (play.idle ?? "It found nothing to change.")}
+                  {play.rule && play.checkedAt && ` Looked ${fmtDate(play.checkedAt)}.`}
                 </p>
               )}
             </div>
@@ -122,6 +127,12 @@ function PlayCard({ play, levels, reload }: { play: Play; levels: Levels; reload
             {need && (play.blocked === "map_scan" || play.blocked === "site_audit" || can("manage")) && (
               <Button size="sm" onClick={() => go(need.to)}>
                 {need.button}
+              </Button>
+            )}
+            {steps && (
+              <Button size="sm" variant="ghost" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((o) => !o)}>
+                {open ? "Hide" : "Show me how"}
+                <ChevronDown size={14} className={cn("transition-transform", open && "rotate-180")} aria-hidden />
               </Button>
             )}
             {!need && changes > 0 && (
@@ -132,7 +143,12 @@ function PlayCard({ play, levels, reload }: { play: Play; levels: Levels; reload
             )}
           </div>
         </div>
-        {open && !need && (
+        {open && steps && (
+          <div id={panelId} className="anim-fade border-t border-line px-4 pt-4 pb-5 sm:px-5">
+            <AnalyticsSteps onClosed={reload} />
+          </div>
+        )}
+        {open && !need && !steps && (
           <div id={panelId} className="anim-fade border-t border-line px-4 pt-4 pb-5 sm:px-5">
             <p className="mb-4 max-w-[66ch] text-[13px] text-muted">{play.summary}</p>
             {(play.open > 0 || touched) && (

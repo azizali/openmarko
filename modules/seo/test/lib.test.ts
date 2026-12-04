@@ -107,7 +107,8 @@ describe("plays", () => {
     for (const p of plays) {
       if (p.rule) expect(source).toContain(`function ${p.rule}(`);
       if (p.status !== "built") expect(p.remaining).toBeTruthy();
-      if (p.status === "built") expect(p.rule).toBeTruthy();
+      // A built play that makes To-dos has a rule; a setup step or a tip doesn't.
+      if (p.status === "built" && p.via === "todo") expect(p.rule).toBeTruthy();
       // A play that makes To-dos says what it needs and what it says when it finds nothing.
       if (p.rule) expect(p.idle).toBeTruthy();
       if (p.status === "planned") expect(p.applies).toBe("none");

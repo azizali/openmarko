@@ -162,6 +162,13 @@
       "when": 1796345261537,
       "tag": "0022_overrated_moon_knight",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796345693593,
+      "tag": "0023_dashing_wraith",
+      "breakpoints": true
     }
   ]
 }

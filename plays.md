@@ -244,7 +244,9 @@ The customer never has to learn "plays". Plays are how we make to-dos; they see 
 | 9 | **Backlink gap vs competitors** (plays 4b, 8), follow links only, local directories first | Authority, the slow lever | Planned; needs a backlinks provider |
 | 10 | **Better content interview** (play 6) | Unique content competitors lack | Planned |
 
-Fold into help text, not features: business name (play 9), ranking factors ABC (play 5), linking Analytics (play 2, one setup step).
+Fold into help text, not features: ranking factors ABC (play 5), linking Analytics (play 2, ✅ one setup step on the Dashboard).
+
+Left out: business name (play 9). Everyone who sets up already has a named profile, and renaming it on Google can trigger re-verification or a suspension for keyword stuffing. It only helps someone naming a new business, who isn't using the app.
 
 ### Later: ask for reviews, with notifications
 
