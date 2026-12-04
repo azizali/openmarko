@@ -211,8 +211,6 @@ export function seoRoutes(ctx: AppContext) {
             cities: t.Optional(t.Array(t.String({ maxLength: 120 }), { maxItems: 10 })),
             /** Whether the business takes emergency or same-day work: the emergency play runs only on a yes. */
             takesEmergencies: t.Optional(t.Boolean()),
-            /** The owner linked the profile to Google Analytics (or doesn't use it): the Dashboard's step closes. */
-            analyticsLinked: t.Optional(t.Boolean()),
             gridSize: t.Optional(t.Number()),
             gridRadiusM: t.Optional(t.Number()),
             checkEvery: t.Optional(every),

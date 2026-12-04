@@ -13,8 +13,6 @@ What changed while building (2026-11-22):
   Location on it; `search_synced_at` is when its numbers last came in. `site_search_pages` (clicks, views and position
   per page) and `site_search_queries` (the most clicked searches per page) hold the last 28 days Google has numbers
   for, replaced whole each day (ADR 0047).
-- `locations.analytics_linked_at` is when the owner closed the step that links the profile to Google Analytics (linked
-  it, or doesn't use Analytics). Google has no API to make or read that link, so it's the owner's word.
 - `locations` also keeps `city`, `country_code`, `services` (keyword and question ideas come from them) and `engines` (the
   AI assistants its questions are asked of). `check_every` is `daily`, `weekly` or `monthly`.
 - `keyword_metrics` is keyed by `country_code` (two letters) rather than a provider location code.
@@ -189,7 +187,6 @@ erDiagram
         text check_every "daily | weekly | monthly"
         uuid gbp_connection_id FK "integrations.connections"
         text gbp_location_name "locations/123..."
-        timestamptz analytics_linked_at "the Analytics step closed"
         text created_by
         timestamptz created_at
     }

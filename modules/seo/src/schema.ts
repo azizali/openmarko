@@ -225,11 +225,6 @@ export const locations = seo.table(
       .default(sql`'{chatgpt,google_ai,perplexity}'::text[]`),
     gbpConnectionId: uuid("gbp_connection_id"), // integrations.connections, when its Google Business Profile is linked
     gbpLocationName: text("gbp_location_name"), // 'accounts/1/locations/2'
-    /**
-     * When the owner said they linked the profile to Google Analytics, or that they don't use Analytics: the step on the
-     * Dashboard (the analytics-link play) closes. Google offers no way to link them or to see the link from here.
-     */
-    analyticsLinkedAt: at("analytics_linked_at"),
     createdBy: text("created_by"),
     createdAt: createdAt(),
     updatedAt: at("updated_at")

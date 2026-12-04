@@ -1,8 +1,8 @@
 // The dashboard (/) when SEO is in the build (Home.tsx loads it): where one Location stands, then what needs someone.
 // First the map: the share of the area in Google Maps' top 3 with its change, one keyword's grid a month ago beside
 // today's, and what was done in the last 30 days, so the work is seen with the result. A row offers to connect the
-// Google Business Profile while it isn't linked; once it is, one shows how to link it to Google Analytics until that's
-// done (AnalyticsStep.tsx). Another offers Search Console while the website isn't linked to it (SearchConsole.tsx).
+// Google Business Profile while it isn't linked, and another Search Console while the website isn't linked to it
+// (SearchConsole.tsx).
 // Then "How you're doing" (Google search, AI answers and the website's audit, each opening its page or, with nothing
 // to show yet, offering the step that fills it) and the profile's
 // results (ProfileResults.tsx). Last, the first few to-dos, each a line with its one button, beside what was done this
@@ -23,7 +23,6 @@ import { CheckNow, kindsOf, useAfterCheck, useCheckStatus, type CheckKind } from
 import { ProfileResults } from "./ProfileResults";
 import { TodoRow } from "./actions";
 import { Proof } from "./proof";
-import { AnalyticsStepRow } from "./AnalyticsStep";
 import { ConnectSearchConsoleRow } from "./SearchConsole";
 import { LocationSwitcher, SeoScope, useSeo, useSeoHref, useSeoLocation } from "./Seo";
 
@@ -96,7 +95,6 @@ function Standing() {
           <FirstCheck />
           <MapStanding data={o} open={todos.data?.open.length ?? null} />
           {!location.profileLinked && can("manage") && <ConnectGoogle />}
-          {location.profileLinked && !location.analyticsLinked && can("manage") && <AnalyticsStepRow />}
           {location.website && !location.searchConsole && can("manage") && <ConnectSearchConsoleRow />}
           <Figures data={o} />
           {o?.profile && <ProfileResults profile={o.profile} />}

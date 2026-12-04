@@ -93,7 +93,7 @@ changes what checks cost and links the Google Business Profile.
   the figures shows it kind by kind (how many results are in, then the to-dos being written), and each figure
   still waiting for its first results says "Checking…" rather than offering a step. With none launched, it offers setup.
   Google's own marks (`components/GoogleMarks.tsx`) stand beside Google Business Profile and Search Console wherever
-  they're named, and are ready for Analytics, which isn't connected.
+  they're named.
 - **Google Maps ranking, Google search ranking and AI answers** end their header line with how many open to-dos would move
   that check ("· 3 to-dos"), linking to them on the To-do list; there's no link when there are none. Each opens
   with a **scorecard** (`Scorecard` in `parts.tsx`): the dashboard's figure for that check, the same number, words,

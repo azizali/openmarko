@@ -100,18 +100,15 @@ describe("changes over 30 days", () => {
 });
 
 describe("plays", () => {
-  test("each play names the rule that makes it, and the planned ones name what is left", async () => {
+  test("each play names the rule that makes it, and a partial one names what is left", async () => {
     const { plays } = await import("../src/plays");
     const source = await Bun.file(new URL("../src/todos/generate.ts", import.meta.url)).text();
     expect(new Set(plays.map((p) => p.id)).size).toBe(plays.length);
     for (const p of plays) {
-      if (p.rule) expect(source).toContain(`function ${p.rule}(`);
+      expect(source).toContain(`function ${p.rule}(`);
       if (p.status !== "built") expect(p.remaining).toBeTruthy();
-      // A built play that makes To-dos has a rule; a setup step or a tip doesn't.
-      if (p.status === "built" && p.via === "todo") expect(p.rule).toBeTruthy();
-      // A play that makes To-dos says what it needs and what it says when it finds nothing.
-      if (p.rule) expect(p.idle).toBeTruthy();
-      if (p.status === "planned") expect(p.applies).toBe("none");
+      // What it says when it finds nothing.
+      expect(p.idle).toBeTruthy();
     }
   });
 });

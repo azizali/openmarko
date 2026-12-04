@@ -1075,10 +1075,7 @@ describe("todos", () => {
     });
     const before = await held();
     expect(
-      (await call("PATCH", `${base(owner)}/locations/${locationId}`, { headers: owner.headers, body: { analyticsLinked: true } })).status,
-    ).toBe(200);
-    expect(
-      (await call("PATCH", `${base(owner)}/locations/${locationId}`, { headers: owner.headers, body: { analyticsLinked: false } })).status,
+      (await call("PATCH", `${base(owner)}/locations/${locationId}`, { headers: owner.headers, body: { takesEmergencies: true } })).status,
     ).toBe(200);
     expect((await call("PUT", `${base(owner)}/locations/${locationId}/profile`, { headers: owner.headers, body: {} })).status).toBe(200);
     expect(await held()).toEqual(before);
