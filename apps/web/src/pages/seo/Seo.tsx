@@ -126,7 +126,7 @@ export default function Seo() {
     const draft = locations.data.find((l) => l.status === "draft");
     return <Navigate replace to={draft ? `/seo/setup?location=${draft.id}` : "/seo/setup"} />;
   }
-  // Where the business stands is the dashboard: /seo, the old overview, and a tab that isn't a page land there.
+  // Where the business stands is the dashboard: /seo and a tab that isn't a page land there.
   if (!known) return <Navigate replace to={`/?location=${value.location.id}`} />;
   const Page = pages[tab as SeoTab];
   return (

@@ -46,8 +46,6 @@ const steps: { id: Exclude<Step, "launch">; name: string }[] = [
   { id: "connect", name: "Connect" },
   { id: "autopilot", name: "Approvals" },
 ];
-/** Links from before the steps were merged still land on the right one. */
-const renamed: Record<string, Step> = { found: "review", track: "review" };
 
 /**
  * The business's full profile costs a request, and ideas cost a request or two: each is asked once per draft while this
@@ -128,8 +126,7 @@ export default function Setup() {
   const { can, caller, features, loading, me, org } = useSession();
   const [params, setParams] = useSearchParams();
   const locationId = params.get("location");
-  const asked = params.get("step") ?? "";
-  const named = (renamed[asked] ?? asked) as Step;
+  const named = (params.get("step") ?? "") as Step;
   const step: Step = locationId && (steps.some((s) => s.id === named) || named === "launch") ? named : locationId ? "review" : "start";
   const go = (next: Step, extra: Record<string, string> = {}) =>
     setParams(Object.fromEntries(Object.entries({ location: locationId ?? "", ...extra, step: next }).filter(([, v]) => v)));
