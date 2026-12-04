@@ -1065,6 +1065,21 @@ describe("todos", () => {
     expect((await t.ctx.db.select().from(reviewsTable).where(eq(reviewsTable.locationId, locationId))).length).toBe(8);
     // It drafted replies to the new reviews (Ask me first): the tests below start from none.
     expect((await t.ctx.db.select().from(reviewDrafts).where(eq(reviewDrafts.locationId, locationId))).length).toBeGreaterThan(0);
+
+    // A settings change, or linking the same profile again, keeps the reviews and drafts: only another profile's go.
+    const held = async () => ({
+      reviews: (await t.ctx.db.select().from(reviewsTable).where(eq(reviewsTable.locationId, locationId))).length,
+      drafts: (await t.ctx.db.select().from(reviewDrafts).where(eq(reviewDrafts.locationId, locationId))).length,
+    });
+    const before = await held();
+    expect(
+      (await call("PATCH", `${base(owner)}/locations/${locationId}`, { headers: owner.headers, body: { analyticsLinked: true } })).status,
+    ).toBe(200);
+    expect(
+      (await call("PATCH", `${base(owner)}/locations/${locationId}`, { headers: owner.headers, body: { analyticsLinked: false } })).status,
+    ).toBe(200);
+    expect((await call("PUT", `${base(owner)}/locations/${locationId}/profile`, { headers: owner.headers, body: {} })).status).toBe(200);
+    expect(await held()).toEqual(before);
     await t.ctx.db.delete(reviewDrafts).where(eq(reviewDrafts.locationId, locationId));
   });
 

@@ -315,6 +315,8 @@ export async function linkProfile(
       .update(locations)
       .set({ gbpConnectionId: link?.connectionId ?? null, gbpLocationName: link?.locationName ?? null, updatedAt: new Date() })
       .where(eq(locations.id, l.id));
+    // Another profile's reviews and drafts aren't this one's. Linking the same profile again keeps them.
+    if ((link?.locationName ?? null) !== l.gbpLocationName) await forgetReviews(tx, [l.id]);
     await logActivity(tx, {
       organizationId: orgId,
       actorType: "member",
