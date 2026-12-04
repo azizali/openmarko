@@ -19,7 +19,7 @@ import { getLocation, linkProfile, unlinkConnection, type LocationRow } from "..
 import { watchReviews } from "../reviews/notices";
 import { checkDetails } from "./details";
 import { checkHours, checkSpecialHours } from "./hours";
-import { places, profileMetrics, profileSearchTerms } from "../schema";
+import { places, profileMetrics, profileSearchTerms, todos } from "../schema";
 
 /** The Organization's Google Business Profile Connection, or null. */
 export async function profileConnection(ctx: AppContext, orgId: string) {
@@ -329,6 +329,11 @@ export type ResultsCard = {
     viewsSearchMobile: number;
   }[];
   topSearches: { term: string; impressions: number }[];
+  /**
+   * The days to-dos were applied, in the Location's time zone, oldest first, with what each was: the charts mark them,
+   * so the owner sees the work beside the numbers without the app claiming one moved the other (ADR 0050).
+   */
+  changes: { day: string; titles: string[] }[];
 };
 
 /**
@@ -374,6 +379,19 @@ export async function resultsCard(ctx: AppContext, l: LocationRow): Promise<Resu
     )
     .orderBy(sql`${profileSearchTerms.impressions} desc`)
     .limit(5);
+  const applied = await ctx.db
+    .select({ at: todos.decidedAt, title: todos.title })
+    .from(todos)
+    .where(and(eq(todos.locationId, l.id), eq(todos.status, "applied"), gte(todos.decidedAt, new Date(`${rows[0]!.day}T00:00:00Z`))))
+    .orderBy(todos.decidedAt);
+  const changes: ResultsCard["changes"] = [];
+  for (const a of applied) {
+    // The Location's own day, as Google counts its calls and clicks.
+    const day = a.at!.toLocaleDateString("en-CA", { timeZone: l.timezone });
+    const last = changes[changes.length - 1];
+    if (last?.day === day) last.titles.push(a.title);
+    else changes.push({ day, titles: [a.title] });
+  }
   return {
     days: now.n,
     calls: now.calls,
@@ -402,5 +420,6 @@ export async function resultsCard(ctx: AppContext, l: LocationRow): Promise<Resu
       viewsSearchMobile: r.impressionsSearchMobile,
     })),
     topSearches: top,
+    changes,
   };
 }

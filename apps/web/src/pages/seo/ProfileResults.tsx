@@ -4,8 +4,10 @@
 // had any): the total for the chosen period, its change against the period before, and a small line over time (a
 // point a day for 28 days, a point a week for longer). Under them, how people found the profile (views as a Google
 // search line and a Google Maps line, then each on phones and computers) beside the searches that showed it. Under the
-// card, the last day held, since Google gives the days two or three days late. The days
-// come with the overview (profile/service.ts `resultsCard`); everything here is worked out from them.
+// card, the last day held, since Google gives the days two or three days late. A faint dashed line on every chart marks
+// a day (or week) changes went out, named when pointed at: the work beside the numbers, without saying one moved the
+// other (ADR 0050). The days and changes come with the overview (profile/service.ts `resultsCard`); everything here is
+// worked out from them.
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Segmented, cn, fmt, shortDate } from "../../components/ui";
@@ -123,6 +125,10 @@ export function ProfileResults({ profile }: { profile: Profile }) {
   const unit = range.bucket === 1 ? "Day" : "Week";
   const at = points.map((p) => ({ label: p.label, tick: shortDate(p.from) }));
   const over = (of: (d: Day) => number) => points.map((p) => total(p.days, of));
+  // What went out in each point's days.
+  const changes = useMemo(() => profile.changes.map((c) => ({ day: dayOf(c.day), titles: c.titles })), [profile.changes]);
+  const marks = points.map((p) => changes.filter((c) => c.day >= p.from && c.day <= p.to).flatMap((c) => c.titles));
+  const marked = marks.some((m) => m.length);
   // Said beside the title, on its line: short, without a full stop.
   const sub = !points.length
     ? "Results come in daily"
@@ -148,7 +154,13 @@ export function ProfileResults({ profile }: { profile: Profile }) {
             <div key={m.id} className="min-w-0 bg-surface p-4">
               <Heading label={m.label} now={total(current, m.of)} before={before && total(before, m.of)} />
               {points.length > 1 ? (
-                <TrendChart unit={unit} at={at} lines={[{ name: m.label, color: "var(--accent)", values: over(m.of) }]} height={56} />
+                <TrendChart
+                  unit={unit}
+                  at={at}
+                  marks={marks}
+                  lines={[{ name: m.label, color: "var(--accent)", values: over(m.of) }]}
+                  height={56}
+                />
               ) : (
                 none
               )}
@@ -162,6 +174,7 @@ export function ProfileResults({ profile }: { profile: Profile }) {
               <TrendChart
                 unit={unit}
                 at={at}
+                marks={marks}
                 axes
                 height={150}
                 lines={[
@@ -182,6 +195,7 @@ export function ProfileResults({ profile }: { profile: Profile }) {
       {daily.length > 0 && (
         <p className="mt-2 text-[12px] text-subtle">
           Up to {shortDate(daily[daily.length - 1]!.day)}. Google gives calls, clicks and views two or three days late.
+          {marked && " Dashed lines mark when changes went out."}
         </p>
       )}
     </section>
@@ -282,12 +296,15 @@ function TrendChart({
   unit,
   at: where,
   lines,
+  marks = [],
   height: H,
   axes = false,
 }: {
   unit: string;
   at: { label: string; tick: string }[];
   lines: Line[];
+  /** Per point, the changes that went out in it: a point with any gets a dashed line. */
+  marks?: string[][];
   height: number;
   axes?: boolean;
 }) {
@@ -332,7 +349,8 @@ function TrendChart({
   const on = hover !== null && hover < n ? hover : null;
   const title = lines.map((l) => l.name).join(" and ");
   const highest = on === null ? 0 : Math.min(...lines.map((l) => y(l.values[on]!)));
-  const tall = 34 + lines.length * 18;
+  const marked = on === null ? 0 : (marks[on]?.length ?? 0);
+  const tall = 34 + lines.length * 18 + (marked ? 26 + Math.min(3, marked) * 18 : 0);
 
   return (
     <div ref={box} className="relative mt-2" style={{ height: H }}>
@@ -376,6 +394,21 @@ function TrendChart({
           ) : (
             <line x1={pl} x2={W - pr} y1={y(0)} y2={y(0)} stroke="var(--border)" />
           )}
+          {marks.map((m, i) =>
+            m.length && i < n ? (
+              <line
+                key={`mark-${i}`}
+                x1={x(i)}
+                x2={x(i)}
+                y1={pt}
+                y2={H - pb}
+                stroke="var(--text)"
+                strokeOpacity={0.22}
+                strokeDasharray="2 3"
+                pointerEvents="none"
+              />
+            ) : null,
+          )}
           {lines.map((l) => (
             <g key={l.name}>
               {lines.length === 1 && <path d={`${path(l)} L${x(n - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill={l.color} opacity={0.08} />}
@@ -415,6 +448,19 @@ function TrendChart({
               <span className="text-muted">{l.name}</span>
             </div>
           ))}
+          {!!marks[on]?.length && (
+            <div className="mt-1 max-w-[240px] border-t border-line pt-1">
+              <div className="text-muted">
+                {marks[on]!.length} {marks[on]!.length === 1 ? "change" : "changes"} went out
+              </div>
+              {marks[on]!.slice(0, 2).map((t) => (
+                <div key={t} className="truncate">
+                  {t}
+                </div>
+              ))}
+              {marks[on]!.length > 2 && <div className="text-muted">and {marks[on]!.length - 2} more</div>}
+            </div>
+          )}
         </div>
       )}
       <table className="sr-only">
@@ -427,6 +473,7 @@ function TrendChart({
                 {l.name}
               </th>
             ))}
+            {marks.length > 0 && <th scope="col">Changes that went out</th>}
           </tr>
         </thead>
         <tbody>
@@ -436,6 +483,7 @@ function TrendChart({
               {lines.map((l) => (
                 <td key={l.name}>{l.values[i]}</td>
               ))}
+              {marks.length > 0 && <td>{marks[i]?.join("; ")}</td>}
             </tr>
           ))}
         </tbody>

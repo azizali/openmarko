@@ -507,11 +507,9 @@ describe("todos", () => {
 
     const after = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     expect(after.body.done.map((x: { id: string }) => x.id)).toContain(q.id);
-    // A done to-do carries its proof; an open one has none.
-    const proof = after.body.done.find((x: { id: string }) => x.id === q.id).proof;
-    expect(proof.confirmed.state).toBe("live");
-    expect(proof.measures.every((m: { scope: string; state: string }) => m.scope === "own" && m.state === "first")).toBe(true);
-    expect(after.body.open.every((x: { proof: unknown }) => x.proof === null)).toBe(true);
+    // A done to-do says what can be confirmed of it; an open one says nothing.
+    expect(after.body.done.find((x: { id: string }) => x.id === q.id).confirmed.state).toBe("live");
+    expect(after.body.open.every((x: { confirmed: unknown }) => x.confirmed === null)).toBe(true);
     const undo = await call("POST", `${base(owner)}/todos/${q.id}/undo`, { headers: owner.headers });
     expect(undo.status).toBe(200);
     const qs2 = await call("GET", `${base(owner)}/locations/${locationId}/questions`, { headers: owner.headers });
@@ -560,6 +558,9 @@ describe("todos", () => {
     expect(res.status).toBe(200);
     const [row] = await t.ctx.db.select().from(todos).where(eq(todos.id, post.id));
     expect(row!.payload).toEqual({ text: "Open this Saturday, 8 to 2. Same-day emergency visits too." });
+    // The dashboard's charts mark the day it went out, by name.
+    const o = await call("GET", `${base(owner)}/locations/${locationId}/overview`, { headers: owner.headers });
+    expect(o.body.profile.changes.at(-1).titles).toContain(post.title);
   });
 
   test("with the profile linked, a services change lists the services you offer, and undoes", async () => {

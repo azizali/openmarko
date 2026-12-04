@@ -2,7 +2,7 @@
 // it lists that you don't, as a list to tick and send to Google in place, with Undo; and the services its customers
 // mention in reviews, drafted on request into the same card the To-do list shows, to tick and send. Both go through the
 // To-do list's to-dos (`POST …/places/:placeId/suggest`, then apply with what was ticked), so what's done here shows
-// there with its proof and Undo, and nothing waits twice (ADR 0044).
+// there with what can be confirmed of it and Undo, and nothing waits twice (ADR 0044).
 import { useState } from "react";
 import { Link } from "react-router";
 import { Button, Card, Checkbox, cn } from "../../components/ui";

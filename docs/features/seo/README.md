@@ -79,13 +79,14 @@ changes what checks cost and links the Google Business Profile.
      for the chosen period (28 days, 3 months or 6 months), its change against the period before, and a small line over
      time (a point a day for 28 days, a point a week for longer). Under them, always shown, **How people found you** (views as
      a Google search line and a Google Maps line, then each on phones and computers) beside the searches that showed
-     the profile. Under the card, the last day shown and that Google gives these two or three days late. They come
+     the profile. Every chart marks the days to-dos were applied with a faint dashed line, naming them when pointed at
+     (ADR 0050). Under the card, the last day shown and that Google gives these two or three days late. They come
      from `seo.profile-sync` (07:00 UTC): once a day, because Google has nothing newer to give more often; each run
      reads the last 35 days again, as Google revises them. The searches come by month: last month's are asked for
      daily only until Google has given them.
   5. **Needs your attention** (the To-do list's first three, a line each with one button: applied in place with Undo
      in a toast when the title says the whole change, else opening Reviews or the To-do list) beside **Done this
-     week** (the first three applied in the last seven days, each with its proof in one line, ADR 0042). Both link to the To-do list, where the reasons, the rest
+     week** (the first three applied in the last seven days, each with what can be confirmed of it in one line, ADR 0050). Both link to the To-do list, where the reasons, the rest
      and Undo are.
 
   What's behind each figure (keyword by keyword, each assistant, who leads) is on its own page, not here.
@@ -167,9 +168,8 @@ changes what checks cost and links the Google Business Profile.
   dashboard's "See steps" and "Review the post" land there. Each row is its title, its button and which ranking it
   helps; why it helps opens with its details. The header says where the list stands ("19 to do, 3 done in the last 30
   days"). Beside the list, once something is done, **Done in the last 30 days** with Undo
-  and each one's **proof** (ADR 0042: whether the change landed, as the next audit or crawl found it; then the number it
-  names itself, or the ranking it should move "since then", with how many other changes share it; never a claim that it
-  caused the result),
+  and what can be **confirmed** of each (ADR 0050: whether the change landed, as the app made it or the latest audit
+  or crawl since found it; never a number or a claim that it caused a result),
   and under the list **Auto-apply** in a line ("Auto-apply is on for new keywords. Profile changes and review replies wait for your OK.") linking to Search
   settings. Plays is a tab
   beside it (the same to-dos by the play that made them). The dashboard lists the first three.
@@ -319,7 +319,7 @@ Both competitor pages (the Maps business page and the Competitors page) end with
 named, and a button that sends the ticked ones to Google at once ("Add 2 to your Google profile", with Undo; without
 Publish it puts them on the To-do list instead); and the services its customers mention, which "Draft services from
 these" turns into the To-do card to tick and send, in place. Both go through `POST …/places/:placeId/suggest` and the
-to-do's apply, so what's done there shows on the To-do list with its proof. What one competitor adds joins the open
+to-do's apply, so what's done there shows on the To-do list with what can be confirmed of it. What one competitor adds joins the open
 list to tick of the same kind, and a newer list replaces an older open one, so there is one list of categories to
 tick, not one per competitor.
 

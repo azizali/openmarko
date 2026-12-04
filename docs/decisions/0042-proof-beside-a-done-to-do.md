@@ -1,6 +1,6 @@
 # 0042. A done to-do shows its proof, and never claims it caused a result
 
-- Status: Accepted
+- Status: Superseded by [0050](0050-confirmed-and-marked-days.md)
 - Date: 2026-12-02
 - Affects: seo, web
 

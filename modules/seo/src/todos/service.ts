@@ -14,8 +14,7 @@ import { lastCheckedAt, latestScans } from "../results/latest";
 import { playOf, plays } from "../plays";
 import { addedBy, kindInfo, payloadSchemas, toChoose, type Helps, type Source, type TodoKind } from "./kinds";
 import { limits } from "../profile/details";
-import { proofOf, type Proof } from "./proof";
-import { helpsOf, historyFor } from "./proof-history";
+import { confirmedOf, historyFor, type Confirmed } from "./confirmed";
 
 export type TodoView = {
   id: string;
@@ -37,8 +36,8 @@ export type TodoView = {
   decidedAt: Date | null;
   /** The play that made it (plays.ts): what the To-do list groups by. */
   play: string | null;
-  /** For a done to-do: whether the change landed, and what the numbers did since (proof.ts). Null while open. */
-  proof: Proof | null;
+  /** For a done to-do: whether the change landed, as far as the app can see (confirmed.ts). Null while open. */
+  confirmed: Confirmed | null;
 };
 
 const view = (s: typeof todos.$inferSelect): TodoView => ({
@@ -57,23 +56,28 @@ const view = (s: typeof todos.$inferSelect): TodoView => ({
   createdAt: s.createdAt,
   decidedAt: s.decidedAt,
   play: playOf(s.kind, s.payload),
-  proof: null,
+  confirmed: null,
 });
 
-/** Done to-dos with their proof, from one read of the Location's results. */
-async function withProof(ctx: AppContext, locationId: string, done: (typeof todos.$inferSelect)[]): Promise<TodoView[]> {
+/** Every check a to-do should move: a site fix carries its own list. */
+function helpsOf(s: { kind: string; helps: string; payload: Record<string, unknown> }): Helps[] {
+  const own = (s.payload as { helps?: unknown }).helps;
+  return s.kind === "site_fix" && Array.isArray(own) && own.length ? (own as Helps[]) : [s.helps as Helps];
+}
+
+/** Done to-dos with what can be confirmed of each, from one read of the Location's results. */
+async function withConfirmed(ctx: AppContext, locationId: string, done: (typeof todos.$inferSelect)[]): Promise<TodoView[]> {
   const decided = done.filter((d) => d.decidedAt);
   if (!decided.length) return done.map(view);
   const oldest = new Date(Math.min(...decided.map((d) => d.decidedAt!.getTime())));
   const history = await historyFor(ctx.db, locationId, oldest, decided);
   return done.map((d) => {
     const v = view(d);
-    if (!d.decidedAt) return v;
-    return { ...v, proof: proofOf({ id: v.id, kind: v.kind, payload: v.payload, helps: v.helpsAll, decidedAt: d.decidedAt }, history) };
+    return d.decidedAt ? { ...v, confirmed: confirmedOf({ kind: v.kind, payload: v.payload, decidedAt: d.decidedAt }, history) } : v;
   });
 }
 
-/** Open to-dos, best first, and those applied in the last 30 days (the Done list, with Undo and each one's proof). */
+/** Open to-dos, best first, and those applied in the last 30 days (the Done list, with Undo and what can be confirmed of each). */
 export async function listTodos(ctx: AppContext, orgId: string, locationId: string) {
   await getLocation(ctx, orgId, locationId);
   const open = await ctx.db
@@ -86,7 +90,7 @@ export async function listTodos(ctx: AppContext, orgId: string, locationId: stri
     .from(todos)
     .where(and(eq(todos.locationId, locationId), eq(todos.status, "applied"), gte(todos.decidedAt, sql`now() - interval '30 days'`)))
     .orderBy(desc(todos.decidedAt));
-  return { open: open.map(view), done: await withProof(ctx, locationId, done) };
+  return { open: open.map(view), done: await withConfirmed(ctx, locationId, done) };
 }
 
 type Row = typeof todos.$inferSelect;

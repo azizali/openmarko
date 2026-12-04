@@ -22,7 +22,7 @@ import { connectGoogle } from "./fields";
 import { CheckNow, kindsOf, useAfterCheck, useCheckStatus, type CheckKind } from "./checks";
 import { ProfileResults } from "./ProfileResults";
 import { TodoRow } from "./actions";
-import { Proof } from "./proof";
+import { ConfirmedLine } from "./confirmed";
 import { ConnectSearchConsoleRow } from "./SearchConsole";
 import { LocationSwitcher, SeoScope, useSeo, useSeoHref, useSeoLocation } from "./Seo";
 
@@ -588,7 +588,7 @@ function Attention({ open, onChange }: { open: Todo[]; onChange: () => Promise<v
   );
 }
 
-/** What was done in the last seven days, newest first, each with its proof in a line; Undo and the rest of the month are on the To-do list. */
+/** What was done in the last seven days, newest first, each with what can be confirmed of it; Undo and the rest of the month are on the To-do list. */
 function DoneThisWeek({ done }: { done: Todos["done"] }) {
   const href = useSeoHref();
   return (
@@ -607,7 +607,7 @@ function DoneThisWeek({ done }: { done: Todos["done"] }) {
                 <StatusMark tone="good" kind="check" label="Done" className="mt-0.5" />
                 <div className="min-w-0">
                   <p className="text-balance">{d.title}</p>
-                  <Proof proof={d.proof} brief />
+                  <ConfirmedLine confirmed={d.confirmed} />
                 </div>
               </li>
             ))}
