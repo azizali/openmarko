@@ -10,8 +10,10 @@ import {
   reviewsNewJob,
   reviewsPollJob,
   reviewsSyncJob,
+  searchConsoleSyncJob,
 } from "./checks/jobs";
 import { unlinkConnection } from "./locations/service";
+import { unlinkSearchConnection } from "./search-console/service";
 import { seoRoutes } from "./routes";
 import { registerExecutors } from "./todos/executors";
 import { seoTools } from "./tools";
@@ -54,7 +56,7 @@ export const seoModule = defineModule({
     "- Website → Key pages: the pages of the website the business most wants customers to land on, each chosen for some tracked keywords (suggested from the page Google shows for a keyword, accepted or turned down by a member). From the site audit's crawl: how many pages link to each, and the pages about its keywords that should link to it but don't (each key page's links to add are one To-do list item, added by hand and marked done).",
     "- Google profile: how complete the linked Google Business Profile is, as a score and a checklist (main and more categories, description, services, website matching the business's own, phone, opening hours), each with what was found and why it matters, and an editor for it (main category, more categories, description, services with descriptions, website, phone, opening hours) for a member who may publish; the description and services can be drafted by AI first. Changes go to Google at once, and a main category change can be held for review. Below it a link customers use to leave a review.",
     "- Reviews: the newest Google reviews with the average and total, those with no reply first, and a reply box on each for a member who may publish (AI can draft it first; posting goes to Google at once, and a reply can be changed or removed). Replies can be drafted for many reviews and posted together after a read. With Auto-apply for 'Reply to new Google reviews' (Search settings), new reviews get a draft within minutes of Google telling the app (or within the hour, without Google's notices), and on Auto-apply replies to 4 and 5 star reviews are posted on their own, marked 'posted automatically'; lower ratings always wait for a person. In chat, seo.reviews reads them and seo.reply_to_review proposes a reply. Below it the review link and a QR code to print on a card.",
-    "- Search settings: business details, what is checked and how often, the map grid, and linking or disconnecting the Google Business Profile.",
+    "- Search settings: business details, what is checked and how often, the map grid, linking or disconnecting the Google Business Profile, and linking the website to Google Search Console (read only: which pages get clicks from Google search, and for which searches; the links play links from those pages).",
   ].join("\n"),
   permissions: [seoPermissions],
   setup: (ctx) => {
@@ -67,12 +69,18 @@ export const seoModule = defineModule({
           name: "seo.unlink-profiles",
           fn: (tx, e) => unlinkConnection(tx, String(e.payload.connectionId)),
         },
+        {
+          event: "connection.revoked",
+          name: "seo.unlink-search-console",
+          fn: (tx, e) => unlinkSearchConnection(tx, String(e.payload.connectionId)),
+        },
       ],
       jobs: [
         checkJob(ctx),
         collectJob(ctx),
         collectDueJob(ctx),
         profileSyncJob(ctx),
+        searchConsoleSyncJob(ctx),
         reviewsSyncJob(ctx),
         reviewsNewJob(ctx),
         reviewsPollJob(ctx),

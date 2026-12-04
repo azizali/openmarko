@@ -42,10 +42,17 @@ export type LocationView = {
   profileName: string | null;
   /** The owner closed the step that links the profile to Google Analytics (the analytics-link play). */
   analyticsLinked: boolean;
+  /**
+   * The website's Search Console property (`sc-domain:example.com`), when linked, and when its clicks were last
+   * brought in. Shared by every Location on the same website.
+   */
+  searchConsole: { property: string; syncedAt: Date | null } | null;
   createdAt: Date;
 };
 
-const view = (l: LocationRow, domain: string | null, googlePlaceId: string | null): LocationView => ({
+type Site = { domain: string | null; gscProperty: string | null; searchSyncedAt: Date | null };
+
+const view = (l: LocationRow, site: Site | null, googlePlaceId: string | null): LocationView => ({
   id: l.id,
   name: l.name,
   address: l.address,
@@ -64,17 +71,22 @@ const view = (l: LocationRow, domain: string | null, googlePlaceId: string | nul
   gridRadiusM: l.gridRadiusM,
   checkEvery: l.checkEvery,
   engines: l.engines,
-  website: domain,
+  website: site?.domain ?? null,
   googlePlaceId,
   profileLinked: !!l.gbpLocationName,
   profileName: l.gbpLocationName,
   analyticsLinked: !!l.analyticsLinkedAt,
+  searchConsole: site?.gscProperty ? { property: site.gscProperty, syncedAt: site.searchSyncedAt } : null,
   createdAt: l.createdAt,
 });
 
 const withJoins = (ctx: AppContext) =>
   ctx.db
-    .select({ l: locations, domain: websites.domain, googlePlaceId: places.googlePlaceId })
+    .select({
+      l: locations,
+      site: { domain: websites.domain, gscProperty: websites.gscProperty, searchSyncedAt: websites.searchSyncedAt },
+      googlePlaceId: places.googlePlaceId,
+    })
     .from(locations)
     .leftJoin(websites, eq(websites.id, locations.websiteId))
     .leftJoin(places, eq(places.id, locations.placeId));
@@ -83,7 +95,7 @@ export async function listLocations(ctx: AppContext, orgId: string): Promise<Loc
   const rows = await withJoins(ctx)
     .where(and(eq(locations.organizationId, orgId), ne(locations.status, "archived")))
     .orderBy(locations.createdAt);
-  return rows.map((r) => view(r.l, r.domain, r.googlePlaceId));
+  return rows.map((r) => view(r.l, r.site, r.googlePlaceId));
 }
 
 /** One Location of this Organization, or 404. */
@@ -99,7 +111,7 @@ export async function getLocation(ctx: AppContext, orgId: string, locationId: st
 export async function getLocationView(ctx: AppContext, orgId: string, locationId: string): Promise<LocationView> {
   const [r] = await withJoins(ctx).where(and(eq(locations.id, locationId), eq(locations.organizationId, orgId)));
   if (!r) throw notFound("Location");
-  return view(r.l, r.domain, r.googlePlaceId);
+  return view(r.l, r.site, r.googlePlaceId);
 }
 
 /** The Website for a domain, made the first time it's named. */

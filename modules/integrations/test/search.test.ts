@@ -675,6 +675,62 @@ describe("Google Business Profile", () => {
   });
 });
 
+describe("Google Search Console", () => {
+  test("live: lists the sites the account can read, leaving out unverified ones", async () => {
+    fakeFetch({
+      siteEntry: [
+        { siteUrl: "sc-domain:maple.test", permissionLevel: "siteOwner" },
+        { siteUrl: "https://www.other.test/", permissionLevel: "siteFullUser" },
+        { siteUrl: "https://pending.test/", permissionLevel: "siteUnverifiedUser" },
+      ],
+    });
+    const out = await adapterFor("google_search_console")!.call("site.searches", { op: "sites" }, liveCtx("google_search_console", {}));
+    expect(out.output).toEqual({
+      sites: [
+        { site: "sc-domain:maple.test", domain: "maple.test", kind: "domain", access: "owner" },
+        { site: "https://www.other.test/", domain: "other.test", kind: "prefix", access: "full" },
+      ],
+    });
+    expect(seen[0]!.url).toBe("https://www.googleapis.com/webmasters/v3/sites");
+    expect((seen[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer token-1");
+  });
+
+  test("live: reads clicks by page and by page and search for the range, with the site's name escaped", async () => {
+    fakeFetch(
+      { rows: [{ keys: ["https://maple.test/blog/a"], clicks: 12, impressions: 340, ctr: 0.035, position: 7.46 }] },
+      { rows: [{ keys: ["https://maple.test/blog/a", "teeth whitening"], clicks: 9, impressions: 200, ctr: 0.045, position: 6.04 }] },
+    );
+    const range = { site: "sc-domain:maple.test", from: "2026-11-03", to: "2026-11-30" };
+    const ctx = liveCtx("google_search_console", {});
+    const pages = await adapterFor("google_search_console")!.call("site.searches", { op: "pages", ...range }, ctx);
+    const queries = await adapterFor("google_search_console")!.call("site.searches", { op: "queries", ...range, limit: 5000 }, ctx);
+    expect(pages.output).toEqual({ pages: [{ url: "https://maple.test/blog/a", clicks: 12, impressions: 340, position: 7.5 }] });
+    expect(queries.output).toEqual({
+      queries: [{ url: "https://maple.test/blog/a", query: "teeth whitening", clicks: 9, impressions: 200, position: 6 }],
+    });
+    expect(seen[0]!.url).toBe("https://www.googleapis.com/webmasters/v3/sites/sc-domain%3Amaple.test/searchAnalytics/query");
+    expect(JSON.parse(seen[0]!.init.body as string)).toEqual({
+      startDate: "2026-11-03",
+      endDate: "2026-11-30",
+      dimensions: ["page"],
+      type: "web",
+      rowLimit: 25000,
+      startRow: 0,
+    });
+    expect(JSON.parse(seen[1]!.init.body as string)).toMatchObject({ dimensions: ["page", "query"], rowLimit: 5000 });
+  });
+
+  test("live: a refusal says what to do: connect again, or an account that can read the site", async () => {
+    const refuse = (status: number) =>
+      (globalThis.fetch = (async () => Response.json({ error: { message: "no" } }, { status })) as unknown as typeof fetch);
+    const call = () => adapterFor("google_search_console")!.call("site.searches", { op: "sites" }, liveCtx("google_search_console", {}));
+    refuse(401);
+    await expect(call()).rejects.toThrow("connect Search Console again");
+    refuse(403);
+    await expect(call()).rejects.toThrow("can't read that site");
+  });
+});
+
 describe("Google Business Profile opening hours", () => {
   test("live: reads the week and one-off dates, a period over several dates one date at a time, and drops dates gone by", async () => {
     const day = (y: number, m: number, d: number) => ({ year: y, month: m, day: d });
@@ -1018,6 +1074,31 @@ describe("connecting with OAuth", () => {
     expect(back).toBe("/seo?connected=google_business");
     const live = (await listConnections(t.ctx, owner.orgId)).find((c) => c.providerId === "google_business");
     expect(live?.mode).toBe("live");
+  });
+
+  test("Search Console comes back to the address Google already lists, and is stored as Search Console", async () => {
+    const ctx = { ...t.ctx, cfg: { ...t.ctx.cfg, google: { clientId: "cid", clientSecret: "secret" } } };
+    const { url } = await startOAuth(ctx, {
+      organizationId: owner.orgId,
+      userId: owner.userId,
+      providerId: "google_search_console",
+      returnTo: "/seo/settings",
+    });
+    const consent = new URL(url);
+    expect(consent.searchParams.get("redirect_uri")).toBe(`${t.cfg.appUrl}/api/v1/oauth/google_business/callback`);
+    expect(consent.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/webmasters.readonly");
+
+    fakeFetch({ access_token: "a", refresh_token: "r", expires_in: 3600 });
+    const back = await finishOAuth(ctx, "google_business", { code: "c", state: consent.searchParams.get("state")! });
+    expect(back).toBe("/seo/settings?connected=google_search_console");
+    expect(new URLSearchParams(seen[0]!.init.body as string).get("redirect_uri")).toBe(
+      `${t.cfg.appUrl}/api/v1/oauth/google_business/callback`,
+    );
+    const conns = await listConnections(t.ctx, owner.orgId);
+    expect(conns.find((c) => c.providerId === "google_search_console")).toMatchObject({ mode: "live", capabilities: ["site.searches"] });
+    // A Google state can't come back to another provider's address.
+    const other = signState(t.ctx, { o: owner.orgId, u: owner.userId, p: "google_search_console", r: "/seo" });
+    await expect(finishOAuth(ctx, "resend", { code: "c", state: other })).rejects.toThrow();
   });
 
   test("a state can't be forged, reused for another provider, or used late", async () => {

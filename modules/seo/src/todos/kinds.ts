@@ -64,7 +64,8 @@ export const payloadSchemas = {
     keyword: z.string(),
     monthlySearches: z.number().nullable(),
     to: z.string(),
-    from: z.array(z.object({ url: z.string(), title: z.string().nullable() })).min(1),
+    // `clicks`: what the page got from Google search in Search Console's last 28 days, when the website is linked.
+    from: z.array(z.object({ url: z.string(), title: z.string().nullable(), clicks: z.number().optional() })).min(1),
   }),
   // Reviews with no reply, among the newest ones read (reviews/service.ts). It refreshes while open and leaves once none is left.
   review_replies: z.object({

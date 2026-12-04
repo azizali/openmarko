@@ -31,6 +31,8 @@ import {
   reviewDrafts,
   reviews as reviewsTable,
   siteAudits,
+  siteSearchPages,
+  siteSearchQueries,
   todos,
 } from "../src/schema";
 
@@ -1502,6 +1504,45 @@ describe("key pages", () => {
     expect(v.keywords.find((kw: { id: string }) => kw.id === whitening).keyPageId).toBe(k.id);
     const plan = await call("GET", `${url()}/todos`, { headers: owner.headers });
     expect(plan.body.open.map((s: { id: string }) => s.id)).toContain(k.toAdd.id);
+  });
+
+  test("with Search Console linked, the pages to link from are the most clicked; disconnecting drops its numbers", async () => {
+    const sc = `${url()}/search-console`;
+    expect((await call("GET", sc, { headers: owner.headers })).body).toMatchObject({ connected: false });
+    // A stub: the app has no OAuth client in tests. It answers for the website's domain, with the stub crawl's pages.
+    const start = await call("POST", `/api/v1/organizations/${owner.orgId}/connections/oauth/google_search_console`, {
+      headers: owner.headers,
+      body: { returnTo: "/seo/settings" },
+    });
+    expect(start.body.url).toBe("/seo/settings?connected=google_search_console");
+    expect((await call("GET", sc, { headers: owner.headers })).body).toMatchObject({
+      connected: true,
+      stub: true,
+      match: "sc-domain:mapleandmaindental.com",
+    });
+    // Another site's property is never linked: its clicks aren't for the pages the audit crawls.
+    expect((await call("PUT", sc, { headers: owner.headers, body: { site: "sc-domain:other.test" } })).status).toBe(404);
+    const linked = await call("PUT", sc, { headers: owner.headers, body: {} });
+    expect(linked.body).toEqual({ linked: "sc-domain:mapleandmaindental.com" });
+    const located = (await call("GET", url(), { headers: owner.headers })).body;
+    expect(located.searchConsole.property).toBe("sc-domain:mapleandmaindental.com");
+    expect(located.searchConsole.syncedAt).not.toBeNull();
+    expect((await t.ctx.db.select().from(siteSearchPages)).length).toBeGreaterThan(5);
+
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    const [k] = (await view()).keyPages;
+    const from = k.toAdd.payload.from as { url: string; clicks: number }[];
+    expect(from.length).toBeGreaterThan(0);
+    expect(from.every((f) => typeof f.clicks === "number")).toBe(true);
+    expect(from.map((f) => f.clicks)).toEqual(from.map((f) => f.clicks).toSorted((a, b) => b - a));
+    if (from.some((f) => f.clicks > 0)) expect(k.toAdd.evidence.join(" ")).toContain("From Search Console");
+
+    const gone = await call("DELETE", `${base(owner)}/search-console/connection`, { headers: owner.headers });
+    expect(gone.body).toEqual({ disconnected: true });
+    expect((await call("GET", url(), { headers: owner.headers })).body.searchConsole).toBeNull();
+    expect(await t.ctx.db.select().from(siteSearchPages)).toEqual([]);
+    expect(await t.ctx.db.select().from(siteSearchQueries)).toEqual([]);
+    await generateTodos(t.ctx, owner.orgId, locationId); // the tests after this one read the crawl's own pages
   });
 
   test("a suggested page turned down isn't suggested again; the home page and others' keywords are refused", async () => {

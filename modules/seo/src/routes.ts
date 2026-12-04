@@ -36,6 +36,7 @@ import {
   syncProfileMetrics,
 } from "./profile/service";
 import { suggestDescription, suggestServices } from "./profile/suggest";
+import { disconnectSearchConsole, linkSearchConsole, searchProperties } from "./search-console/service";
 import {
   discardDraft,
   DRAFT_BATCH,
@@ -929,6 +930,52 @@ export function seoRoutes(ctx: AppContext) {
         {
           params: ids(),
           detail: { summary: "Disconnect the Google account: withdraws its access at Google and unlinks every Location that used it" },
+        },
+      )
+      .get(
+        "/locations/:locationId/search-console",
+        async ({ caller, params }) => {
+          await gate(caller, "view");
+          return searchProperties(ctx, caller.orgId, params.locationId);
+        },
+        {
+          params: loc,
+          detail: {
+            summary: "The Search Console properties the connected Google account can read, and the one that is this Location's website",
+          },
+        },
+      )
+      .put(
+        "/locations/:locationId/search-console",
+        async ({ caller, params, body }) => {
+          await gate(caller, "manage");
+          const linked = await linkSearchConsole(ctx, caller.orgId, caller.userId, params.locationId, body.site);
+          if (body.site !== null && !linked)
+            throw new AppError(
+              404,
+              "not_found",
+              "Only this location's own website can be linked, and the connected Google account can't read that property of it in Search Console.",
+            );
+          return { linked };
+        },
+        {
+          params: loc,
+          body: t.Object({ site: t.Optional(t.Nullable(t.String())) }),
+          detail: {
+            summary:
+              "Link the Location's website to its Search Console property (by name, or matched by domain) and bring its clicks in, or unlink it (null)",
+          },
+        },
+      )
+      .delete(
+        "/search-console/connection",
+        async ({ caller }) => {
+          await gate(caller, "manage");
+          return { disconnected: await disconnectSearchConsole(ctx, caller.orgId, caller.userId) };
+        },
+        {
+          params: ids(),
+          detail: { summary: "Disconnect Search Console: withdraws its access at Google and unlinks every website that used it" },
         },
       )
       .put(

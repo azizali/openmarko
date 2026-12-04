@@ -9,6 +9,10 @@ What changed while building (2026-11-22):
   is no `next_check_at`. Each cycle of checks is one automation Run; its cost is the sum of its provider calls.
 - `locations.takes_emergencies` (nullable boolean) is the owner's answer to whether the business takes emergency or same-day
   work: null until answered, and only true lets emergency searches, services and categories be suggested (ADR 0046).
+- `websites.gsc_connection_id` and `gsc_property` link a website to its Search Console property, shared by every
+  Location on it; `search_synced_at` is when its numbers last came in. `site_search_pages` (clicks, views and position
+  per page) and `site_search_queries` (the most clicked searches per page) hold the last 28 days Google has numbers
+  for, replaced whole each day (ADR 0047).
 - `locations.analytics_linked_at` is when the owner closed the step that links the profile to Google Analytics (linked
   it, or doesn't use Analytics). Google has no API to make or read that link, so it's the owner's word.
 - `locations` also keeps `city`, `country_code`, `services` (keyword and question ideas come from them) and `engines` (the
@@ -157,6 +161,9 @@ erDiagram
         uuid id PK
         text organization_id FK
         text domain "unique per Organization"
+        uuid gsc_connection_id FK "integrations.connections"
+        text gsc_property "sc-domain:example.com"
+        timestamptz search_synced_at
         timestamptz created_at
     }
     locations {

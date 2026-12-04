@@ -169,6 +169,13 @@
       "when": 1796345693593,
       "tag": "0023_dashing_wraith",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796347117225,
+      "tag": "0024_modern_lester",
+      "breakpoints": true
     }
   ]
 }

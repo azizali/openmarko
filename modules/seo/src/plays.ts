@@ -237,13 +237,14 @@ export const plays: Play[] = [
   {
     id: "internal-links",
     title: "Link from pages that get visitors to the pages that earn",
-    summary: "Add links on your site from pages about a key page's keywords to that key page, so it gets their authority.",
+    summary:
+      "Add links on your site to a key page from the pages about its keywords, the ones that get the most clicks from Google first, so it gets their authority.",
     helps: "keywords",
     via: "todo",
     kind: "add_link",
     rule: "linkRule",
-    status: "partial",
-    remaining: "Pick the linking pages by Search Console clicks; today they come from the site crawl.",
+    status: "built",
+    remaining: null,
     needs: "site_audit",
     applies: "website",
     watches: "Links to your key pages",

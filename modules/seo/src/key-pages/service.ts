@@ -11,6 +11,7 @@ import { latestAudits } from "../audit/results";
 import { latestSerps } from "../results/latest";
 import { listTodos } from "../todos/service";
 import { keyPageLinks, pathOf, suggestKeyPages, type KeyPageLinks } from "./logic";
+import { clicksByPath } from "../search-console/service";
 
 /** Ideas shown at once: the rest wait until these are taken or turned down. */
 const IDEAS_SHOWN = 3;
@@ -71,7 +72,13 @@ export async function keyPageFacts(
   if (!r) return null;
   return {
     audit: { checkId: r.audit.checkId, domain: r.audit.domain, checkedAt: r.audit.checkedAt },
-    keyPages: keyPageLinks({ pages: r.pages, links: r.links, keyPages: r.key, city: l.city }),
+    keyPages: keyPageLinks({
+      pages: r.pages,
+      links: r.links,
+      keyPages: r.key,
+      city: l.city,
+      clicks: await clicksByPath({ db }, l.websiteId),
+    }),
   };
 }
 
@@ -88,7 +95,13 @@ export async function keyPagesView(ctx: AppContext, orgId: string, locationId: s
   const plan = await listTodos(ctx, orgId, l.id);
   const linksFor = (path: string, list: typeof plan.open) =>
     list.find((s) => s.kind === "add_link" && pathOf((s.payload as { to: string }).to) === path) ?? null;
-  const found = keyPageLinks({ pages: r.pages, links: r.links, keyPages: r.key, city: l.city });
+  const found = keyPageLinks({
+    pages: r.pages,
+    links: r.links,
+    keyPages: r.key,
+    city: l.city,
+    clicks: await clicksByPath(ctx, l.websiteId),
+  });
   const ideas = suggestKeyPages({
     pages: r.pages,
     keywords: r.tracked,

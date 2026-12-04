@@ -30,6 +30,7 @@ import { EmergencyField, emergencyLabel } from "./EmergencyField";
 import { EngineName, GridThumb } from "./parts";
 import { SeoHeader, useSeo, useSeoHref } from "./Seo";
 import { AutoApplySetting } from "./autoApply";
+import { LinkedSearchConsole, SearchConsoleDrawer } from "./SearchConsole";
 import {
   CategoriesField,
   ChecksFields,
@@ -71,9 +72,13 @@ export default function Settings() {
   const { orgId, location, locations, can, reload } = useSeo();
   const manage = can("manage");
   const limits = useLoad(() => seoApi(orgId).limits.get(), [orgId]);
-  // `?link=profile` (the dashboard's Connect Google) opens the Google Business Profile straight away.
+  // `?link=profile` (the dashboard's Connect Google) opens the Google Business Profile straight away; `?link=search-console`
+  // (back from Google's sign-in) opens Search Console.
   const [params] = useSearchParams();
-  const [open, setOpen] = useState<"business" | "checks" | "profile" | null>(params.get("link") === "profile" && manage ? "profile" : null);
+  const asked = params.get("link");
+  const [open, setOpen] = useState<"business" | "checks" | "profile" | "search-console" | null>(
+    manage && (asked === "profile" || asked === "search-console") ? asked : null,
+  );
   const toast = useToast();
   const navigate = useNavigate();
   const here = locationApi(orgId, location.id);
@@ -179,6 +184,18 @@ export default function Settings() {
               )}
             </SettingsSection>
             <SettingsSection
+              title={
+                <span className="inline-flex items-center gap-2">
+                  <GoogleIcon product="search_console" size={16} />
+                  Google Search Console
+                </span>
+              }
+              sub="Shows which pages of your website get clicks from Google, so links are added from those pages. Read only."
+              action={location.website && change("search-console", location.searchConsole ? "Change" : "Link Search Console")}
+            >
+              <LinkedSearchConsole />
+            </SettingsSection>
+            <SettingsSection
               title="Auto-apply"
               sub="What Marko does on its own. Listings, website fixes and links always wait for you. Applies to every location."
             >
@@ -219,6 +236,7 @@ export default function Settings() {
       {open === "business" && <BusinessDrawer open onClose={() => setOpen(null)} />}
       {open === "checks" && <ChecksDrawer open onClose={() => setOpen(null)} limits={limits.data} />}
       {open === "profile" && <ProfileDrawer open onClose={() => setOpen(null)} />}
+      {open === "search-console" && <SearchConsoleDrawer open onClose={() => setOpen(null)} />}
     </>
   );
 }

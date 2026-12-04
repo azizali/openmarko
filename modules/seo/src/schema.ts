@@ -152,13 +152,20 @@ export const keywordMetrics = seo.table(
 
 // ==================== 2. What an Organization tracks ====================
 
-/** A domain. One or more Locations point at it; Google search positions are read for it. */
+/**
+ * A domain. One or more Locations point at it; Google search positions are read for it. Its Search Console property,
+ * when linked, is the site's own (`sc-domain:example.com` or `https://www.example.com/`), read through the Organization's
+ * Search Console Connection; `search_synced_at` is when its clicks were last brought in (ADR 0047).
+ */
 export const websites = seo.table(
   "websites",
   {
     id: uuid("id").primaryKey(),
     organizationId: org(),
     domain: text("domain").notNull(),
+    gscConnectionId: uuid("gsc_connection_id"), // integrations.connections
+    gscProperty: text("gsc_property"),
+    searchSyncedAt: at("search_synced_at"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("websites_domain").on(t.organizationId, t.domain)],
@@ -728,6 +735,50 @@ export const profileMetrics = seo.table(
     impressionsSearchMobile: integer("impressions_search_mobile"),
   },
   (t) => [primaryKey({ columns: [t.locationId, t.day] })],
+);
+
+// ---------- From Search Console ----------
+
+/**
+ * What each page of a website got from Google search over the last 28 days Google has numbers for (`from` to `to`):
+ * clicks, views and average position. Replaced whole at each sync, so it's always one window. Pages with clicks are
+ * where the links play links from (ADR 0047).
+ */
+export const siteSearchPages = seo.table(
+  "site_search_pages",
+  {
+    websiteId: uuid("website_id")
+      .notNull()
+      .references(() => websites.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    organizationId: org(),
+    clicks: integer("clicks").notNull(),
+    impressions: integer("impressions").notNull(),
+    position: doublePrecision("position").notNull(),
+    from: date("from").notNull(),
+    to: date("to").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.websiteId, t.url] })],
+);
+
+/**
+ * The searches behind those clicks, by page, for the same window: the most clicked few thousand. Searches too rare
+ * for Google to name are left out, so a page's searches add up to less than its row in site_search_pages.
+ */
+export const siteSearchQueries = seo.table(
+  "site_search_queries",
+  {
+    websiteId: uuid("website_id")
+      .notNull()
+      .references(() => websites.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    query: text("query").notNull(),
+    organizationId: org(),
+    clicks: integer("clicks").notNull(),
+    impressions: integer("impressions").notNull(),
+    position: doublePrecision("position").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.websiteId, t.url, t.query] })],
 );
 
 /** The searches that showed the profile, per month. Real searches: a source of keyword suggestions. */

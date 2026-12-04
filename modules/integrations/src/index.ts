@@ -23,6 +23,7 @@ export { integrationRoutes } from "./routes";
 export { startOAuth, finishOAuth, signState, readState } from "./oauth";
 export * from "./adapters/search/contract";
 export * from "./adapters/google/contract";
+export type { SearchProperty, SearchPage, SearchQuery, SiteSearchInput, SiteSearchOutput } from "./adapters/google/search-console";
 export { unitPriceUsd as searchUnitPriceUsd, searchPriceUsd, auditPriceUsd } from "./adapters/search/dataforseo";
 export { splitFieldValues } from "./fields";
 export type { EmailInput, EmailOutput } from "./adapters/email";

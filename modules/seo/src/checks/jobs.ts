@@ -17,6 +17,7 @@ import { finishRun } from "@app/automation";
 import { featureOn } from "@app/features";
 import { FEATURE } from "../access";
 import { syncProfileMetrics } from "../profile/service";
+import { linkedWebsites, syncSearchConsole } from "../search-console/service";
 import { locations } from "../schema";
 import { autoReply } from "../reviews/service";
 import { REVIEWS_NEW_JOB, watchReviews } from "../reviews/notices";
@@ -115,6 +116,16 @@ export const profileSyncJob = (ctx: AppContext): JobDefinition => ({
   run: async () => {
     for (const l of await linkedLocations(ctx))
       await syncProfileMetrics(ctx, l).catch((err) => console.error(`seo.profile-sync ${l.id}:`, err));
+  },
+});
+
+/** Each linked website's last 28 days from Search Console, once a day: Google adds a day at a time, two or three days late. */
+export const searchConsoleSyncJob = (ctx: AppContext): JobDefinition => ({
+  name: "seo.search-console-sync",
+  cron: "30 6 * * *",
+  run: async () => {
+    for (const w of await linkedWebsites(ctx))
+      await syncSearchConsole(ctx, w).catch((err) => console.error(`seo.search-console-sync ${w.id}:`, err));
   },
 });
 

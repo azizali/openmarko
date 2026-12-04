@@ -675,7 +675,8 @@ async function siteRule(ctx: AppContext, c: Context): Promise<Draft<"site_fix">[
 
 /**
  * Links worth adding, from the latest crawl: one to-do per key page, naming up to three pages about its keywords
- * that don't link to it, and the words to link with. While it's open it takes the latest pages; once the crawl finds
+ * that don't link to it, and the words to link with. With Search Console linked, those are the pages that get the most
+ * clicks from Google (key-pages/logic.ts). While it's open it takes the latest pages; once the crawl finds
  * the links (or the page stops being a key page, or its keywords change) it expires.
  */
 async function linkRule(ctx: AppContext, l: LocationRow): Promise<Draft<"add_link">[]> {
@@ -686,6 +687,7 @@ async function linkRule(ctx: AppContext, l: LocationRow): Promise<Draft<"add_lin
     if (!k.url || !k.keyword || !k.from.length) return [];
     const n = k.from.length;
     const payload = { keyword: k.keyword, monthlySearches: k.monthlySearches, to: k.url, from: k.from };
+    const clicked = k.from.filter((f) => (f.clicks ?? 0) > 0);
     return [
       {
         kind: "add_link",
@@ -695,6 +697,11 @@ async function linkRule(ctx: AppContext, l: LocationRow): Promise<Draft<"add_lin
           `${k.path} is a key page for "${k.keyword}", with ${k.linksIn} ${k.linksIn === 1 ? "page" : "pages"} of ${facts.audit.domain} linking to it.`,
           ...(k.monthlySearches ? [`About ${fmt(k.monthlySearches)} searches a month.`] : []),
           `Found in the crawl of ${facts.audit.domain} on ${when}: ${list(k.from.map((f) => pathOf(f.url)))} ${n === 1 ? "doesn't" : "don't"} link there.`,
+          ...(clicked.length
+            ? [
+                `From Search Console, the last 28 days: ${list(clicked.map((f) => `${pathOf(f.url)} got ${fmt(f.clicks!)} ${f.clicks === 1 ? "click" : "clicks"}`))} from Google. A link from a page people reach passes on more.`,
+              ]
+            : []),
         ],
         payload,
         fingerprint: linkFingerprint({ path: k.path, keyword: k.keyword }),

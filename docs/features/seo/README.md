@@ -92,8 +92,8 @@ changes what checks cost and links the Google Business Profile.
   The header has the Location switcher (with several) and Check now. While the first check runs, a card above
   the figures shows it kind by kind (how many results are in, then the to-dos being written), and each figure
   still waiting for its first results says "Checking…" rather than offering a step. With none launched, it offers setup.
-  Google's own marks (`components/GoogleMarks.tsx`) stand beside Google Business Profile wherever it's named, and are
-  ready for Search Console and Analytics, which aren't connected yet.
+  Google's own marks (`components/GoogleMarks.tsx`) stand beside Google Business Profile and Search Console wherever
+  they're named, and are ready for Analytics, which isn't connected.
 - **Google Maps ranking, Google search ranking and AI answers** end their header line with how many open to-dos would move
   that check ("· 3 to-dos"), linking to them on the To-do list; there's no link when there are none. Each opens
   with a **scorecard** (`Scorecard` in `parts.tsx`): the dashboard's figure for that check, the same number, words,
@@ -367,9 +367,10 @@ When: the first cycle at launch, then a scheduled cycle includes it once the las
 the Site audit (and its Key pages) asks for it outright. Check now elsewhere checks the rankings only.
 
 **Ideas for later**
-- **Search Console and Analytics** as sources: keywords with real impressions and clicks (a keyword you get clicks for
-  but rank poorly on, or queries you never thought of), pages that earn them, and calls and direction requests per
-  keyword. They would feed the `keyword` rule, and replace the guessed seeds with the site's own queries.
+- **Search Console's searches and Analytics** as sources: Search Console is linked (ADR 0047) and its searches by page
+  are held (`site_search_queries`), but only the links play reads it so far. Next: keywords you get clicks for but rank
+  poorly on, or queries you never thought of, feeding the `keyword` rule; and calls and direction requests per keyword
+  from Analytics.
 - Read Google's category list from the Business Profile API (`categories.list`) instead of DataForSEO, once the Google
   Cloud project has access to it.
 - A model to word questions and services from the full profile (`llm.complete`), and to rank to-dos.
@@ -501,16 +502,30 @@ event, so it happens whichever page disconnected; the drawer also does it in the
 once. Calls, clicks and views Google reported while linked stay. A Google that can't be reached doesn't stop the
 disconnect.
 
+**Search Console** ([ADR 0047](../../decisions/0047-search-console-is-its-own-connection.md)). Its own Google
+Connection (`google_search_console`, read only), so the account that sees the site in Search Console can differ from
+the one with the profile. Search settings has a Google Search Console section (`SearchConsole.tsx`): connect, then link
+the Location's website to its property, matched by domain (the whole-domain property first, or another property of
+the same site). Another site's property is never offered or accepted: its clicks wouldn't be for the pages the audit
+crawls. The link
+is the website's (`websites.gsc_property`), shared by its Locations. Linking reads the last 28 days Google has numbers
+for, and `seo.search-console-sync` reads them again each morning before the plays run: each page's clicks, views and
+position, and its most clicked searches. The links play reads them (`clicksByPath`): pages that get clicks are
+linked from first, and each page to link from shows its clicks. Disconnecting unlinks every website that used it and
+drops its numbers. Setting it up for real: switch on the Search Console API in the OAuth client's Cloud project and
+add `webmasters.readonly` to the consent screen. It comes back to the Business Profile's redirect address (the signed
+state says which Connection it's for), so the client needs no new one. No approval from Google is needed.
+
 ## What's live and what's stubbed
 
 Everything runs end to end on the stub market (dental practices around South Congress, Austin). The live DataForSEO,
-Google Places, business details, site audit and Google Business Profile calls follow the providers' documented APIs and are covered by tests with
+Google Places, business details, site audit, Google Business Profile and Search Console calls follow the providers' documented APIs and are covered by tests with
 recorded responses, but haven't been run against real accounts. Before going live: connect DataForSEO and Google
 Places in Admin → Connections and switch them to live, get Business Profile API access for the Google Cloud project,
 and check one real response of each kind against the parsers in `modules/integrations/src/adapters`.
 
 ## Later
 
-Search Console and Analytics (clicks and calls behind each keyword), a message to ask customers for a review, an alert when a low-star review arrives (it needs the notification system in [the backlog](../../backlog.md)), articles, drafts written by
+Search Console's searches as keyword ideas and Analytics (clicks and calls behind each keyword), a message to ask customers for a review, an alert when a low-star review arrives (it needs the notification system in [the backlog](../../backlog.md)), articles, drafts written by
 a model rather than templates, and a real map under the grid. The other Actions tools from ADR 0037: Backlinks (the link gap against competitors), and Content (pages to write or refresh, drafted
 through `llm.complete`). Applying a site fix to a connected site (WordPress, Webflow) instead of marking it done.

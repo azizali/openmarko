@@ -33,7 +33,8 @@ export type CapabilityId =
   | "site.audit"
   | "places.find"
   | "places.details"
-  | "profile.manage";
+  | "profile.manage"
+  | "site.searches";
 
 export type Capability = {
   id: CapabilityId;
@@ -139,6 +140,14 @@ export const capabilities: Capability[] = [
     permission: ["setup", "connect"],
     ops: ["locations()", "read(location)", "update(location, change)", "post(location, text)", "performance(location, range)"],
   },
+  {
+    id: "site.searches",
+    label: "Search Console",
+    does: "Reads the clicks and views a website gets from Google search, by page and by search. Never changes anything.",
+    max: "one",
+    permission: ["setup", "connect"],
+    ops: ["sites()", "pages(site, range)", "queries(site, range)"],
+  },
 ];
 export const capabilityOf = (id: CapabilityId) => capabilities.find((c) => c.id === id)!;
 
@@ -164,7 +173,8 @@ export type ProviderId =
   | "openrouter"
   | "dataforseo"
   | "google_places"
-  | "google_business";
+  | "google_business"
+  | "google_search_console";
 
 export type Provider = {
   id: ProviderId;
@@ -350,6 +360,18 @@ export const providers: Provider[] = [
     attach: "organization",
     blurb: "Apply to-dos to your Google profile, publish posts, and see calls and clicks from Google.",
     capabilities: ["profile.manage"],
+  }),
+  p({
+    id: "google_search_console",
+    name: "Google Search Console",
+    vendor: "Google",
+    mark: "G",
+    color: "#458cf5",
+    category: "Google",
+    auth: "oauth",
+    attach: "organization",
+    blurb: "See which pages of your website get clicks from Google search, and for which searches. Read only.",
+    capabilities: ["site.searches"],
   }),
 ];
 export const providerOf = (id: ProviderId) => providers.find((x) => x.id === id);

@@ -60,3 +60,4 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 ## Consequences
 ```
 | [0046](0046-emergency-work-is-the-owners-to-say.md) | Emergency work is the owner's to say: asked at Setup, changeable in Settings, and the play runs only on a yes | Accepted |
+| [0047](0047-search-console-is-its-own-connection.md) | Search Console is its own Google Connection, linked per website, read as a 28-day window; the links play ranks by its clicks | Accepted |

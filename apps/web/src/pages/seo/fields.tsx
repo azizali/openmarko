@@ -40,9 +40,16 @@ export function useOAuthError(say: (text: string) => void) {
   }, [error, say]);
 }
 
-/** Sends the browser to sign in to Google; it comes back to `returnTo` (at once, when the app has no Google client). */
-export async function connectGoogle(orgId: string, returnTo: string): Promise<string | null> {
-  const r = await api.api.v1.organizations({ orgId }).connections.oauth({ providerId: "google_business" }).post({ returnTo });
+/**
+ * Sends the browser to sign in to Google, for the Business Profile or Search Console (each its own Connection); it
+ * comes back to `returnTo` (at once, when the app has no Google client).
+ */
+export async function connectGoogle(
+  orgId: string,
+  returnTo: string,
+  providerId: "google_business" | "google_search_console" = "google_business",
+): Promise<string | null> {
+  const r = await api.api.v1.organizations({ orgId }).connections.oauth({ providerId }).post({ returnTo });
   if (r.error) return messageOf(r.error);
   window.location.assign(r.data.url);
   return null;

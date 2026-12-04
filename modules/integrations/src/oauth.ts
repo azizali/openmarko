@@ -7,7 +7,9 @@
 //   calls     invoke() hands the adapter `accessToken()`, which trades the refresh token for an access token and
 //             keeps it in memory until a minute before it expires.
 // The redirect address is the web app's own origin (`APP_URL/api/v1/oauth/<provider>/callback`), which forwards /api
-// to the API, so the provider's console lists one address per environment.
+// to the API, so the provider's console lists one address per environment. Providers on one OAuth client share one
+// address (`callback`): every Google Connection comes back to Business Profile's, and the signed state says which
+// Connection it was for, so a new Google provider needs no new address in Google's console.
 //
 // Without the app's OAuth client (no GOOGLE_CLIENT_ID in development), start connects a stub at once: every page
 // that needs the Connection works on stub data, as with any stub (ADR 0029).
@@ -26,6 +28,8 @@ type OAuthProvider = {
   client: (ctx: AppContext) => { clientId: string; clientSecret: string } | null;
   /** Extra parameters for the consent screen. */
   extra?: Record<string, string>;
+  /** The provider whose redirect address it comes back to, when it shares one with others on the same OAuth client. */
+  callback?: ProviderId;
 };
 
 const google = (scopes: string[]): OAuthProvider => ({
@@ -36,11 +40,16 @@ const google = (scopes: string[]): OAuthProvider => ({
   client: (ctx) => ctx.cfg.google,
   // offline + consent: Google returns a refresh token every time, not only on the first consent.
   extra: { access_type: "offline", prompt: "consent", include_granted_scopes: "true" },
+  // The address the app's Google OAuth client already lists: one for every Google Connection.
+  callback: "google_business",
 });
 
 /** Providers connected by OAuth, and how. A new one is an entry here plus its catalog entry with `auth: "oauth"`. */
 export const oauthProviders: Partial<Record<ProviderId, OAuthProvider>> = {
   google_business: google(["https://www.googleapis.com/auth/business.manage"]),
+  // Its own Connection, not another scope on the profile's: the site's Search Console is often a different Google
+  // account's (whoever built the site), and reading it needs no approval from Google (ADR 0047).
+  google_search_console: google(["https://www.googleapis.com/auth/webmasters.readonly"]),
 };
 
 export const oauthProviderOf = (id: string): OAuthProvider => {
@@ -49,7 +58,8 @@ export const oauthProviderOf = (id: string): OAuthProvider => {
   return p;
 };
 
-const redirectUri = (ctx: AppContext, providerId: string) => `${ctx.cfg.appUrl}/api/v1/oauth/${providerId}/callback`;
+const redirectUri = (ctx: AppContext, providerId: string) =>
+  `${ctx.cfg.appUrl}/api/v1/oauth/${oauthProviderOf(providerId).callback ?? providerId}/callback`;
 
 // ---------- State: signed, short-lived ----------
 
@@ -112,15 +122,20 @@ export async function startOAuth(
   return { url: url.toString() };
 }
 
-/** The provider sent the browser back. Stores the Connection and returns where in the web app to go. */
+/**
+ * The provider sent the browser back, to `callbackOf`'s address. Stores the Connection for the provider the state names
+ * (it may share the address with others) and returns where in the web app to go.
+ */
 export async function finishOAuth(
   ctx: AppContext,
-  providerId: string,
+  callbackOf: string,
   q: { code?: string; state?: string; error?: string },
 ): Promise<string> {
   if (!q.state) throw new AppError(400, "bad_request", "The sign-in link isn't valid.");
   const s = readState(ctx, q.state);
-  if (s.p !== providerId) throw new AppError(400, "bad_request", "The sign-in link isn't valid.");
+  const providerId = s.p;
+  const sharesAddress = oauthProviders[providerId as ProviderId]?.callback === callbackOf;
+  if (providerId !== callbackOf && !sharesAddress) throw new AppError(400, "bad_request", "The sign-in link isn't valid.");
   if (q.error || !q.code) return withQuery(s.r, { oauth_error: q.error ?? "cancelled" });
   const p = oauthProviderOf(providerId);
   const client = p.client(ctx);

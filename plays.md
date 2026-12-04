@@ -240,7 +240,7 @@ The customer never has to learn "plays". Plays are how we make to-dos; they see 
 | 5 | **Steal categories** (play 11) | Two-minute win | ✅ Done: from the top 3's full profiles (what GMBSpy shows), you tick, each says who lists it (ADR 0044) |
 | 6 | **Weekly post with a real job photo and ONE area** (play 4) | Fresh profile, cited in AI Mode | Partial: no photo, no area, no case study |
 | 7 | **Emergency keywords** (play 10) | The highest-intent callers | ✅ Done: tracks emergency searches that find you; while you're past page one and the profile doesn't say so, emergency services to tick. Website copy is still yours to change |
-| 8 | **Internal links from pages that get clicks** (play 7) | Lifts the money page | Partial: picks from the crawl, not Search Console |
+| 8 | **Internal links from pages that get clicks** (play 7) | Lifts the money page | ✅ Done (ADR 0047): with Search Console linked, the most clicked pages first, each with its clicks; from the crawl without it |
 | 9 | **Backlink gap vs competitors** (plays 4b, 8), follow links only, local directories first | Authority, the slow lever | Planned; needs a backlinks provider |
 | 10 | **Better content interview** (play 6) | Unique content competitors lack | Planned |
 

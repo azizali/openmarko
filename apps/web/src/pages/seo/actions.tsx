@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Check, ChevronRight, Copy } from "lucide-react";
-import { Badge, Button, ButtonLink, Card, Checkbox, StatusMark, Textarea, cn } from "../../components/ui";
+import { Badge, Button, ButtonLink, Card, Checkbox, StatusMark, Textarea, cn, fmt } from "../../components/ui";
 import { Feedback, useFeedback, useToast } from "../../components/Feedback";
 import { fmtDate, messageOf } from "../../lib/api";
 import { seoApi, type Todo } from "./api";
@@ -593,7 +593,8 @@ export function SiteFixSteps({ fix, linkToIssue = true }: { fix: SiteFix; linkTo
   );
 }
 
-export type LinkToAdd = { keyword: string; to: string; from: { url: string; title: string | null }[] };
+/** `clicks` is what a page got from Google search in Search Console's last 28 days, when the website is linked. */
+export type LinkToAdd = { keyword: string; to: string; from: { url: string; title: string | null; clicks?: number }[] };
 
 const pathOf = (url: string) => {
   try {
@@ -617,7 +618,9 @@ export function LinkSteps({ link }: { link: LinkToAdd }) {
         <li>If none fit, add a sentence that names it, and link that. Keep the words natural, not the exact keyword every time.</li>
         <li>Mark this done. The next site audit finds the links and checks them off.</li>
       </ol>
-      <p className="mt-3 text-[12.5px] text-muted">Pages to link from</p>
+      <p className="mt-3 text-[12.5px] text-muted">
+        Pages to link from{link.from.some((f) => f.clicks !== undefined) && ", most clicked from Google first"}
+      </p>
       <ul className="mt-1 space-y-1 text-[13.5px]">
         {link.from.map((f) => (
           <li key={f.url} className="flex min-w-0 items-baseline gap-2">
@@ -625,6 +628,11 @@ export function LinkSteps({ link }: { link: LinkToAdd }) {
               {pathOf(f.url)}
             </a>
             {f.title && <span className="truncate text-[12.5px] text-muted">{f.title}</span>}
+            {f.clicks !== undefined && (
+              <span className="num ml-auto shrink-0 text-[12.5px] text-muted">
+                {fmt(f.clicks)} {f.clicks === 1 ? "click" : "clicks"}
+              </span>
+            )}
           </li>
         ))}
       </ul>
