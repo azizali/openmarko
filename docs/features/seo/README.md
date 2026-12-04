@@ -238,7 +238,7 @@ already waiting.
 
 No model writes them: everything is rules and templates over data the providers return, so it is predictable and cheap.
 This is where to improve it. Code: `modules/seo/src/onboarding/service.ts` (Setup) and
-`modules/seo/src/todos/generate.ts` (after every check).
+`modules/seo/src/plays/` (after every check: one file per play, run by `plays/run.ts`).
 
 **Two different things, kept apart.** *Categories* are a finite list Google defines ("Dentist", "Cosmetic dentist"); a
 business lists one primary and some additional ones, and a category can be applied to its profile. *Keywords* are
@@ -290,19 +290,19 @@ it's no longer tracked and stops counting against the Plan. Stopping a keyword o
 **After every check** (each to-do states its evidence and has a fingerprint, so one applied, dismissed or made
 pointless never returns):
 
-| Rule | Reads | Suggests |
+| Play (file in `plays/`) | Reads | Suggests |
 |---|---|---|
-| categories | the full profiles of the top three ahead on the map: categories the first lists, or two of the three, that you lack (up to 5) | categories to tick, each saying who lists it (profile change you choose from, ADR 0044) |
-| listing | AI answers keep citing a directory | get listed there |
-| keyword | what your profile is found for, or a competitor's site ranks for | track the keyword |
-| description | the profile's description misses tracked services | say them (profile change) |
-| services | services you offer that the profile's Services list lacks | list them, each with a description (profile change) |
-| emergency | only when the owner said the business takes emergency work (ADR 0046); emergency searches that showed the profile in three months, tracked emergency keywords and their positions, and whether the profile says it takes emergencies | track the search; emergency services to tick while you're past page one and the profile doesn't say so |
-| rivalServices | what customers of the competitor first on your map mention in its reviews, that your profile doesn't list | services to tick, each with a description naming the service and city (profile change you choose from, ADR 0044) |
-| question | Google's "People also ask" for your keywords | track the question |
-| post | no post on the profile in a month | post |
-| site | the latest site audit's errors and warnings | fix the website, one per kind of issue |
-| link | the key pages, and the latest crawl's pages and links | add links to a key page |
+| steal-categories | the full profiles of the top three ahead on the map: categories the first lists, or two of the three, that you lack (up to 5) | categories to tick, each saying who lists it (profile change you choose from, ADR 0044) |
+| get-listed | AI answers keep citing a directory | get listed there |
+| track-searches | what your profile is found for, or a competitor's site ranks for | track the keyword |
+| profile-description | the profile's description misses tracked services | say them (profile change) |
+| service-list | services you offer that the profile's Services list lacks | list them, each with a description (profile change) |
+| emergency-keywords | only when the owner said the business takes emergency work (ADR 0046); emergency searches that showed the profile in three months, tracked emergency keywords and their positions, and whether the profile says it takes emergencies | track the search; emergency services to tick while you're past page one and the profile doesn't say so |
+| service-list (from the #1 competitor) | what customers of the competitor first on your map mention in its reviews, that your profile doesn't list | services to tick, each with a description naming the service and city (profile change you choose from, ADR 0044) |
+| track-questions | Google's "People also ask" for your keywords | track the question |
+| google-posts | no post on the profile in a month | post |
+| fix-website | the latest site audit's errors and warnings | fix the website, one per kind of issue |
+| internal-links | the key pages, and the latest crawl's pages and links | add links to a key page |
 
 The top three competitors' full Google profiles (every category, and what their customers mention) are read at most
 once a month each and kept on their place (`catalog/place-details.ts`), so the categories rule sees every category they
@@ -473,7 +473,7 @@ linked Location each hour instead. Either way the daily full sync stays, for edi
 
 **The reviews to-do.** With the profile linked, the kept reviews are brought up to date after each check cycle, when new reviews are read (above), with the daily review
 sync, and whenever the Reviews page is opened (so the to-do is there at once), and while some have no reply the
-To-do list has one to-do, "Reply to 6 Google reviews" (`review_replies`, rule `reviewRule`): how many reviews are
+To-do list has one to-do, "Reply to 6 Google reviews" (`review_replies`, play `review-replies.ts`): how many reviews are
 waiting, how many are 1 or 2 stars, how long the oldest has waited. Its button opens Reviews, because each reply is
 written by a person; Auto-apply never touches it (it is done by hand, like a site fix). While open it takes the latest
 counts; once every review has a reply, whoever answered, it expires. Dismissing it holds until a review newer than the

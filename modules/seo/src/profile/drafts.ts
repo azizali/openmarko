@@ -1,5 +1,5 @@
 // The plain wording the app drafts for a profile without a model: a description and a blurb for each service, made from
-// what the business entered. To-dos use them (todos/generate.ts), and so does a suggestion when no model is available
+// what the business entered. To-dos use them (the plays, plays/*.ts), and so does a suggestion when no model is available
 // (suggest.ts), so the two say the same thing.
 
 import type { Profile } from "@app/integrations";

@@ -23,7 +23,7 @@ import { autoReply } from "../reviews/service";
 import { REVIEWS_NEW_JOB, watchReviews } from "../reviews/notices";
 import { syncReviews } from "../reviews/sync";
 import { selectLocations, withProfile, type LocationRow } from "../locations/service";
-import { generateTodos, refreshReviewReplies } from "../todos/generate";
+import { generateTodos, refreshReviewReplies } from "../plays/run";
 import { CHECK_JOB } from "../locations/service";
 import { collectCheck, dueChecks, pruneRaw } from "./collect";
 import { COLLECT_JOB, startCycle, type CycleScope } from "./cycle";

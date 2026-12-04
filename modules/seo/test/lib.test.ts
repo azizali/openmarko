@@ -100,16 +100,33 @@ describe("changes over 30 days", () => {
 });
 
 describe("plays", () => {
-  test("each play names the rule that makes it, and a partial one names what is left", async () => {
-    const { plays } = await import("../src/plays");
-    const source = await Bun.file(new URL("../src/todos/generate.ts", import.meta.url)).text();
-    expect(new Set(plays.map((p) => p.id)).size).toBe(plays.length);
-    for (const p of plays) {
-      expect(source).toContain(`function ${p.rule}(`);
-      if (p.status !== "built") expect(p.remaining).toBeTruthy();
-      // What it says when it finds nothing.
-      expect(p.idle).toBeTruthy();
+  test("each play is its own file, says what it found when idle, and a partial one names what is left", async () => {
+    const { allPlays } = await import("../src/plays");
+    expect(new Set(allPlays.map((p) => p.meta.id)).size).toBe(allPlays.length);
+    for (const { meta } of allPlays) {
+      expect(await Bun.file(new URL(`../src/plays/${meta.id}.ts`, import.meta.url)).exists()).toBe(true);
+      if (meta.status !== "built") expect(meta.remaining).toBeTruthy();
+      expect(meta.idle).toBeTruthy();
     }
+  });
+
+  test("every To-do belongs to exactly one play", async () => {
+    const { allPlays } = await import("../src/plays");
+    const cases: [string, object, string][] = [
+      ["track_keyword", { term: "plumber" }, "track-searches"],
+      ["track_keyword", { term: "emergency plumber", for: "emergency" }, "emergency-keywords"],
+      ["profile_change", { field: "services", for: "emergency" }, "emergency-keywords"],
+      ["profile_change", { field: "services" }, "service-list"],
+      ["profile_change", { field: "categories" }, "steal-categories"],
+      ["profile_change", { field: "description" }, "profile-description"],
+      ["track_question", { text: "who is best?" }, "track-questions"],
+      ["listing", { domain: "yelp.com" }, "get-listed"],
+      ["site_fix", { code: "title_missing" }, "fix-website"],
+      ["post", { text: "hi" }, "google-posts"],
+      ["review_replies", { unanswered: 2 }, "review-replies"],
+      ["add_link", { keyword: "x" }, "internal-links"],
+    ];
+    for (const [kind, payload, id] of cases) expect(allPlays.filter((p) => p.owns(kind, payload)).map((p) => p.meta.id)).toEqual([id]);
   });
 });
 

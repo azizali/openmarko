@@ -62,3 +62,4 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 | [0046](0046-emergency-work-is-the-owners-to-say.md) | Emergency work is the owner's to say: asked at Setup, changeable in Settings, and the play runs only on a yes | Accepted |
 | [0047](0047-search-console-is-its-own-connection.md) | Search Console is its own Google Connection, linked per website, read as a 28-day window; the links play ranks by its clicks | Accepted |
 | [0048](0048-one-migration-and-profile-links.md) | The migrations start again as one; a Location's Google profile is its own row, and reviews hang off it | Accepted |
+| [0049](0049-one-file-per-play.md) | A play is one file: what it says, which To-dos are its own, and what it detects | Accepted |

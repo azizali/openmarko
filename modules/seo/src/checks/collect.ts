@@ -9,7 +9,7 @@ import { and, eq, lt, sql } from "drizzle-orm";
 import type { AppContext } from "@app/kernel";
 import { finishRun } from "@app/automation";
 import { invoke, type CollectOutput } from "@app/integrations";
-import { generateTodos } from "../todos/generate";
+import { generateTodos } from "../plays/run";
 import { checks, locations, providerTasks } from "../schema";
 import { capabilityOf, type CheckKind, type TaskTarget } from "./cycle";
 import { fileAi } from "./file-ai";

@@ -17,7 +17,7 @@ import { REVIEWS_NEW_JOB } from "../src/reviews/notices";
 import { syncProfileMetrics } from "../src/profile/service";
 import { AUTO_STARS, REPLY_ACTION, autoReply } from "../src/reviews/service";
 import { setAutoApply } from "@app/automation";
-import { refreshReviewReplies } from "../src/todos/generate";
+import { refreshReviewReplies } from "../src/plays/run";
 import { writeSetting } from "@app/settings";
 import {
   auditIssues,

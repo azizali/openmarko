@@ -5,7 +5,7 @@ export { createLocation, getLocation, listLocations, setStatus, updateLocation, 
 export { addKeywords, addQuestions, setOverride } from "./tracking/service";
 export { startCycle, COLLECT_JOB, type CheckKind } from "./checks/cycle";
 export { collectCheck, dueChecks, fileCheck } from "./checks/collect";
-export { generateTodos } from "./todos/generate";
+export { generateTodos } from "./plays/run";
 export { applyTodo, dismissTodo, listTodos, undoTodo } from "./todos/service";
 export { findBusiness, ideasFor, launch, progressOf } from "./onboarding/service";
 export { overview } from "./results/overview";

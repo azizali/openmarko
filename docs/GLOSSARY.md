@@ -141,7 +141,7 @@ What a Location asks the AI assistants, the way a customer would ask it.
 _Avoid_: prompt (in what people read)
 
 **Play**:
-A known way to rank a business better on Google, run as a rule over a Location's data: it makes To-dos, or is a step or a piece of help. Listed in `modules/seo/src/plays.ts` and [docs/features/seo/plays.md](features/seo/plays.md).
+A known way to rank a business better on Google, run over a Location's data: it makes To-dos. One file each in `modules/seo/src/plays/` and [docs/features/seo/plays.md](features/seo/plays.md).
 _Avoid_: playbook, recipe, formula
 
 **To-do**:
