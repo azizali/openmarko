@@ -18,7 +18,7 @@ Perplexity), who beats it keyword by keyword, and what to do next.
 Where the business stands overall is the app's **Dashboard** (`/`); `/seo` opens it. In the sidebar each page is its own
 row, grouped by what people come to do (ADR 0041):
 
-- **To-do** (`/seo/plan`), one queue of every to-do from every source, with **Plays** (`/seo/plays`) as a tab beside it,
+- **To-do** (`/seo/plan`), one list of every to-do from every source, grouped by the play that made it,
   and **Reviews** (`/seo/reviews`). Each shows how many wait, for the Location being looked at
   (`GET /locations/:id/counts`).
 - **Presence**: **Google profile** (`/seo/profile`) and **Website** (`/seo/site-audit`, the site audit with its **Key
@@ -156,7 +156,8 @@ changes what checks cost and links the Google Business Profile.
   directory listings aren't compared, since that would need requests per competitor.
 - **Settings** (`/seo/settings`): one card of sections (business details, including whether it takes emergency work; checks within the Plan, with the grid's shape and each assistant's mark; the Google Business Profile link; Auto-apply, the same three choices as setup's step, saved as each is changed and applying to every Location; pause; remove), each with its one action, and the grid size and reach edited with the same map preview as setup. With two or more Locations, a list beside the settings picks which one you're viewing, and
   Select pauses, resumes or removes several together.
-- **To-do list** (`/seo/plan`): every open to-do in one numbered list, most useful first, from every source: the
+- **To-do list** (`/seo/plan`): every open to-do, grouped by the play that made it, the play with the most useful
+  to-do first, from every source: the
   site audit, key pages, the Google Business Profile (categories, description, posts), reviews to answer, what to track,
   and where to get listed. Each row says what to do, why, which ranking it helps and how it gets done ("One click, we
   send it to Google", "On your website, you make the change"), with its button and Not now. Its details open in place
@@ -171,8 +172,7 @@ changes what checks cost and links the Google Business Profile.
   and what can be **confirmed** of each (ADR 0050: whether the change landed, as the app made it or the latest audit
   or crawl since found it; never a number or a claim that it caused a result),
   and under the list **Auto-apply** in a line ("Auto-apply is on for new keywords. Profile changes and review replies wait for your OK.") linking to Search
-  settings. Plays is a tab
-  beside it (the same to-dos by the play that made them). The dashboard lists the first three.
+  settings. The dashboard lists the first three.
 - **Site audit** (`/seo/site-audit`): one table of each kind of issue the latest audit of the Location's website found,
   worst first: severity, how many pages (or services, or AI crawlers) it's on, the change since the audit before, the
   checks it holds back, and where its fix stands in the To-do list. The header's line is the site's health (0 to
@@ -312,7 +312,7 @@ profile has then rather than replacing it.
 
 The rules run when every check cycle ends, and once a day for every active business (`seo.plays-daily`, 07:30 UTC)
 over the latest results, so a new or changed rule reaches each business within a day without a check. The To-do list
-and Plays have the same **Check now** as the other pages, checking everything, with when it last checked under it.
+has the same **Check now** as the other pages, checking everything, with when it last checked under it.
 
 Both competitor pages (the Maps business page and the Competitors page) end with **What you can take from
 <business>** (`FromCompetitor.tsx`): the categories it lists that you don't, as a list to tick, with the ones you share
@@ -323,9 +323,10 @@ to-do's apply, so what's done there shows on the To-do list with what can be con
 list to tick of the same kind, and a newer list replaces an older open one, so there is one list of categories to
 tick, not one per competitor.
 
-The To-do list has two views of the same to-dos (`?view=plays`): **Most useful first**, and **By play**, each play's
-to-dos under its name and what it does, the play with the most useful to-do first. Every kind of to-do belongs to a
-play (`playOf`; the tracking, listing and site-fix rules are plays too), and each to-do carries its `play`.
+The To-do list is grouped by play (ADR 0051): each play's to-dos under its name, who makes its changes and what it
+does, the play with the most useful to-do first; then, in one card, the plays with nothing to do, each saying what it
+looked at, that it's off, or what it needs. Every kind of to-do belongs to exactly one play (`playOf`), and each to-do
+carries its `play`.
 
 The rules are the app's **plays**; [plays.md](plays.md) lists them all, built and planned, and says how to add one.
 

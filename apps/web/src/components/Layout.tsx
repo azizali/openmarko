@@ -56,11 +56,6 @@ export type NavItem = {
   to: string;
   label: string;
   icon: Icon;
-  /**
-   * Other pages this entry stands for (To-do: Plays), shown as tabs on them. The entry is the current one on any of
-   * them, and each is offered by name in the command palette.
-   */
-  within?: { to: string; label: string }[];
   /** The number beside the entry: what waits there (`useNavCounts`), shown when it's more than none. */
   badge?: string;
   /** Sits at the foot of the sidebar with the account, apart from the pages. */
@@ -85,7 +80,7 @@ export const nav: NavItem[] = [
   // The SEO module, for the Location chosen on the page (`?location=`, else the one last opened).
   ...(modules.seo
     ? [
-        seoEntry({ to: "/seo/plan", label: "To-do", icon: ListTodo, badge: "todos", within: [{ to: "/seo/plays", label: "Plays" }] }),
+        seoEntry({ to: "/seo/plan", label: "To-do", icon: ListTodo, badge: "todos" }),
         seoEntry({ to: "/seo/reviews", label: "Reviews", icon: Star, badge: "reviews" }),
       ]
     : []),
@@ -145,8 +140,8 @@ const useNavCounts: (orgId: string | undefined, on: boolean) => Record<string, n
 const iconBtn =
   "grid size-7 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-fg pointer-coarse:size-9";
 const onPath = (path: string, to: string) => (to === "/" ? path === "/" : path === to || path.startsWith(`${to}/`));
-/** Whether a sidebar entry is the current one: its own page, or one of the pages it stands for. */
-const isHere = (path: string, item: NavItem) => onPath(path, item.to) || !!item.within?.some((w) => onPath(path, w.to));
+/** Whether a sidebar entry is the current one: its page, or a page under it. */
+const isHere = (path: string, item: NavItem) => onPath(path, item.to);
 
 /** The keyboard shortcuts, written the way this computer's keyboard labels them. */
 const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -338,10 +333,7 @@ function CommandPalette({ onClose, items, actions }: { onClose: () => void; item
   const found = useMemo(() => {
     const pages: { label: string; hint: string; to?: string; key?: string; run?: () => void }[] = [
       ...actions.map((a) => ({ label: a.label, hint: "", key: a.key, run: a.run })),
-      ...items.flatMap((i) => [
-        { label: i.label, hint: "Page", to: i.to },
-        ...(i.within ?? []).map((w) => ({ label: `${i.label} · ${w.label}`, hint: "Page", to: w.to })),
-      ]),
+      ...items.map((i) => ({ label: i.label, hint: "Page", to: i.to })),
       ...[
         "general",
         "features",

@@ -21,20 +21,18 @@ Only built (or partly built) plays are in the list; the rest are the roadmap bel
 `GET /api/v1/organizations/:orgId/seo/plays` returns it. Tests check that every play has its own file and an idle line,
 and that every kind of To-do belongs to exactly one play.
 
-## The Plays page
+## On the To-do list
 
-[Plays](../../../apps/web/src/pages/seo/Plays.tsx) shows, at a glance, what the app does for a Location and where
-each play stands. The header says how many plays are working on the Location (built, and not waiting on setup).
-
-The built and partial plays follow, grouped by what they move, one line each: what it `watches`, the play, and who
-makes the change: **Runs on its own** when the Organization's Auto-apply level for the play's `auto` action is on,
-**One click** when it asks first, **You add it to your site** for `applies: website`. A play with changes has a
-button that opens them under it: its summary, its open To-dos as the same cards the To-do list uses (apply, edit a
-post, `Not now`, Details with before and after, Undo), and what it did in the last 30 days. A play without any shows a
-badge (`All clear`, `Done`); one that can't look yet says what it needs (`needs`: the linked profile, a map check or a
-site audit) with a button to get it.
-`GET .../locations/:locationId/plays` returns all of this: `openTodos`, `doneTodos`, `blocked` and `checkedAt` beside
-the counts.
+There is no page of its own for the plays: the [To-do list](../../../apps/web/src/pages/seo/Plan.tsx) is grouped by
+them (ADR 0051). Each play with open To-dos is a heading, the play with the most useful To-do first, saying who makes
+its changes and what it does: **Runs on its own** when the Organization's Auto-apply level for the play's `auto`
+action is on, **One click** when it asks first, **You tick what applies** for a play that `picks`, **You add it to
+your site** for `applies: website`. Its To-dos follow as cards (apply, edit a post, `Not now`, Details with before and
+after). The plays with nothing open come after, in one card, a line each: what it looked at and when (`idle`,
+`checkedAt`) with `All clear`; `Off` (emergency work, answered no); or what it needs (`needs`: the linked profile, a
+map check, a site audit, the owner's answer) with `Needs setup` and the button to get it.
+`GET .../locations/:locationId/plays` returns the plays with `open` and `done` counts, `blocked`, `off` and
+`checkedAt`; the To-dos themselves come from `GET .../todos`, each carrying its `play`.
 
 `applies` says who makes the change. `google`: the app does, when the button is pressed, through the profile, and Undo
 puts it back. `website`: the customer does, because the app has no way to edit their site; the To-do lists the pages

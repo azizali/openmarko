@@ -32,8 +32,8 @@ const shortNames: Record<CheckKind, string> = { maps: "Maps", organic: "Search",
 /** A page with a Check now: Search's pages, and the dashboard. */
 export type ChecksView = SeoTab | "dashboard";
 /**
- * What each page shows, so what its Check now checks. The To-do list and Plays show what every check finds (each
- * cycle ends by running the plays), so theirs checks everything. Settings, the profile and reviews have none.
+ * What each page shows, so what its Check now checks. The To-do list shows what every check finds (each cycle ends
+ * by running the plays), so its checks everything. Settings, the profile and reviews have none.
  */
 export const kindsOf: Record<ChecksView, CheckKind[]> = {
   dashboard: rankingKinds,
@@ -43,7 +43,6 @@ export const kindsOf: Record<ChecksView, CheckKind[]> = {
   ai: ["ai"],
   "site-audit": ["audit"],
   plan: everyKind,
-  plays: everyKind,
   profile: [],
   reviews: [],
   settings: [],

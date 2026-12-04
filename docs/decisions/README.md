@@ -40,7 +40,7 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 | [0038](0038-key-pages-from-the-audit-crawl.md) | Key pages, chosen by a member, get the links to add; both come from the site audit's crawl | Accepted |
 | [0039](0039-plain-names-for-the-seo-flow.md) | Plain names for the SEO flow: plays, to-dos, auto-apply | Accepted |
 | [0040](0040-email-is-the-apps-own.md) | Email is the app's own; Organizations connect only what they can use | Accepted |
-| [0041](0041-sidebar-by-job.md) | The sidebar is grouped by what people come to do, one row per page, with what waits counted | Accepted |
+| [0041](0041-sidebar-by-job.md) | The sidebar is grouped by what people come to do, one row per page, with what waits counted | Accepted, amended by 0051 |
 | [0042](0042-proof-beside-a-done-to-do.md) | A done to-do shows its proof, and never claims it caused a result | Superseded by 0050 |
 | [0043](0043-replies-to-reviews-on-their-own.md) | Replies to reviews can go out on their own, but only to happy reviews | Accepted |
 | [0044](0044-competitor-additions-are-ticked.md) | What a to-do takes from a competitor is ticked by the owner before it goes to Google | Accepted |
@@ -64,3 +64,4 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 | [0048](0048-one-migration-and-profile-links.md) | The migrations start again as one; a Location's Google profile is its own row, and reviews hang off it | Accepted |
 | [0049](0049-one-file-per-play.md) | A play is one file: what it says, which To-dos are its own, and what it detects | Accepted |
 | [0050](0050-confirmed-and-marked-days.md) | A done to-do says only what is confirmed; the charts mark the days changes went out | Accepted |
+| [0051](0051-one-todo-list-by-play.md) | One To-do list, grouped by play; no Plays page | Accepted |

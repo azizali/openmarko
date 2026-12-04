@@ -240,8 +240,8 @@ export async function openCounts(ctx: AppContext, locationId: string): Promise<R
 }
 
 /**
- * The plays for a Location: each with its open to-dos (to act on in place) and those done in the last 30 days, and
- * whether it can look yet. `blocked` names what is missing (the linked profile, a map check, a site audit); `checkedAt`
+ * The plays for a Location: each with how many to-dos it has open and how many it did in the last 30 days, and
+ * whether it can look yet (the To-do list groups the to-dos themselves by `play`). `blocked` names what is missing (the linked profile, a map check, a site audit); `checkedAt`
  * is when the last check finished, so "nothing to do" says when it was last looked at.
  */
 export async function playsFor(ctx: AppContext, orgId: string, locationId: string) {
@@ -258,16 +258,12 @@ export async function playsFor(ctx: AppContext, orgId: string, locationId: strin
     site_audit: audits.length > 0,
     emergency: l.takesEmergencies !== null,
   };
-  const of = (rows: TodoView[], id: string) => rows.filter((r) => playOf(r.kind, r.payload) === id);
+  const of = (rows: TodoView[], id: string) => rows.filter((r) => r.play === id).length;
   return plays.map((p) => {
-    const openTodos = of(open, p.id);
-    const doneTodos = of(done, p.id);
     return {
       ...p,
-      open: openTodos.length,
-      done: doneTodos.length,
-      openTodos,
-      doneTodos,
+      open: of(open, p.id),
+      done: of(done, p.id),
       blocked: p.needs && !have[p.needs] ? p.needs : null,
       // Answered no: the play is switched off, and says so in place of what it looked at.
       off: p.needs === "emergency" && l.takesEmergencies === false,

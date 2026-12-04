@@ -1300,12 +1300,10 @@ describe("todos", () => {
     expect(res.status).toBe(200);
     const byId = Object.fromEntries(res.body.map((p: { id: string; open: number }) => [p.id, p]));
     expect(byId["service-list"].open + byId["service-list"].done).toBeGreaterThan(0);
-    // Each play carries the to-dos it made, to act on in place, and says what it still needs to look.
-    expect(byId["service-list"].openTodos).toHaveLength(byId["service-list"].open);
-    expect(byId["service-list"].doneTodos).toHaveLength(byId["service-list"].done);
+    // Each play says what it still needs to look; the To-do list groups the to-dos themselves.
     expect(byId["service-list"].blocked).toBeNull();
     expect(byId["review-replies"]).toMatchObject({ status: "built", done: 0 });
-    expect(byId["review-replies"].open).toBe(1); // the sample reviews are waiting again, and the play carries their to-do
+    expect(byId["review-replies"].open).toBe(1); // the sample reviews are waiting again
   });
 
   test("dismissed to-dos don't come back", async () => {

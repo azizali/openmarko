@@ -1,7 +1,6 @@
 // Search (/seo, the SEO module), for one Location at a time. Each page is its own row in the sidebar (ADR 0041):
 // To-do and Reviews, where what waits for someone is; Google profile and Website (the site audit, with its Key pages),
-// the business's presence; Google Maps, Google search, AI answers and Competitors, its rankings. Plays is a view of
-// the To-do list, a tab beside it. A page may have deeper pages under it (/seo/maps/<keyword>, /seo/site-audit/<issue>),
+// the business's presence; Google Maps, Google search, AI answers and Competitors, its rankings. A page may have deeper pages under it (/seo/maps/<keyword>, /seo/site-audit/<issue>),
 // read from the rest of the path by the page itself, with "Google Maps ›" above its name as the way back. The Location
 // comes from `?location=`, else the one last opened in this Organization, else the first; a switcher shows only when
 // there's more than one. Where it stands overall is the Dashboard (pages/seo/Dashboard.tsx), which /seo opens. With no Location
@@ -9,7 +8,7 @@
 import { createContext, lazy, use, useEffect, useMemo, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChevronRight, MapPin } from "lucide-react";
-import { PageHeader, Select, cn, type Crumb } from "../../components/ui";
+import { PageHeader, Select, type Crumb } from "../../components/ui";
 import { LoadError } from "../../components/Feedback";
 import { useLoad } from "../../lib/useLoad";
 import { useOrg, useSession } from "../../lib/session";
@@ -23,7 +22,6 @@ const pages = {
   ai: lazy(() => import("./Ai")),
   competitors: lazy(() => import("./Competitors")),
   plan: lazy(() => import("./Plan")),
-  plays: lazy(() => import("./Plays")),
   "site-audit": lazy(() => import("./SiteAudit")),
   profile: lazy(() => import("./GoogleProfile")),
   reviews: lazy(() => import("./Reviews")),
@@ -38,23 +36,11 @@ export const tabNames: Record<SeoTab, string> = {
   ai: "AI answers",
   competitors: "Competitors",
   plan: "To-do",
-  plays: "Plays",
   "site-audit": "Website",
   profile: "Google profile",
   reviews: "Reviews",
   settings: "Search settings",
 };
-
-/** Pages that are views of one sidebar entry, shown as tabs under its heading: the To-do list, and the same to-dos by play. */
-const sections: { label: string; tabs: { tab: SeoTab; label: string }[] }[] = [
-  {
-    label: "To-do",
-    tabs: [
-      { tab: "plan", label: "To-do list" },
-      { tab: "plays", label: "Plays" },
-    ],
-  },
-];
 
 type SeoContextValue = {
   orgId: string;
@@ -170,7 +156,7 @@ export function LocationSwitcher() {
 /**
  * A page's header: the page's name (a deep page's own name, under "Google Maps ›" as the way back; a page further down
  * adds the steps between, "Google Maps › dentist ›") with the page's line under it, the Location switcher, the page's
- * own buttons and Check now at the top right, then the To-do list and Plays as tabs under their shared heading "To-do".
+ * own buttons and Check now at the top right.
  * It is the app's PageHeader, so every page has the same rhythm. Check now's
  * caption says when the data was last checked (checks.tsx). `trail` is the steps below the page, ending with this page.
  */
@@ -203,14 +189,13 @@ export function SeoHeader({
   ) : (
     sub
   );
-  const section = sections.find((x) => x.tabs.some((t) => t.tab === tab));
   const deep = !!trail;
   // The way back up from a deep page: its list first ("Google Maps ›"), then the steps between it and this page.
   const back: Crumb[] = deep ? [{ label: tabNames[tab], to: href(`/seo/${tab}`) }, ...trail.slice(0, -1)] : [];
   return (
     <PageHeader
       detail={deep}
-      title={deep ? title : (section?.label ?? title ?? tabNames[tab])}
+      title={deep ? title : (title ?? tabNames[tab])}
       sub={line || undefined}
       crumbs={
         back.length > 0 && (
@@ -240,26 +225,6 @@ export function SeoHeader({
             </>
           }
         />
-      }
-      tabs={
-        section &&
-        !deep && (
-          <nav aria-label={section.label} className="flex gap-6 overflow-x-auto border-b border-line">
-            {section.tabs.map((t) => (
-              <Link
-                key={t.tab}
-                to={href(`/seo/${t.tab}`)}
-                aria-current={t.tab === tab ? "page" : undefined}
-                className={cn(
-                  "-mb-px border-b-2 pb-2.5 text-[14px] whitespace-nowrap transition-colors",
-                  t.tab === tab ? "border-ink font-medium text-fg" : "border-transparent text-muted hover:text-fg",
-                )}
-              >
-                {t.label}
-              </Link>
-            ))}
-          </nav>
-        )
       }
     />
   );
