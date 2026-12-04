@@ -18,11 +18,11 @@ import { featureOn } from "@app/features";
 import { FEATURE } from "../access";
 import { syncProfileMetrics } from "../profile/service";
 import { linkedWebsites, syncSearchConsole } from "../search-console/service";
-import { locations } from "../schema";
+import { locations, profileLinks } from "../schema";
 import { autoReply } from "../reviews/service";
 import { REVIEWS_NEW_JOB, watchReviews } from "../reviews/notices";
 import { syncReviews } from "../reviews/sync";
-import type { LocationRow } from "../locations/service";
+import { selectLocations, withProfile, type LocationRow } from "../locations/service";
 import { generateTodos, refreshReviewReplies } from "../todos/generate";
 import { CHECK_JOB } from "../locations/service";
 import { collectCheck, dueChecks, pruneRaw } from "./collect";
@@ -87,12 +87,9 @@ export const collectDueJob = (ctx: AppContext): JobDefinition => ({
 
 /** Active Locations linked to a Google Business Profile, in Organizations with SEO on. */
 async function linkedLocations(ctx: AppContext): Promise<LocationRow[]> {
-  const linked = await ctx.db
-    .select()
-    .from(locations)
-    .where(and(eq(locations.status, "active"), isNotNull(locations.gbpLocationName)));
+  const linked = await selectLocations(ctx.db).where(and(eq(locations.status, "active"), isNotNull(profileLinks.locationId)));
   const on: LocationRow[] = [];
-  for (const l of linked) if (await featureOn(ctx, l.organizationId, FEATURE)) on.push(l);
+  for (const r of linked) if (await featureOn(ctx, r.l.organizationId, FEATURE)) on.push(withProfile(r));
   return on;
 }
 
@@ -138,10 +135,11 @@ export const reviewsSyncJob = (ctx: AppContext): JobDefinition => ({
       // Every review again, to the end: what changed on Google without moving up its list, what was deleted.
       await catchUpReviews(ctx, l, true).catch((err) => console.error(`seo.reviews-sync ${l.id}:`, err));
       // Google's notices are set per account: once a day each, in case they were turned off at Google.
-      const account = `${l.gbpConnectionId}|${l.gbpLocationName!.slice(0, l.gbpLocationName!.indexOf("/locations/"))}`;
-      if (l.gbpConnectionId && !watched.has(account)) {
+      const p = l.profile!;
+      const account = `${p.connectionId}|${p.name.slice(0, p.name.indexOf("/locations/"))}`;
+      if (!watched.has(account)) {
         watched.add(account);
-        await watchReviews(ctx, l.organizationId, l.gbpConnectionId, l.gbpLocationName!).catch((err) =>
+        await watchReviews(ctx, l.organizationId, p.connectionId, p.name).catch((err) =>
           console.error(`seo.reviews-sync notices ${l.id}:`, err),
         );
       }
@@ -153,11 +151,9 @@ export const reviewsNewJob = (ctx: AppContext): JobDefinition => ({
   name: REVIEWS_NEW_JOB,
   retry: { limit: 2, delaySeconds: 60 },
   run: async (data) => {
-    const [l] = await ctx.db
-      .select()
-      .from(locations)
-      .where(eq(locations.id, String(data.locationId ?? "")));
-    if (!l || l.status !== "active" || !l.gbpLocationName || !(await featureOn(ctx, l.organizationId, FEATURE))) return;
+    const [r] = await selectLocations(ctx.db).where(eq(locations.id, String(data.locationId ?? "")));
+    const l = r && withProfile(r);
+    if (!l || l.status !== "active" || !l.profile || !(await featureOn(ctx, l.organizationId, FEATURE))) return;
     await catchUpReviews(ctx, l, false);
   },
 });

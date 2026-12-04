@@ -668,7 +668,7 @@ export function seoRoutes(ctx: AppContext) {
           const l = await getLocation(ctx, caller.orgId, params.locationId);
           // Kept reviews only: this never waits on Google, so the sidebar can ask on every page.
           const [todos, reviews] = await Promise.all([openTotal(ctx, l.id), reviewCounts(ctx, l.id)]);
-          return { todos, reviews: l.gbpConnectionId ? reviews.open : 0 };
+          return { todos, reviews: l.profile ? reviews.open : 0 };
         },
         { params: loc, detail: { summary: "What is waiting, for the sidebar: open to-dos and reviews without a reply" } },
       )

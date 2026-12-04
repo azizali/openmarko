@@ -145,5 +145,5 @@ A known way to rank a business better on Google, run as a rule over a Location's
 _Avoid_: playbook, recipe, formula
 
 **To-do**:
-Something to do next for a Location, made from what the checks found, saying what it was based on. Applying one is a Task, so it can be undone. People see it as a to-do in the To-do list. In code it is `Todo`; the table keeps its first name, `suggestions`. Not a Role's Action.
+Something to do next for a Location, made from what the checks found, saying what it was based on. Applying one is a Task, so it can be undone. People see it as a to-do in the To-do list. In code it is `Todo`, in the table `todos`. Not a Role's Action.
 _Avoid_: suggestion, recommendation, insight, action item

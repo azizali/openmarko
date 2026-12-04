@@ -1014,7 +1014,7 @@ describe("todos", () => {
     const location = await getLocation(t.ctx, owner.orgId, locationId);
     const url = "/api/v1/seo/google/notices";
     const push = (notice: object) => ({ message: { data: Buffer.from(JSON.stringify(notice)).toString("base64"), messageId: "1" } });
-    const notice = push({ type: "NEW_REVIEW", review: `${location.gbpLocationName}/reviews/abc` });
+    const notice = push({ type: "NEW_REVIEW", review: `${location.profile!.name}/reviews/abc` });
     expect((await call("POST", `${url}?token=${"t".repeat(24)}`, { body: notice })).status).toBe(401); // no topic: refused
     const was = t.ctx.cfg.googleNotices;
     t.ctx.cfg.googleNotices = { topic: "projects/p/topics/reviews", token: "t".repeat(24) };
@@ -1026,9 +1026,9 @@ describe("todos", () => {
       expect(ok.status).toBe(200);
       expect(queued).toEqual([{ name: REVIEWS_NEW_JOB, data: { locationId } }]);
       // Google names the fields only by their proto names: each spelling, with or without the account, finds it.
-      const id = location.gbpLocationName!.slice(location.gbpLocationName!.indexOf("locations/"));
+      const id = location.profile!.name.slice(location.profile!.name.indexOf("locations/"));
       for (const n of [
-        { type: "UPDATED_REVIEW", locationName: location.gbpLocationName },
+        { type: "UPDATED_REVIEW", locationName: location.profile!.name },
         { location_name: id },
         { notificationType: "NEW_REVIEW", reviewName: `${id}/reviews/x` },
       ]) {
@@ -1038,7 +1038,7 @@ describe("todos", () => {
       }
       // Not about a review, about a profile no Location links, or not a notice at all: acknowledged, nothing queued.
       for (const body of [
-        push({ type: "GOOGLE_UPDATE", location: location.gbpLocationName }),
+        push({ type: "GOOGLE_UPDATE", location: location.profile!.name }),
         push({ type: "NEW_REVIEW", location: "accounts/0/locations/0" }),
         { message: { data: "not json" } },
       ])

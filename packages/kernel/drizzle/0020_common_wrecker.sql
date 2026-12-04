@@ -1,1 +1,0 @@
-ALTER TABLE "seo"."reviews" ADD COLUMN "reply_auto" boolean DEFAULT false NOT NULL;

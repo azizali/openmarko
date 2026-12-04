@@ -1,6 +1,6 @@
 # SEO: data model
 
-Status: **built** (`modules/seo/src/schema.ts`, migration `0004_seo`). Q1 to Q12 refer to the planning questions; every one
+Status: **built** (`modules/seo/src/schema.ts`, in the one migration `0000_initial`, ADR 0048). Q1 to Q12 refer to the planning questions; every one
 is decided below. ADR 0033 records the decisions.
 
 What changed while building (2026-11-22):
@@ -18,9 +18,11 @@ What changed while building (2026-11-22):
 - `keyword_metrics` is keyed by `country_code` (two letters) rather than a provider location code.
 - `checks` also keeps `queue`, `calls` and `error`; its status is `running`, `filing` (claimed by the one collection that
   files it), `done` or `failed`. `provider_tasks.raw` holds the normalised result and `error` why a task failed.
-- `suggestions.score` orders the list (higher first).
+- `todos.score` orders the list (higher first). The table was `suggestions` until ADR 0048.
+- A Location's Google Business Profile link is its own row, `profile_links` (ADR 0048): reviews and drafts cascade
+  from it, so unlinking or linking another profile forgets them.
 - A business is set up once per Organization: a partial unique index on `locations (organization_id, place_id)` for
-  Locations that aren't archived (migration `0005`).
+  Locations that aren't archived.
 - "Checking" and a cycle's "finished" follow its automation Run, which finishes after the to-dos are written.
 
 Decided (2026-11-21):
@@ -83,8 +85,8 @@ erDiagram
     checks ||--o{ ai_answers : "AI answers check"
 
     places ||--o{ place_snapshots : "rating over time"
-    locations ||--o{ suggestions : "what to do next"
-    automation_tasks |o--o| suggestions : "Apply / Undo"
+    locations ||--o{ todos : "what to do next"
+    automation_tasks |o--o| todos : "Apply / Undo"
 ```
 
 Outside the `seo` schema: `auth.organization` (Better Auth), `integrations.connections` (the Google Connection),
@@ -185,8 +187,6 @@ erDiagram
         smallint grid_size "5, 7 or 9"
         int grid_radius_m
         text check_every "daily | weekly | monthly"
-        uuid gbp_connection_id FK "integrations.connections"
-        text gbp_location_name "locations/123..."
         text created_by
         timestamptz created_at
     }
@@ -472,11 +472,11 @@ minus `competitor_overrides` hidden, plus those added, and the newest `place_sna
 
 ```mermaid
 erDiagram
-    locations ||--o{ suggestions : ""
-    checks |o--o{ suggestions : "written after"
-    automation_tasks |o--o| suggestions : "Apply / Undo"
+    locations ||--o{ todos : ""
+    checks |o--o{ todos : "written after"
+    automation_tasks |o--o| todos : "Apply / Undo"
 
-    suggestions {
+    todos {
         uuid id PK
         text organization_id FK
         uuid location_id FK
@@ -515,9 +515,21 @@ erDiagram
 erDiagram
     locations ||--o{ profile_metrics : "daily"
     locations ||--o{ profile_search_terms : "monthly"
-    locations ||--o{ review_drafts : "one per review"
-    locations ||--o{ reviews : "kept from Google"
-    locations ||--o| review_sync : "state"
+    locations ||--o| profile_links : "linked profile"
+    profile_links ||--o{ review_drafts : "one per review"
+    profile_links ||--o{ reviews : "kept from Google"
+
+    profile_links {
+        uuid location_id PK,FK
+        text organization_id FK
+        uuid connection_id "integrations.connections"
+        text name "accounts/1/locations/2"
+        timestamptz linked_at
+        timestamptz reviews_synced_at
+        timestamptz reviews_full_at
+        float average
+        int total
+    }
 
     profile_metrics {
         uuid location_id PK,FK
@@ -530,8 +542,8 @@ erDiagram
         int bookings
         int impressions_maps
         int impressions_search
-        int impressions_maps_mobile "null before the split was kept"
-        int impressions_search_mobile "null before the split was kept"
+        int impressions_maps_mobile
+        int impressions_search_mobile
     }
     profile_search_terms {
         uuid location_id PK,FK
@@ -556,14 +568,6 @@ erDiagram
         bool reply_auto
         timestamptz seen_at
     }
-    review_sync {
-        uuid location_id PK,FK
-        text organization_id FK
-        timestamptz synced_at
-        timestamptz full_at
-        float average
-        int total
-    }
     review_drafts {
         uuid location_id PK,FK
         text review_id PK
@@ -578,9 +582,10 @@ From the Business Profile APIs, only for a connected Location. `profile_metrics`
 Business Profile charts (are rankings turning into calls?), a row a day; the daily sync reads the last 35 days, and
 the last 370 while a Location holds less than ten months of them, so the charts start with history;
 `profile_search_terms` are real searches that showed the profile and seed keyword suggestions, a month at a time
-(asked for until last month's are held). `reviews` keeps the profile's Google reviews, and `review_sync` when they were last read and Google's own average and
-total, so the Reviews page pages and filters in the database (`reviews/sync.ts` brings them up to date; unlinking the
-profile forgets them). `review_drafts` keeps a drafted reply (`by` is `model` or `template`) until it is posted or
+(asked for until last month's are held); both stay on the Location as its history when the profile is unlinked.
+`profile_links` is the link itself, with when the reviews were last read and Google's own average and total. `reviews`
+keeps the profile's Google reviews, so the Reviews page pages and filters in the database (`reviews/sync.ts` brings
+them up to date); they cascade from the link, so unlinking the profile or linking another forgets them. `review_drafts` keeps a drafted reply (`by` is `model` or `template`) until it is posted or
 discarded, one per review.
 
 ## Volume and growth

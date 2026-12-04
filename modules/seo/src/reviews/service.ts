@@ -11,7 +11,7 @@ import { autoApplyFor } from "@app/automation";
 import { invoke, type Review } from "@app/integrations";
 import type { LocationRow } from "../locations/service";
 import { readProfile } from "../profile/service";
-import { reviewDrafts, reviewSync, reviews } from "../schema";
+import { profileLinks, reviewDrafts, reviews } from "../schema";
 import { suggestReply, type Business, type By } from "./draft";
 import { orderBy, where, type ReviewFilter, type ReviewSort } from "./query";
 import { checkReply } from "./reply";
@@ -107,14 +107,14 @@ export async function reviewCounts(ctx: AppContext, locationId: string): Promise
  * `refresh`, all of them are read. If Google can't be read, what was kept is shown with `syncError`.
  */
 export async function listReviews(ctx: AppContext, l: LocationRow, q: ReviewQuery): Promise<ReviewsView> {
-  if (!l.gbpConnectionId || !l.gbpLocationName) return { linked: false };
+  if (!l.profile) return { linked: false };
   let syncError: string | null = null;
   await syncReviews(ctx, l, { full: q.refresh, maxAgeMs: FRESH_MS }).catch((err) => {
     syncError = err instanceof Error ? err.message : "Google could not be read.";
   });
-  const [sync] = await ctx.db.select().from(reviewSync).where(eq(reviewSync.locationId, l.id));
+  const [sync] = await ctx.db.select().from(profileLinks).where(eq(profileLinks.locationId, l.id));
   // Nothing kept and nothing read: say why instead of showing an empty list as if there were no reviews.
-  if (!sync) throw new Error(syncError ?? "Google could not be read.");
+  if (!sync?.reviewsSyncedAt) throw new Error(syncError ?? "Google could not be read.");
   const f = where(l.id, q.filter);
   const [m] = await ctx.db.select({ n: count() }).from(reviews).where(f);
   const matching = m?.n ?? 0;
@@ -136,7 +136,7 @@ export async function listReviews(ctx: AppContext, l: LocationRow, q: ReviewQuer
     linked: true,
     average: sync.average,
     total: sync.total,
-    syncedAt: sync.syncedAt,
+    syncedAt: sync.reviewsSyncedAt,
     syncError,
     autoReply: await autoApplyFor(ctx, l.organizationId, REPLY_ACTION),
     counts: await reviewCounts(ctx, l.id),
@@ -162,8 +162,11 @@ export async function reviewFacts(
   ctx: AppContext,
   locationId: string,
 ): Promise<{ total: number; unanswered: number; low: number; oldest: Date | null; newestId: string | null } | null> {
-  const [sync] = await ctx.db.select({ at: reviewSync.syncedAt }).from(reviewSync).where(eq(reviewSync.locationId, locationId));
-  if (!sync) return null;
+  const [sync] = await ctx.db
+    .select({ at: profileLinks.reviewsSyncedAt })
+    .from(profileLinks)
+    .where(eq(profileLinks.locationId, locationId));
+  if (!sync?.at) return null;
   const [r] = await ctx.db
     .select({
       total: count(),
@@ -425,7 +428,7 @@ const safeUnread = (text: string) => !/https?:|www\.|@\S+\.\S/i.test(text);
  */
 export async function autoReply(ctx: AppContext, l: LocationRow): Promise<{ posted: number; drafted: number }> {
   const none = { posted: 0, drafted: 0 };
-  if (!l.gbpConnectionId || !l.gbpLocationName) return none;
+  if (!l.profile) return none;
   const level = await autoApplyFor(ctx, l.organizationId, REPLY_ACTION);
   if (level === "off") return none;
   const rows = await ctx.db

@@ -1,1 +1,0 @@
-ALTER TABLE "seo"."locations" ADD COLUMN "takes_emergencies" boolean;

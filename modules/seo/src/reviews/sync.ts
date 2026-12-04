@@ -11,7 +11,7 @@ import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { conflict, type AppContext } from "@app/kernel";
 import { invoke, type ReviewsPage } from "@app/integrations";
 import type { LocationRow } from "../locations/service";
-import { reviewSync, reviews } from "../schema";
+import { profileLinks, reviews } from "../schema";
 
 /** 50 reviews a page: this reads at most 1,000. */
 const MAX_PAGES = 20;
@@ -21,9 +21,8 @@ export const idOf = (name: string) => name.slice(name.lastIndexOf("/") + 1);
 
 /** The linked profile's connection and name, or a conflict that says to link it. */
 export function linkedProfile(l: LocationRow) {
-  if (!l.gbpConnectionId || !l.gbpLocationName)
-    throw conflict("Link this location's Google Business Profile first.", { needs: "profile.manage" });
-  return { connectionId: l.gbpConnectionId, location: l.gbpLocationName };
+  if (!l.profile) throw conflict("Link this location's Google Business Profile first.", { needs: "profile.manage" });
+  return { connectionId: l.profile.connectionId, location: l.profile.name };
 }
 
 /** The value a row would have been given by the insert, for the update that follows a conflict. */
@@ -49,13 +48,15 @@ export function syncReviews(ctx: AppContext, l: LocationRow, opts: { full?: bool
 
 async function run(ctx: AppContext, l: LocationRow, opts: { full?: boolean; maxAgeMs?: number }): Promise<void> {
   const g = linkedProfile(l);
-  const [state] = await ctx.db.select().from(reviewSync).where(eq(reviewSync.locationId, l.id));
-  if (!opts.full && state && opts.maxAgeMs && Date.now() - state.syncedAt.getTime() < opts.maxAgeMs) return;
-  const full = !!opts.full || !state?.fullAt;
+  // Read again, not from `l`: a sync that finished while this one waited has moved it on.
+  const [state] = await ctx.db.select().from(profileLinks).where(eq(profileLinks.locationId, l.id));
+  if (!state) return;
+  if (!opts.full && state.reviewsSyncedAt && opts.maxAgeMs && Date.now() - state.reviewsSyncedAt.getTime() < opts.maxAgeMs) return;
+  const full = !!opts.full || !state.reviewsFullAt;
   const started = new Date();
   let token: string | undefined;
-  let average: number | null = state?.average ?? null;
-  let total = state?.total ?? 0;
+  let average: number | null = state.average;
+  let total = state.total;
   let end = false;
   for (let page = 0; page < MAX_PAGES; page++) {
     const out = (
@@ -128,9 +129,8 @@ async function run(ctx: AppContext, l: LocationRow, opts: { full?: boolean; maxA
   }
   // Read to the end: whatever wasn't seen is gone from Google.
   if (end) await ctx.db.delete(reviews).where(and(eq(reviews.locationId, l.id), lt(reviews.seenAt, started)));
-  const values = { organizationId: l.organizationId, syncedAt: started, fullAt: end ? started : (state?.fullAt ?? null), average, total };
   await ctx.db
-    .insert(reviewSync)
-    .values({ locationId: l.id, ...values })
-    .onConflictDoUpdate({ target: reviewSync.locationId, set: values });
+    .update(profileLinks)
+    .set({ reviewsSyncedAt: started, reviewsFullAt: end ? started : state.reviewsFullAt, average, total })
+    .where(eq(profileLinks.locationId, l.id));
 }

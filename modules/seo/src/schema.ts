@@ -171,7 +171,7 @@ export const websites = seo.table(
   (t) => [uniqueIndex("websites_domain").on(t.organizationId, t.domain)],
 );
 
-/** The business being tracked: where it is, how its checks run, and its Google Business Profile. */
+/** The business being tracked: where it is and how its checks run. Its Google Business Profile is in profile_links. */
 export const locations = seo.table(
   "locations",
   {
@@ -223,8 +223,6 @@ export const locations = seo.table(
       .array()
       .notNull()
       .default(sql`'{chatgpt,google_ai,perplexity}'::text[]`),
-    gbpConnectionId: uuid("gbp_connection_id"), // integrations.connections, when its Google Business Profile is linked
-    gbpLocationName: text("gbp_location_name"), // 'accounts/1/locations/2'
     createdBy: text("created_by"),
     createdAt: createdAt(),
     updatedAt: at("updated_at")
@@ -672,12 +670,9 @@ export const auditLinks = seo.table(
 
 // ---------- To-dos ----------
 
-/**
- * What to do next. Applying one goes through an automation Task, which keeps what Undo needs. The table and its
- * indexes keep their first name, `suggestions` (the app calls them to-dos), so renaming them needs no migration.
- */
+/** What to do next. Applying one goes through an automation Task, which keeps what Undo needs. */
 export const todos = seo.table(
-  "suggestions",
+  "todos",
   {
     id: uuid("id").primaryKey(),
     organizationId: org(),
@@ -704,10 +699,37 @@ export const todos = seo.table(
     decidedAt: at("decided_at"),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("suggestions_fingerprint").on(t.locationId, t.fingerprint), index("suggestions_open").on(t.locationId, t.status)],
+  (t) => [uniqueIndex("todos_fingerprint").on(t.locationId, t.fingerprint), index("todos_open").on(t.locationId, t.status)],
 );
 
 // ---------- From the Google Business Profile ----------
+
+/**
+ * A Location's link to its Google Business Profile, at most one. Its reviews and drafted replies hang off it, so
+ * unlinking, or linking another profile (the row is replaced), forgets them with no clean-up code; relinking the same
+ * profile keeps the row. Calls, clicks and searches stay on the Location as its history. Also holds when the reviews
+ * were last read from Google and the profile's own rating.
+ */
+export const profileLinks = seo.table(
+  "profile_links",
+  {
+    locationId: uuid("location_id")
+      .primaryKey()
+      .references(() => locations.id, { onDelete: "cascade" }),
+    organizationId: org(),
+    connectionId: uuid("connection_id").notNull(), // integrations.connections: the Google Connection that reaches it
+    name: text("name").notNull(), // Google's name for it: 'accounts/1/locations/2'
+    linkedAt: createdAt(),
+    /** When its reviews were last read from Google; null before the first read. */
+    reviewsSyncedAt: at("reviews_synced_at"),
+    /** The last time every review was read, to the end of Google's list. */
+    reviewsFullAt: at("reviews_full_at"),
+    /** The profile's average rating and review count, as Google reports them. */
+    average: doublePrecision("average"),
+    total: integer("total").notNull().default(0),
+  },
+  (t) => [index("profile_links_connection").on(t.connectionId), index("profile_links_name").on(t.name)],
+);
 
 /** Calls, clicks, messages, bookings and views from Google, per day, for a Location with its profile linked. */
 export const profileMetrics = seo.table(
@@ -725,9 +747,9 @@ export const profileMetrics = seo.table(
     bookings: integer("bookings").notNull().default(0),
     impressionsMaps: integer("impressions_maps").notNull(),
     impressionsSearch: integer("impressions_search").notNull(),
-    /** The part of each seen on a phone. Null on a day stored before the split was kept. */
-    impressionsMapsMobile: integer("impressions_maps_mobile"),
-    impressionsSearchMobile: integer("impressions_search_mobile"),
+    /** The part of each seen on a phone. */
+    impressionsMapsMobile: integer("impressions_maps_mobile").notNull(),
+    impressionsSearchMobile: integer("impressions_search_mobile").notNull(),
   },
   (t) => [primaryKey({ columns: [t.locationId, t.day] })],
 );
@@ -800,7 +822,7 @@ export const reviewDrafts = seo.table(
   {
     locationId: uuid("location_id")
       .notNull()
-      .references(() => locations.id, { onDelete: "cascade" }),
+      .references(() => profileLinks.locationId, { onDelete: "cascade" }),
     reviewId: text("review_id").notNull(),
     organizationId: org(),
     body: text("body").notNull(),
@@ -821,7 +843,7 @@ export const reviews = seo.table(
   {
     locationId: uuid("location_id")
       .notNull()
-      .references(() => locations.id, { onDelete: "cascade" }),
+      .references(() => profileLinks.locationId, { onDelete: "cascade" }),
     reviewId: text("review_id").notNull(),
     organizationId: org(),
     name: text("name").notNull(),
@@ -844,16 +866,3 @@ export const reviews = seo.table(
     index("reviews_location_stars").on(t.locationId, t.stars),
   ],
 );
-
-/** When a Location's reviews were last read from Google, and the profile's own average and total. */
-export const reviewSync = seo.table("review_sync", {
-  locationId: uuid("location_id")
-    .primaryKey()
-    .references(() => locations.id, { onDelete: "cascade" }),
-  organizationId: org(),
-  syncedAt: at("synced_at").notNull(),
-  /** The last time every review was read, to the end of Google's list. */
-  fullAt: at("full_at"),
-  average: doublePrecision("average"),
-  total: integer("total").notNull(),
-});

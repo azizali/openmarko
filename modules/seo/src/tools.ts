@@ -556,7 +556,7 @@ export const replyToReviewTool = defineTool({
   run: async (ctx, caller, input, call) => {
     const l = await locationFor(ctx, caller, input.location, call);
     const row = await getLocation(ctx, caller.orgId, l.id);
-    if (!row.gbpLocationName) throw conflict(`Link ${l.name}'s Google Business Profile first, in Search settings.`);
+    if (!row.profile) throw conflict(`Link ${l.name}'s Google Business Profile first, in Search settings.`);
     const review = await reviewOf(ctx, row, input.review);
     const comment = checkReply(input.reply);
     const title = `Reply to ${review.anonymous ? "a" : `${review.reviewer}'s`} ${review.stars}-star review of ${l.name}`;

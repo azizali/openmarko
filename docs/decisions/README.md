@@ -20,7 +20,7 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 | [0013](0013-stub-or-live-providers.md) | Every provider adapter has a stub, chosen by config | Accepted |
 | [0014](0014-llms-are-integrations-with-an-app-default.md) | LLMs are an integration; the app provides a default | Accepted |
 | [0015](0015-build-decisions-for-the-backend.md) | Build decisions made while implementing the backend | Accepted |
-| [0020](0020-production-deploy-with-kamal-from-ci.md) | Production deploys run Kamal from CI, migrating from the deploy machine | Accepted |
+| [0020](0020-production-deploy-with-kamal-from-ci.md) | Production deploys run Kamal from CI, migrating from the deploy machine | Accepted, amended by 0048 |
 | [0022](0022-a-boilerplate-not-a-platform.md) | A boilerplate to fork, not a platform to host | Accepted |
 | [0023](0023-a-partner-creates-its-clients.md) | A Partner creates its Clients | Accepted |
 | [0024](0024-partners-have-no-hosts-of-their-own.md) | Partners have no hosts of their own | Accepted |
@@ -61,3 +61,4 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 ```
 | [0046](0046-emergency-work-is-the-owners-to-say.md) | Emergency work is the owner's to say: asked at Setup, changeable in Settings, and the play runs only on a yes | Accepted |
 | [0047](0047-search-console-is-its-own-connection.md) | Search Console is its own Google Connection, linked per website, read as a 28-day window; the links play ranks by its clicks | Accepted |
+| [0048](0048-one-migration-and-profile-links.md) | The migrations start again as one; a Location's Google profile is its own row, and reviews hang off it | Accepted |

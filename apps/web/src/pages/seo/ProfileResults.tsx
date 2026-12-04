@@ -202,18 +202,15 @@ function Heading({ label, now, before, unit }: { label: string; now: number; bef
   );
 }
 
-/**
- * Where the period's views were: Google search and Maps, each on phones and computers. Nothing for a period with a
- * day stored before the phone and computer split was kept: the two lines above it already say search and Maps.
- */
+/** Where the period's views were: Google search and Maps, each on phones and computers. */
 function Found({ days }: { days: Day[] }) {
-  if (!days.length || !days.every((d) => d.viewsMapsMobile !== null && d.viewsSearchMobile !== null)) return null;
+  if (!days.length) return null;
   const all = total(days, views);
   const rows = [
-    { label: "Search on phones", n: total(days, (d) => d.viewsSearchMobile ?? 0) },
-    { label: "Search on computers", n: total(days, (d) => d.viewsSearch - (d.viewsSearchMobile ?? 0)) },
-    { label: "Maps on phones", n: total(days, (d) => d.viewsMapsMobile ?? 0) },
-    { label: "Maps on computers", n: total(days, (d) => d.viewsMaps - (d.viewsMapsMobile ?? 0)) },
+    { label: "Search on phones", n: total(days, (d) => d.viewsSearchMobile) },
+    { label: "Search on computers", n: total(days, (d) => d.viewsSearch - d.viewsSearchMobile) },
+    { label: "Maps on phones", n: total(days, (d) => d.viewsMapsMobile) },
+    { label: "Maps on computers", n: total(days, (d) => d.viewsMaps - d.viewsMapsMobile) },
   ];
   return (
     <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-line pt-3.5 sm:grid-cols-4">

@@ -1,1 +1,0 @@
-ALTER TABLE "seo"."locations" DROP COLUMN "analytics_linked_at";

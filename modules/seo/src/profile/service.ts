@@ -94,23 +94,23 @@ export async function linkLocationProfile(
 
 /** The linked profile as Google has it now. Null when the Location isn't linked. */
 export async function readProfile(ctx: AppContext, l: LocationRow): Promise<Profile | null> {
-  if (!l.gbpConnectionId || !l.gbpLocationName) return null;
+  if (!l.profile) return null;
   const out = await invoke<{ profile: Profile }>(
     ctx,
     l.organizationId,
     "profile.manage",
-    { op: "read", location: l.gbpLocationName },
-    { connectionId: l.gbpConnectionId },
+    { op: "read", location: l.profile.name },
+    { connectionId: l.profile.connectionId },
   );
   return out.output.profile;
 }
 
 const linked = (l: LocationRow) => {
-  if (!l.gbpConnectionId || !l.gbpLocationName)
+  if (!l.profile)
     throw conflict("Link this location's Google Business Profile first.", {
       needs: "profile.manage",
     });
-  return { connectionId: l.gbpConnectionId, location: l.gbpLocationName };
+  return { connectionId: l.profile.connectionId, location: l.profile.name };
 };
 
 export async function changeProfile(ctx: AppContext, l: LocationRow, change: ProfileChange): Promise<void> {
@@ -324,9 +324,9 @@ export type ResultsCard = {
     bookings: number;
     viewsMaps: number;
     viewsSearch: number;
-    /** The part of each seen on a phone. Null on a day stored before the split was kept. */
-    viewsMapsMobile: number | null;
-    viewsSearchMobile: number | null;
+    /** The part of each seen on a phone. */
+    viewsMapsMobile: number;
+    viewsSearchMobile: number;
   }[];
   topSearches: { term: string; impressions: number }[];
 };
@@ -336,7 +336,7 @@ export type ResultsCard = {
  * Null when not linked or empty.
  */
 export async function resultsCard(ctx: AppContext, l: LocationRow): Promise<ResultsCard | null> {
-  if (!l.gbpLocationName) return null;
+  if (!l.profile) return null;
   const rows = await ctx.db
     .select()
     .from(profileMetrics)

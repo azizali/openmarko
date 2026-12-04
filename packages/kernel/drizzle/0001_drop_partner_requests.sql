@@ -1,1 +1,0 @@
-DROP TABLE "partners"."requests" CASCADE;

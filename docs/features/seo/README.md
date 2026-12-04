@@ -419,7 +419,7 @@ with no Google call. The code is drawn in the browser (`pages/seo/qr.ts`, the `u
 is sent anywhere. Asking customers by text or email is planned.
 
 **Reviews (`/seo/reviews`).** With the profile linked, the profile's Google reviews, 25 a page, with
-its average and total. They are kept in the database (`seo.reviews`, `seo.review_sync`) and brought up to date from Google
+its average and total. They are kept in the database (`seo.reviews`, with when they were read in `seo.profile_links`) and brought up to date from Google
 when the page opens (`reviews/sync.ts`), so paging, filtering and searching never wait on Google. A sync reads Google's
 list from the top, 50 a page, most recently changed first, and **stops at the first page where nothing differs** from
 what is kept, which is one call in the usual case; the first sync, the daily one (`seo.reviews-sync`, 07:15 UTC) and **Refresh from Google** read to the

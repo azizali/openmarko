@@ -4,8 +4,10 @@
 import { eq, inArray } from "drizzle-orm";
 import type { Tx } from "@app/kernel";
 import type { PlaceFacts } from "../catalog/places";
-import type { LocationRow } from "../locations/service";
 import { locations, places, websites } from "../schema";
+
+/** Filing reads only the Location's own columns, not its profile link. */
+type LocationRow = typeof locations.$inferSelect;
 
 export type Filing = { checkId: string; location: LocationRow; checkedAt: Date };
 

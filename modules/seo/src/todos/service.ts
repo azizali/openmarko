@@ -114,7 +114,7 @@ async function proposeFor(ctx: AppContext, actor: TaskActor, s: Row, payload: Re
   const info = kindInfo[s.kind as TodoKind];
   if (info.needsProfile) {
     const l = await getLocation(ctx, actor.organizationId, s.locationId);
-    if (!l.gbpLocationName) throw conflict("Connect this location's Google Business Profile to apply this.", { needs: "profile.manage" });
+    if (!l.profile) throw conflict("Connect this location's Google Business Profile to apply this.", { needs: "profile.manage" });
   }
   const change = s.kind === "profile_change" ? (payload as { field: string; before: unknown; after: unknown }) : null;
   return proposeTask(ctx, {
@@ -249,7 +249,7 @@ export async function playsFor(ctx: AppContext, orgId: string, locationId: strin
     lastCheckedAt(ctx.db, locationId),
   ]);
   const have = {
-    profile: !!l.gbpLocationName,
+    profile: !!l.profile,
     map_scan: scans.length > 0,
     site_audit: audits.length > 0,
     emergency: l.takesEmergencies !== null,

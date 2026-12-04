@@ -563,7 +563,7 @@ async function postRule(ctx: AppContext, c: Context): Promise<Draft<"post">[]> {
  * it's there without waiting for the next cycle. Nothing changes when the reviews have never been read.
  */
 export async function refreshReviewReplies(ctx: AppContext, l: LocationRow): Promise<number> {
-  if (!l.gbpLocationName) return 0;
+  if (!l.profile) return 0;
   await syncReviews(ctx, l, { maxAgeMs: 5 * 60_000 }).catch(() => undefined);
   const f = await reviewFacts(ctx, l.id);
   if (!f) return 0;

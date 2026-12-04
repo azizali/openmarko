@@ -1,1 +1,0 @@
-ALTER TABLE "seo"."locations" ADD COLUMN "analytics_linked_at" timestamp with time zone;

@@ -9,7 +9,7 @@
 import { eq, or, sql } from "drizzle-orm";
 import { AppError, safeEqual, type AppContext } from "@app/kernel";
 import { invoke } from "@app/integrations";
-import { locations } from "../schema";
+import { locations, profileLinks } from "../schema";
 
 export const REVIEWS_NEW_JOB = "seo.reviews-new";
 
@@ -55,9 +55,10 @@ export async function receiveNotice(ctx: AppContext, token: string | undefined, 
   if (!at) return 0;
   const linked = await ctx.db
     .select({ id: locations.id, organizationId: locations.organizationId, status: locations.status })
-    .from(locations)
+    .from(profileLinks)
+    .innerJoin(locations, eq(locations.id, profileLinks.locationId))
     // Kept as `accounts/<id>/locations/<id>`; a location's id is Google's alone, so its end is enough.
-    .where(or(eq(locations.gbpLocationName, at), sql`right(${locations.gbpLocationName}, ${at.length + 1}) = ${`/${at}`}`));
+    .where(or(eq(profileLinks.name, at), sql`right(${profileLinks.name}, ${at.length + 1}) = ${`/${at}`}`));
   let queued = 0;
   for (const l of linked) {
     if (l.status !== "active") continue;

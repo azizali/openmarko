@@ -272,7 +272,7 @@ export async function launch(ctx: AppContext, orgId: string, by: string | null, 
   const l = await getLocation(ctx, orgId, locationId);
   if (l.status === "archived") throw invalid("This location was removed.");
   await setStatus(ctx, orgId, by, l.id, "active");
-  if (!l.gbpLocationName && (await profileConnection(ctx, orgId))) await linkLocationProfile(ctx, orgId, by, l.id).catch(() => null);
+  if (!l.profile && (await profileConnection(ctx, orgId))) await linkLocationProfile(ctx, orgId, by, l.id).catch(() => null);
   const { runId } = await startCycle(ctx, orgId, l.id, { queue: "priority", trigger: "manual", by });
   return { runId };
 }
