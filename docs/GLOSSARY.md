@@ -105,6 +105,9 @@ A Partner's name, logo, colour and assistant name in place of ours, on everythin
 A business an Organization tracks in SEO: a place customers visit, with at most one Google Business Profile. An Organization can have several. A draft until it's launched.
 _Avoid_: business (in code), store, branch
 
+**Emergency work**:
+Whether a Location takes emergency or same-day work, as its owner said at Setup or in Settings (yes, no, or not answered). Only a yes lets the emergency play, and any emergency search, service or category, be suggested ([ADR 0046](decisions/0046-emergency-work-is-the-owners-to-say.md)).
+
 **Website**:
 A domain one or more Locations use. Google search positions are read for it.
 

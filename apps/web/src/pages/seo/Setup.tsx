@@ -35,6 +35,7 @@ import {
   type Every,
 } from "./fields";
 import { miles } from "./distance";
+import { EmergencyField, type Emergency } from "./EmergencyField";
 import { AutoApplyRows, autoApplyRows, useAutoApply, withDefaults, type Levels } from "./autoApply";
 import { forgetSite, pendingSite } from "../../lib/startSite";
 
@@ -412,8 +413,8 @@ const scanLines: { id: Part; label: string }[] = [
   { id: "questions", label: "Questions people ask AI" },
 ];
 
-type Form = { name: string; website: string; categories: string[]; cities: string[]; services: string[] };
-type Basis = { categories: string[]; cities: string[]; services: string[] };
+type Form = { name: string; website: string; categories: string[]; cities: string[]; services: string[]; emergency: Emergency };
+type Basis = { categories: string[]; cities: string[]; services: string[]; emergency: Emergency };
 type Track = Omit<Picks, "checks" | "rivals">;
 
 const ideaItem = (k: { term: string; monthlySearches: number | null }): Item => ({
@@ -524,8 +525,15 @@ function ReviewStep({ locationId, onNext, onRestart }: { locationId: string; onN
       setDetails(d.data);
       setLimits(lim.data);
       setProblem(ideas.problem ?? null);
-      setForm({ name: l.name, website: l.website ?? "", categories: l.categories, cities: l.cities, services: l.services });
-      setBasis({ categories: l.categories, cities: l.cities, services: l.services });
+      setForm({
+        name: l.name,
+        website: l.website ?? "",
+        categories: l.categories,
+        cities: l.cities,
+        services: l.services,
+        emergency: l.takesEmergencies,
+      });
+      setBasis({ categories: l.categories, cities: l.cities, services: l.services, emergency: l.takesEmergencies });
       setNearby(near.data ?? []);
       setRivals(kept?.rivals ?? (near.data ?? []).slice(0, 4));
       setTrack(kept ?? trackFrom(ideas, lim.data, d.data?.questions ?? []));
@@ -559,7 +567,10 @@ function ReviewStep({ locationId, onNext, onRestart }: { locationId: string; onN
   if (!ready || !form || !track || !checks || !limits || !basis) return <Scan parts={parts} />;
 
   const stale =
-    !sameList(form.categories, basis.categories) || !sameList(form.cities, basis.cities) || !sameList(form.services, basis.services);
+    !sameList(form.categories, basis.categories) ||
+    !sameList(form.cities, basis.cities) ||
+    !sameList(form.services, basis.services) ||
+    form.emergency !== basis.emergency;
   const over =
     (limits.keywords !== null && keywordCount > limits.keywords) || (limits.questions !== null && track.qSel.length > limits.questions);
 
@@ -570,6 +581,8 @@ function ReviewStep({ locationId, onNext, onRestart }: { locationId: string; onN
       services: form.services,
       categories: form.categories,
       cities: form.cities,
+      // Asked of everyone, never guessed: the button waits for an answer.
+      ...(form.emergency !== null ? { takesEmergencies: form.emergency } : {}),
     });
 
   // New categories, areas or services: ask for ideas built from them, keeping what was typed in.
@@ -585,7 +598,7 @@ function ReviewStep({ locationId, onNext, onRestart }: { locationId: string; onN
     const i = await ideasFor(org.id, locationId);
     setBusy(null);
     if (i.error || !i.data) return fb.fail(messageOf(i.error as Parameters<typeof messageOf>[0]), "Could not update ideas");
-    setBasis({ categories: form.categories, cities: form.cities, services: form.services });
+    setBasis({ categories: form.categories, cities: form.cities, services: form.services, emergency: form.emergency });
     setTrack(trackFrom(i.data, limits, details?.questions ?? [], track));
     setProblem(i.data.problem ?? null);
   };
@@ -668,6 +681,9 @@ function ReviewStep({ locationId, onNext, onRestart }: { locationId: string; onN
           <Section title="Services">
             <ServicesField value={form.services} onChange={(services) => setForm({ ...form, services })} suggestions={details?.topics} />
           </Section>
+          <Section title="Emergency work">
+            <EmergencyField value={form.emergency} onChange={(emergency) => setForm({ ...form, emergency })} />
+          </Section>
         </div>
 
         <div className="space-y-4">
@@ -714,15 +730,19 @@ function ReviewStep({ locationId, onNext, onRestart }: { locationId: string; onN
       <Footer
         fb={fb}
         note={
-          <span className={cn("num", over && "text-bad")}>
-            {checkSummary(checks, { maps: track.mapsSel.length, organic: track.organicSel.length, questions: track.qSel.length })}
-          </span>
+          form.emergency === null ? (
+            <span className="text-muted">Say whether you take emergency work to go on.</span>
+          ) : (
+            <span className={cn("num", over && "text-bad")}>
+              {checkSummary(checks, { maps: track.mapsSel.length, organic: track.organicSel.length, questions: track.qSel.length })}
+            </span>
+          )
         }
       >
         <Button
           type="submit"
           variant="primary"
-          disabled={busy !== null || over || (!keywordCount && !track.qSel.length)}
+          disabled={busy !== null || over || form.emergency === null || (!keywordCount && !track.qSel.length)}
           className="flex-1 sm:flex-none"
         >
           {busy === "save" ? "Saving…" : "Looks right"} <ArrowRight size={14} aria-hidden />

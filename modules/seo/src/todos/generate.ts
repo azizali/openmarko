@@ -7,7 +7,7 @@
 //   description  your profile's description misses the services you track (profile linked)   → profile_change
 //   services     services you offer that your profile doesn't list, each with a description      → profile_change
 //   rivalServices  what the #1 competitor's customers mention in reviews, as services to pick from → profile_change
-//   emergency    emergency searches that find you, tracked, and your profile saying you take them  → track_keyword, profile_change
+//   emergency    only if the owner said they take emergency work: those searches tracked, and the profile saying so → track_keyword, profile_change
 //   question     Google's "People also ask" for your keywords                                  → track_question
 //   post         you haven't posted on the profile in a month (profile linked)                 → post
 //   reviews      some of your newest Google reviews have no reply (profile linked)             → review_replies
@@ -38,6 +38,7 @@ import {
   mentionsOf,
   standingsOf,
 } from "../results/latest";
+import { EMERGENCY, takesEmergencies, unlessEmergency } from "../lib/emergency";
 import { normalizeQuestion, normalizeTerm } from "../lib/text";
 import { auditIssues, auditPages, competitorOverrides, places, profileSearchTerms, todos, websites } from "../schema";
 import { fixFor } from "../audit/fixes";
@@ -89,6 +90,10 @@ type Context = {
   trackedQuestions: Set<string>;
 };
 
+/** The categories the business lists: the linked profile's, else those kept on its place. */
+const categoriesOf = (profile: Profile | null, kept: string[] | undefined) =>
+  profile ? [profile.primaryCategory, ...profile.additionalCategories].filter((x): x is string => !!x) : (kept ?? []);
+
 async function gather(ctx: AppContext, orgId: string, locationId: string): Promise<Context> {
   const l = await getLocation(ctx, orgId, locationId);
   const [site] = l.websiteId ? await ctx.db.select({ domain: websites.domain }).from(websites).where(eq(websites.id, l.websiteId)) : [];
@@ -135,9 +140,7 @@ async function gather(ctx: AppContext, orgId: string, locationId: string): Promi
   return {
     l,
     yourDomain: site?.domain ?? null,
-    yourCategories: profile
-      ? [profile.primaryCategory, ...profile.additionalCategories].filter((x): x is string => !!x)
-      : (own?.categories ?? []),
+    yourCategories: categoriesOf(profile, own?.categories),
     profile,
     rivals,
     trackedTerms: new Set((await activeKeywords(ctx.db, l.id)).map((k) => k.term)),
@@ -171,7 +174,7 @@ function categoriesRule(c: Context, max = 5): Draft<"profile_change">[] {
       who.set(k, held);
     }
   const room = MORE_CATEGORIES + 1 - c.yourCategories.length;
-  const missing = [...who.values()]
+  const missing = unlessEmergency(c.l, [...who.values()], (x) => x.name)
     .filter((x) => x.by.length >= 2 || x.by.includes(first.name))
     .sort((a, b) => b.by.length - a.by.length)
     .slice(0, Math.min(max, room));
@@ -253,7 +256,7 @@ async function keywordRule(ctx: AppContext, orgId: string, c: Context, runId: st
     .orderBy(sql`${profileSearchTerms.impressions} desc`)
     .limit(20);
   const yourName = c.l.name.toLowerCase();
-  for (const f of found) {
+  for (const f of unlessEmergency(c.l, found, (x) => x.term)) {
     const term = normalizeTerm(f.term);
     if (c.trackedTerms.has(term) || term.includes(yourName) || out.length >= 2) continue;
     out.push({
@@ -284,6 +287,7 @@ async function keywordRule(ctx: AppContext, orgId: string, c: Context, runId: st
     for (const i of (ideas?.output.ideas ?? [])
       .filter((i) => (i.monthlySearches ?? 0) >= 50 && i.position !== null && i.position <= 20)
       .filter((i) => !local || i.term.toLowerCase().includes(local) || /near me/.test(i.term))
+      .filter((i) => takesEmergencies(c.l) || !EMERGENCY.test(i.term))
       .sort((a, b) => (b.monthlySearches ?? 0) - (a.monthlySearches ?? 0))) {
       const term = normalizeTerm(i.term);
       if (c.trackedTerms.has(term) || out.some((o) => o.payload.term === term) || out.length >= 3) continue;
@@ -305,7 +309,9 @@ function descriptionRule(c: Context): Draft<"profile_change">[] {
   if (!c.profile) return [];
   const before = c.profile.description ?? "";
   const lower = before.toLowerCase();
-  const missing = c.l.services.filter((s) => !lower.includes(s.toLowerCase())).slice(0, 4);
+  const missing = unlessEmergency(c.l, c.l.services, (s) => s)
+    .filter((s) => !lower.includes(s.toLowerCase()))
+    .slice(0, 4);
   if (before.length >= DESCRIPTION_MIN && !missing.length) return [];
   const after = descriptionDraft(c.l, c.profile);
   if (after.length < 20 || after === before) return [];
@@ -329,7 +335,9 @@ function descriptionRule(c: Context): Draft<"profile_change">[] {
 function servicesRule(c: Context): Draft<"profile_change">[] {
   if (!c.profile) return [];
   const listed = new Set(c.profile.services.map((s) => s.label.toLowerCase()));
-  const missing = c.l.services.filter((s) => s.length >= 2 && s.length <= 140 && !listed.has(s.toLowerCase())).slice(0, 10);
+  const missing = unlessEmergency(c.l, c.l.services, (s) => s)
+    .filter((s) => s.length >= 2 && s.length <= 140 && !listed.has(s.toLowerCase()))
+    .slice(0, 10);
   if (!missing.length) return [];
   const { phone } = c.profile;
   const after = [...c.profile.services, ...missing.map((label) => ({ label, description: serviceBlurb(c.l, phone, label) }))];
@@ -365,7 +373,11 @@ async function rivalServicesRule(ctx: AppContext, c: Context): Promise<Draft<"pr
   if (!c.profile || !rival?.topics.length) return [];
   const listed = [...c.profile.services.map((s) => s.label), ...c.l.services].map((s) => s.toLowerCase());
   const known = (t: string) => listed.some((x) => x === t.toLowerCase() || x.includes(t.toLowerCase()) || t.toLowerCase().includes(x));
-  const topics = serviceTopics(rival.topics, (t) => praise.test(t), meaningless).filter((t) => !known(t));
+  const topics = unlessEmergency(
+    c.l,
+    serviceTopics(rival.topics, (t) => praise.test(t), meaningless),
+    (t) => t,
+  ).filter((t) => !known(t));
   if (!topics.length) return [];
   const fingerprint = `profile_change:services:from:${rival.placeId}:${topics
     .map((t) => t.toLowerCase())
@@ -400,17 +412,17 @@ async function rivalServicesRule(ctx: AppContext, c: Context): Promise<Draft<"pr
   ];
 }
 
-/** A search by someone who needs it now: "emergency", "urgent", "24/7", "same day", "after hours", "open now", "tonight". */
-export const EMERGENCY = /\b(emergency|urgent|24\/7|24 ?hours?|24 ?hr|same[- ]day|after[- ]hours?|open now|tonight)\b/i;
-
 /**
- * The emergency keywords play. People who need it now call the first business that says it takes emergencies. From
+ * The emergency keywords play, which runs only when the owner said the business takes emergency or same-day work
+ * (Setup, Settings): nothing here knows it otherwise. People who need it now call the first business that says it takes
+ * emergencies. From
  * the emergency searches that showed your profile in the last three months and the emergency keywords you track: the
  * searches nobody watches yet are tracked, and while you're not on Google's first page for them (or don't track
  * them) and your profile doesn't say you take emergency or same-day work, emergency services to tick, named after the
  * searches. Only the owner knows whether they take emergencies, so nothing is added unticked.
  */
-async function emergencyRule(ctx: AppContext, c: Context): Promise<Draft[]> {
+async function emergencyRule(ctx: AppContext, c: Pick<Context, "l" | "profile" | "yourCategories" | "trackedTerms">): Promise<Draft[]> {
+  if (!takesEmergencies(c.l)) return [];
   const seen = await ctx.db
     .select({ term: profileSearchTerms.term, impressions: sql<number>`sum(${profileSearchTerms.impressions})::int` })
     .from(profileSearchTerms)
@@ -821,6 +833,22 @@ async function store(ctx: AppContext, orgId: string, locationId: string, drafts:
       await applyTodo(ctx, { organizationId: orgId, userId: null, actorType: "assistant" }, row.id).catch(() => undefined);
   }
   return added;
+}
+
+/**
+ * Writes the emergency play's to-dos now, for a Location whose owner just said it takes emergency work (ADR 0046). Only
+ * that rule runs, over what the checks already stored (searches that showed the profile, tracked keywords and their
+ * latest positions) and the profile as Google has it now, so it asks no paid search and no model. The other rules wait
+ * for the next check. Returns how many were added; none when the answer isn't a yes.
+ */
+export async function refreshEmergency(ctx: AppContext, orgId: string, locationId: string): Promise<number> {
+  const l = await getLocation(ctx, orgId, locationId);
+  if (!takesEmergencies(l)) return 0;
+  const profile = await readProfile(ctx, l).catch(() => null);
+  const [own] = l.placeId ? await ctx.db.select({ categories: places.categories }).from(places).where(eq(places.id, l.placeId)) : [];
+  const trackedTerms = new Set((await activeKeywords(ctx.db, l.id)).map((k) => k.term));
+  const drafts = await emergencyRule(ctx, { l, profile, yourCategories: categoriesOf(profile, own?.categories), trackedTerms });
+  return store(ctx, orgId, locationId, drafts);
 }
 
 /** Refreshes the links to add after the key pages change, without the other rules (some of which ask the providers). */

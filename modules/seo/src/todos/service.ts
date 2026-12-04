@@ -248,7 +248,12 @@ export async function playsFor(ctx: AppContext, orgId: string, locationId: strin
     latestAudits(ctx.db, locationId, 1),
     lastCheckedAt(ctx.db, locationId),
   ]);
-  const have = { profile: !!l.gbpLocationName, map_scan: scans.length > 0, site_audit: audits.length > 0 };
+  const have = {
+    profile: !!l.gbpLocationName,
+    map_scan: scans.length > 0,
+    site_audit: audits.length > 0,
+    emergency: l.takesEmergencies !== null,
+  };
   const of = (rows: TodoView[], id: string) => rows.filter((r) => playOf(r.kind, r.payload) === id);
   return plays.map((p) => {
     const openTodos = of(open, p.id);
@@ -260,6 +265,11 @@ export async function playsFor(ctx: AppContext, orgId: string, locationId: strin
       openTodos,
       doneTodos,
       blocked: p.needs && !have[p.needs] ? p.needs : null,
+      // Answered no: the play is switched off, and says so in place of what it looked at.
+      off: p.needs === "emergency" && l.takesEmergencies === false,
+      ...(p.needs === "emergency" && l.takesEmergencies === false
+        ? { idle: "You said you don't take emergency work, so nothing about it is suggested. Change that in Settings." }
+        : {}),
       checkedAt,
     };
   });

@@ -467,6 +467,32 @@ describe("todos", () => {
     expect(await generateTodos(t.ctx, owner.orgId, locationId)).toBe(0);
   });
 
+  test("emergency work is the owner's to say: unanswered, nothing about it is suggested; once they say yes, it is", async () => {
+    const todosUrl = `${base(owner)}/locations/${locationId}/todos`;
+    const emergencyish = (open: { title: string; payload: { for?: string; term?: string; after?: { label: string }[] } }[]) =>
+      open.filter((x) => x.payload.for === "emergency" || /emergency|same-day/i.test(`${x.title} ${x.payload.term ?? ""}`));
+    expect((await call("GET", `${base(owner)}/locations/${locationId}`, { headers: owner.headers })).body.takesEmergencies).toBeNull();
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    expect(emergencyish((await call("GET", todosUrl, { headers: owner.headers })).body.open)).toEqual([]);
+    // The play says what it needs, and where unanswered is not the same as no.
+    const unanswered = (await call("GET", `${base(owner)}/locations/${locationId}/plays`, { headers: owner.headers })).body.find(
+      (p: { id: string }) => p.id === "emergency-keywords",
+    );
+    expect(unanswered).toMatchObject({ blocked: "emergency", off: false, open: 0 });
+
+    const said = await call("PATCH", `${base(owner)}/locations/${locationId}`, {
+      headers: owner.headers,
+      body: { takesEmergencies: true },
+    });
+    expect(said.status).toBe(200);
+    expect(said.body.takesEmergencies).toBe(true);
+    // What it suggests then (searches the profile is found for) comes once the profile is linked: see "emergency searches" below.
+    const on = (await call("GET", `${base(owner)}/locations/${locationId}/plays`, { headers: owner.headers })).body.find(
+      (p: { id: string }) => p.id === "emergency-keywords",
+    );
+    expect(on).toMatchObject({ blocked: null, off: false });
+  });
+
   test("applying a track to-do tracks it (and checks it); Undo puts it back", async () => {
     const s = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
     const q = s.body.open.find((x: { kind: string }) => x.kind === "track_question");
@@ -656,6 +682,30 @@ describe("todos", () => {
       after.filter((x: { kind: string; payload: { for?: string } }) => x.kind === "profile_change" && x.payload.for === "emergency"),
     ).toEqual([]);
     expect((await call("POST", `${base(owner)}/todos/${say.id}/undo`, { headers: owner.headers })).status).toBe(200);
+  });
+
+  test("saying no takes the emergency to-dos off the list, and nothing about emergencies comes back; yes brings it back", async () => {
+    const todosUrl = `${base(owner)}/locations/${locationId}/todos`;
+    const ours = async () =>
+      (await call("GET", todosUrl, { headers: owner.headers })).body.open.filter(
+        (x: { payload: { for?: string } }) => x.payload.for === "emergency",
+      );
+    expect((await ours()).length).toBeGreaterThan(0);
+    const no = await call("PATCH", `${base(owner)}/locations/${locationId}`, { headers: owner.headers, body: { takesEmergencies: false } });
+    expect(no.body.takesEmergencies).toBe(false);
+    // At once, without waiting for the next check.
+    expect(await ours()).toEqual([]);
+    await generateTodos(t.ctx, owner.orgId, locationId);
+    expect(await ours()).toEqual([]);
+    const play = (await call("GET", `${base(owner)}/locations/${locationId}/plays`, { headers: owner.headers })).body.find(
+      (p: { id: string }) => p.id === "emergency-keywords",
+    );
+    expect(play).toMatchObject({ blocked: null, off: true, open: 0 });
+    expect(play.idle).toContain("don't take emergency work");
+    // Back to yes: the expired ones are cleared and the same suggestions are written again right away.
+    await call("PATCH", `${base(owner)}/locations/${locationId}`, { headers: owner.headers, body: { takesEmergencies: true } });
+    // At once, without a check or another generation: from what's stored.
+    expect((await ours()).length).toBeGreaterThan(0);
   });
 
   test("the #1 competitor's services are offered to tick: only the ticked ones go on the profile, never all by themselves", async () => {
@@ -1245,7 +1295,8 @@ describe("todos", () => {
 
   test("dismissed to-dos don't come back", async () => {
     const s = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });
-    const one = s.body.open[0];
+    // Any to-do will do, but a site fix: the site audit tests after this one read theirs.
+    const one = s.body.open.find((x: { kind: string }) => x.kind !== "site_fix");
     await call("POST", `${base(owner)}/todos/${one.id}/dismiss`, { headers: owner.headers });
     await generateTodos(t.ctx, owner.orgId, locationId);
     const again = await call("GET", `${base(owner)}/locations/${locationId}/todos`, { headers: owner.headers });

@@ -7,6 +7,8 @@ What changed while building (2026-11-22):
 
 - Locations are checked on **automation's schedule** (one `automation.schedules` row per Location, job `seo.check`), so there
   is no `next_check_at`. Each cycle of checks is one automation Run; its cost is the sum of its provider calls.
+- `locations.takes_emergencies` (nullable boolean) is the owner's answer to whether the business takes emergency or same-day
+  work: null until answered, and only true lets emergency searches, services and categories be suggested (ADR 0046).
 - `locations` also keeps `city`, `country_code`, `services` (keyword and question ideas come from them) and `engines` (the
   AI assistants its questions are asked of). `check_every` is `daily`, `weekly` or `monthly`.
 - `keyword_metrics` is keyed by `country_code` (two letters) rather than a provider location code.

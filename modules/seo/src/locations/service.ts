@@ -8,7 +8,7 @@ import { setSchedule } from "@app/automation";
 import { aiEngines, domainOf, type AiEngine, type PlaceCandidate } from "@app/integrations";
 import { assertUnderLimit, assertWithinCeiling, checksPerMonth, gridSizes, type CheckEvery } from "../access";
 import { factsFromCandidate, upsertPlaces } from "../catalog/places";
-import { locations, places, reviewDrafts, reviewSync, reviews, websites } from "../schema";
+import { locations, places, reviewDrafts, reviewSync, reviews, todos, websites } from "../schema";
 
 /** The job a Location's schedule runs: one check cycle (checks/jobs.ts). */
 export const CHECK_JOB = "seo.check";
@@ -28,6 +28,8 @@ export type LocationView = {
   services: string[];
   categories: string[];
   cities: string[];
+  /** Whether the owner said the business takes emergency or same-day work; null until answered (lib/emergency.ts). */
+  takesEmergencies: boolean | null;
   status: string;
   gridSize: number;
   gridRadiusM: number;
@@ -54,6 +56,7 @@ const view = (l: LocationRow, domain: string | null, googlePlaceId: string | nul
   services: l.services,
   categories: l.categories,
   cities: l.cities,
+  takesEmergencies: l.takesEmergencies,
   status: l.status,
   gridSize: l.gridSize,
   gridRadiusM: l.gridRadiusM,
@@ -179,6 +182,7 @@ export type LocationChange = {
   services?: string[];
   categories?: string[];
   cities?: string[];
+  takesEmergencies?: boolean;
   gridSize?: number;
   gridRadiusM?: number;
   checkEvery?: CheckEvery;
@@ -207,6 +211,7 @@ export async function updateLocation(ctx: AppContext, orgId: string, by: string 
         ...(change.services !== undefined ? { services: cleanList(change.services) } : {}),
         ...(change.categories !== undefined ? { categories: cleanList(change.categories).slice(0, 10) } : {}),
         ...(change.cities !== undefined ? { cities: cleanList(change.cities).slice(0, 10) } : {}),
+        ...(change.takesEmergencies !== undefined ? { takesEmergencies: change.takesEmergencies } : {}),
         ...(change.gridSize !== undefined ? { gridSize: change.gridSize } : {}),
         ...(change.gridRadiusM !== undefined ? { gridRadiusM: change.gridRadiusM } : {}),
         ...(change.checkEvery !== undefined ? { checkEvery: change.checkEvery } : {}),
@@ -214,7 +219,18 @@ export async function updateLocation(ctx: AppContext, orgId: string, by: string 
         updatedAt: new Date(),
       })
       .where(eq(locations.id, l.id));
-    await forgetReviews(tx, [l.id]);
+    // A yes clears the ones a no expired: a to-do's fingerprint is kept for good, so they'd block the same suggestions
+    // from being written again. The next check writes them fresh, from what is true then.
+    if (change.takesEmergencies === true)
+      await tx
+        .delete(todos)
+        .where(and(eq(todos.locationId, l.id), eq(todos.status, "expired"), sql`${todos.payload}->>'for' = 'emergency'`));
+    // A no takes back what the emergency play had on the list: those to-dos assumed the work.
+    if (change.takesEmergencies === false)
+      await tx
+        .update(todos)
+        .set({ status: "expired", decidedAt: new Date() })
+        .where(and(eq(todos.locationId, l.id), eq(todos.status, "open"), sql`${todos.payload}->>'for' = 'emergency'`));
     await logActivity(tx, {
       organizationId: orgId,
       actorType: "member",

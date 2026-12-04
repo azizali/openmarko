@@ -61,7 +61,7 @@ import { auditIssue, auditPage } from "./audit/results";
 import { declineKeyPage, keyPagesView, removeKeyPage, setKeyPage } from "./key-pages/service";
 import { plays } from "./plays";
 import { receiveNotice, type PushBody } from "./reviews/notices";
-import { refreshLinksToAdd, refreshReviewReplies, todosFromPlace } from "./todos/generate";
+import { refreshEmergency, refreshLinksToAdd, refreshReviewReplies, todosFromPlace } from "./todos/generate";
 import { actionFor, applyTodo, dismissTodo, listTodos, openTotal, playsFor, undoTodo } from "./todos/service";
 import {
   addKeywords,
@@ -191,6 +191,12 @@ export function seoRoutes(ctx: AppContext) {
         async ({ caller, params, body }) => {
           await gate(caller, "manage");
           await updateLocation(ctx, caller.orgId, caller.userId, params.locationId, body);
+          // A yes writes the emergency to-dos now, from what's stored: no wait for the next check, and no paid search.
+          // The answer is saved either way, so a failure here only delays them to the next check.
+          if (body.takesEmergencies === true)
+            await refreshEmergency(ctx, caller.orgId, params.locationId).catch((err) =>
+              console.error(`seo emergency ${params.locationId}:`, err),
+            );
           return getLocationView(ctx, caller.orgId, params.locationId);
         },
         {
@@ -202,6 +208,8 @@ export function seoRoutes(ctx: AppContext) {
             /** Google's categories and places to track, as picked at Setup. */
             categories: t.Optional(t.Array(t.String({ maxLength: 120 }), { maxItems: 10 })),
             cities: t.Optional(t.Array(t.String({ maxLength: 120 }), { maxItems: 10 })),
+            /** Whether the business takes emergency or same-day work: the emergency play runs only on a yes. */
+            takesEmergencies: t.Optional(t.Boolean()),
             gridSize: t.Optional(t.Number()),
             gridRadiusM: t.Optional(t.Number()),
             checkEvery: t.Optional(every),

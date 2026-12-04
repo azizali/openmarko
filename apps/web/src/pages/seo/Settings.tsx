@@ -26,6 +26,7 @@ import { Feedback, LoadError, useFeedback, useToast } from "../../components/Fee
 import { messageOf } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, seoApi, type Engine, type Limits } from "./api";
+import { EmergencyField, emergencyLabel } from "./EmergencyField";
 import { EngineName, GridThumb } from "./parts";
 import { SeoHeader, useSeo, useSeoHref } from "./Seo";
 import { AutoApplySetting } from "./autoApply";
@@ -129,6 +130,9 @@ export default function Settings() {
                 <Fact label="Services">{location.services.length ? location.services.join(", ") : <Unset>None yet</Unset>}</Fact>
                 <Fact label="Categories">{location.categories.length ? location.categories.join(", ") : <Unset>None picked</Unset>}</Fact>
                 <Fact label="Cities and towns">{location.cities.length ? location.cities.join("; ") : <Unset>None picked</Unset>}</Fact>
+                <Fact label="Emergency work">
+                  {emergencyLabel(location.takesEmergencies) ?? <Unset>Not answered: nothing about it is suggested</Unset>}
+                </Fact>
               </Facts>
             </SettingsSection>
             <SettingsSection title="Checks" sub="How often they run, and how wide the map grid reaches." action={change("checks")}>
@@ -367,6 +371,7 @@ function BusinessDrawer({ open, onClose }: { open: boolean; onClose: () => void 
     services: location.services,
     categories: location.categories,
     cities: location.cities,
+    emergency: location.takesEmergencies,
   });
   const [busy, setBusy] = useState(false);
   const fb = useFeedback(open);
@@ -374,6 +379,7 @@ function BusinessDrawer({ open, onClose }: { open: boolean; onClose: () => void 
     e.preventDefault();
     setBusy(true);
     const r = await locationApi(orgId, location.id).patch({
+      ...(form.emergency !== null && form.emergency !== location.takesEmergencies ? { takesEmergencies: form.emergency } : {}),
       name: form.name,
       website: form.website.trim() || null,
       services: form.services,
@@ -406,6 +412,7 @@ function BusinessDrawer({ open, onClose }: { open: boolean; onClose: () => void 
         <Field label="Services" hint="Keyword and question ideas, and to-dos, come from these.">
           <ServicesField value={form.services} onChange={(services) => setForm({ ...form, services })} />
         </Field>
+        <EmergencyField value={form.emergency} onChange={(emergency) => setForm({ ...form, emergency })} />
       </div>
     </Drawer>
   );

@@ -27,7 +27,7 @@ export type Play = {
   /** What is left, for `partial` and `planned`. */
   remaining: string | null;
   /** What it has to have before it can look: the linked profile, a map check, or a site audit. */
-  needs: "profile" | "map_scan" | "site_audit" | null;
+  needs: "profile" | "map_scan" | "site_audit" | "emergency" | null;
   /** Who makes the change: the app, on Google, when you press the button; or you, on your website (the app can't edit it). */
   applies: "google" | "app" | "website" | "none";
   /** What the play reads to decide, in the customer's words: the signal it watches. */
@@ -226,7 +226,8 @@ export const plays: Play[] = [
     picks: true,
     status: "built",
     remaining: null,
-    needs: "profile",
+    // The owner's answer to "Do you take emergency or same-day work?" (Setup, Settings): the play runs only on a yes.
+    needs: "emergency",
     applies: "google",
     watches: "Emergency searches that show your profile, and where you rank for the ones you track",
     // Only you know whether you take emergencies: what it adds is ticked, never applied on its own.

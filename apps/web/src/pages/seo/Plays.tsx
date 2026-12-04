@@ -30,6 +30,7 @@ const needsLine: Record<NonNullable<Play["blocked"]>, { text: string; to: string
   profile: { text: "Needs your Google Business Profile linked.", to: "/seo/settings", button: "Link it" },
   map_scan: { text: "Needs a Google Maps check first.", to: "/seo/maps", button: "Check Google Maps" },
   site_audit: { text: "Needs a site audit first.", to: "/seo/site-audit", button: "Run a site audit" },
+  emergency: { text: "Needs to know whether you take emergency or same-day work.", to: "/seo/settings", button: "Answer in Settings" },
 };
 
 /**
@@ -55,8 +56,9 @@ const modeLabel: Record<Mode, { text: string; dot: string }> = {
 };
 
 /** Where a play stands, as its badge says it. */
-function standing(play: Play): { tone: "good" | "warn" | "accent"; label: string } {
+function standing(play: Play): { tone: "good" | "warn" | "accent" | "neutral"; label: string } {
   if (play.blocked) return { tone: "warn", label: "Needs setup" };
+  if (play.off) return { tone: "neutral", label: "Off" };
   if (play.open > 0) return { tone: "accent", label: `${play.open} ready` };
   return { tone: "good", label: play.done > 0 ? "Done" : "All clear" };
 }
@@ -117,7 +119,7 @@ function PlayCard({ play, levels, reload }: { play: Play; levels: Levels; reload
               )}
             </div>
             {(need || play.open === 0) && <Badge tone={badge.tone}>{badge.label}</Badge>}
-            {need && (play.blocked !== "profile" || can("manage")) && (
+            {need && (play.blocked === "map_scan" || play.blocked === "site_audit" || can("manage")) && (
               <Button size="sm" onClick={() => go(need.to)}>
                 {need.button}
               </Button>
@@ -170,7 +172,7 @@ export default function PlaysPage() {
   const list = plays.data ?? [];
   const active = list.filter((p) => p.status !== "planned");
   const coming = list.filter((p) => p.status === "planned");
-  const working = active.filter((p) => !p.blocked).length;
+  const working = active.filter((p) => !p.blocked && !p.off).length;
   return (
     <>
       <SeoHeader

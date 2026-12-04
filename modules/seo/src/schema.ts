@@ -201,6 +201,12 @@ export const locations = seo.table(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /**
+     * Whether the business takes emergency or same-day work, as its owner said at Setup (changeable in Settings). Null
+     * until answered. Only a yes lets the emergency play suggest anything; with no or unanswered, emergency searches
+     * and services are left out of every suggestion (lib/emergency.ts).
+     */
+    takesEmergencies: boolean("takes_emergencies"),
     status: text("status").notNull(), // 'draft' | 'active' | 'paused' | 'archived'
     gridSize: smallint("grid_size").notNull().default(7), // 5, 7 or 9 spots a side
     gridRadiusM: integer("grid_radius_m").notNull().default(3000),

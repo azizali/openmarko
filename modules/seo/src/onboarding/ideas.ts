@@ -40,12 +40,14 @@ const plural = (s: string) => (/(s|x|ch|sh)$/.test(s) ? `${s}es` : /[^aeiou]y$/.
  *   - each service in the first city ("mice removal austin"), the long tail customers actually type
  *   - the category and each service on their own ("bee exterminator"): not every search names a place
  *   - "near me" for the main ones
- * A cap of 16 keeps a request's cost in check; every category still gets its first city before any gets a second.
+ * With `emergency`, the main category's emergency search comes first. A cap of 16 keeps a request's cost in check; every category still gets its first city before any gets a second.
  */
-export function keywordSeeds({ categories, cities, services }: Focus, cap = 16): string[] {
+export function keywordSeeds({ categories, cities, services }: Focus, cap = 16, emergency = false): string[] {
   const topServices = services.slice(0, 6);
   const [first, ...others] = cities;
   const seeds = [
+    // A business that takes emergency work is found by those searches; one that doesn't isn't offered them.
+    ...(emergency && categories[0] ? [`emergency ${categories[0]}${first ? ` ${first}` : ""}`] : []),
     ...categories.map((c) => (first ? `${c} ${first}` : c)),
     ...topServices.map((s) => (first ? `${s} ${first}` : s)),
     ...others.flatMap((city) => categories.map((c) => `${c} ${city}`)),

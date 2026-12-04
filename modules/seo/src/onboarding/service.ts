@@ -21,6 +21,7 @@ import { linkLocationProfile, profileConnection } from "../profile/service";
 import { normalizeTerm } from "../lib/text";
 import { categoryCatalog, exactCategory, matchCategories, relatedCategories } from "../catalog/categories";
 import { cityCatalog, matchCities, resolveCity, searchName, type City } from "../catalog/cities";
+import { EMERGENCY, takesEmergencies } from "../lib/emergency";
 import { brandWords, isBranded, isRelevant, keywordSeeds, mapsTerms, meaningless, organicTerms, questionsFor, withoutPlace } from "./ideas";
 import { metricsFor, type Metric } from "../catalog/keywords";
 import { regionOfAddress } from "../catalog/regions";
@@ -201,7 +202,7 @@ export async function ideasFor(ctx: AppContext, orgId: string, locationId: strin
   const asked = await invoke<{ ideas: KeywordIdea[] }>(ctx, orgId, "search.keywords", {
     op: "ideas",
     domain: site?.domain ?? null,
-    seeds: keywordSeeds(picked),
+    seeds: keywordSeeds(picked, 16, takesEmergencies(l)),
     countryCode: l.countryCode,
     languageCode: l.languageCode,
     limit: 60,
@@ -214,7 +215,9 @@ export async function ideasFor(ctx: AppContext, orgId: string, locationId: strin
   const brand = brandWords([l.name, place?.name ?? "", site?.domain ?? ""], picked);
   for (const i of asked?.output.ideas ?? []) {
     const term = normalizeTerm(i.term);
-    if (term && isRelevant(term, picked) && !isBranded(term, brand)) fromProvider.set(term, { ...i, term });
+    // Emergency searches are offered to a business that said it takes that work, and to no other.
+    if (term && isRelevant(term, picked) && !isBranded(term, brand) && (takesEmergencies(l) || !EMERGENCY.test(term)))
+      fromProvider.set(term, { ...i, term });
   }
 
   // The places to take out of a term to say what it's about: the chosen cities, and the business's own town, state

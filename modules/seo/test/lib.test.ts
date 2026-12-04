@@ -129,7 +129,7 @@ describe("categories to tick", () => {
 
 describe("emergency searches", () => {
   test("what reads as needing it now, and what doesn't", async () => {
-    const { EMERGENCY } = await import("../src/todos/generate");
+    const { EMERGENCY } = await import("../src/lib/emergency");
     for (const t of [
       "emergency dentist",
       "urgent care near me",
@@ -142,6 +142,26 @@ describe("emergency searches", () => {
     ])
       expect(EMERGENCY.test(t)).toBe(true);
     for (const t of ["dentist austin", "teeth whitening", "dentist open saturday", "hourly rate"]) expect(EMERGENCY.test(t)).toBe(false);
+  });
+
+  test("only a yes from the owner lets emergency searches and services through", async () => {
+    const { takesEmergencies, unlessEmergency } = await import("../src/lib/emergency");
+    const terms = ["dentist austin", "emergency dentist austin", "same day crown"];
+    const yes = { takesEmergencies: true };
+    expect(takesEmergencies(yes)).toBe(true);
+    expect(unlessEmergency(yes, terms, (t) => t)).toEqual(terms);
+    // No, and not answered yet, are the same to every suggestion.
+    for (const l of [{ takesEmergencies: false }, { takesEmergencies: null }]) {
+      expect(takesEmergencies(l)).toBe(false);
+      expect(unlessEmergency(l, terms, (t) => t)).toEqual(["dentist austin"]);
+    }
+  });
+
+  test("setup's keyword seeds start with the emergency search only when the business takes that work", async () => {
+    const { keywordSeeds } = await import("../src/onboarding/ideas");
+    const focus = { categories: ["dentist"], cities: ["austin"], services: [] };
+    expect(keywordSeeds(focus, 16, true)[0]).toBe("emergency dentist austin");
+    expect(keywordSeeds(focus).some((s) => s.includes("emergency"))).toBe(false);
   });
 });
 

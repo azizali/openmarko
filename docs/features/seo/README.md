@@ -41,6 +41,8 @@ changes what checks cost and links the Google Business Profile.
      picking it makes a draft Location.
   2. **Review**: a scan ticks off each part as it arrives (the Google Business Profile, competitors nearby, keywords, AI
      questions), then everything is on one screen to change: name, website and categories; areas served; services;
+     **emergency work** (yes or no to "Do you take emergency or same-day work?", no default, and **Looks right** waits
+     for it: only a yes lets emergency searches and services be suggested, ADR 0046);
      **competitors** (the nearest businesses in its main category, `GET …/competitors/nearby`, one Maps search, four
      kept by default; remove one, add another nearby, or find one by name); and **what to track**, one tab each for
      Google Maps, Google search and AI questions, about six of each ticked within the Plan, with a row to add your own.
@@ -151,7 +153,7 @@ changes what checks cost and links the Google Business Profile.
   win first, marked), each linking to that keyword's page (on Maps, drawn for them); their Google Business Profile is
   linked beside the badges when they have one. The comparison uses only what's already gathered; their service pages, posts and
   directory listings aren't compared, since that would need requests per competitor.
-- **Settings** (`/seo/settings`): one card of sections (business details; checks within the Plan, with the grid's shape and each assistant's mark; the Google Business Profile link; Auto-apply, the same three choices as setup's step, saved as each is changed and applying to every Location; pause; remove), each with its one action, and the grid size and reach edited with the same map preview as setup. With two or more Locations, a list beside the settings picks which one you're viewing, and
+- **Settings** (`/seo/settings`): one card of sections (business details, including whether it takes emergency work; checks within the Plan, with the grid's shape and each assistant's mark; the Google Business Profile link; Auto-apply, the same three choices as setup's step, saved as each is changed and applying to every Location; pause; remove), each with its one action, and the grid size and reach edited with the same map preview as setup. With two or more Locations, a list beside the settings picks which one you're viewing, and
   Select pauses, resumes or removes several together.
 - **To-do list** (`/seo/plan`): every open to-do in one numbered list, most useful first, from every source: the
   site audit, key pages, the Google Business Profile (categories, description, posts), reviews to answer, what to track,
@@ -295,7 +297,7 @@ pointless never returns):
 | keyword | what your profile is found for, or a competitor's site ranks for | track the keyword |
 | description | the profile's description misses tracked services | say them (profile change) |
 | services | services you offer that the profile's Services list lacks | list them, each with a description (profile change) |
-| emergency | emergency searches that showed the profile in three months, tracked emergency keywords and their positions, and whether the profile says it takes emergencies | track the search; emergency services to tick while you're past page one and the profile doesn't say so |
+| emergency | only when the owner said the business takes emergency work (ADR 0046); emergency searches that showed the profile in three months, tracked emergency keywords and their positions, and whether the profile says it takes emergencies | track the search; emergency services to tick while you're past page one and the profile doesn't say so |
 | rivalServices | what customers of the competitor first on your map mention in its reviews, that your profile doesn't list | services to tick, each with a description naming the service and city (profile change you choose from, ADR 0044) |
 | question | Google's "People also ask" for your keywords | track the question |
 | post | no post on the profile in a month | post |

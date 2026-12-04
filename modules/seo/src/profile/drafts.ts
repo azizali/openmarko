@@ -9,7 +9,7 @@ import { limits } from "./details";
 export const list = (names: string[]) =>
   names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
-type Business = { name: string; city: string | null };
+type Business = { name: string; city: string | null; takesEmergencies?: boolean | null };
 
 /** A short description: what the business is, where, what it offers, how to reach it. */
 export function descriptionDraft(l: Business & { services: string[] }, p: Pick<Profile, "primaryCategory" | "phone">): string {
@@ -18,6 +18,8 @@ export function descriptionDraft(l: Business & { services: string[] }, p: Pick<P
   return [
     `${l.name} is a ${category}${l.city ? ` in ${l.city}` : ""}.`,
     services.length ? `We offer ${list(services.map((s) => s.toLowerCase()))}.` : "",
+    // Only when the owner said so (Setup, Settings): a business that doesn't take it must never claim it.
+    l.takesEmergencies ? "We take emergency and same-day appointments." : "",
     p.phone ? `Call ${p.phone} or book online.` : "Book online or stop by.",
   ]
     .filter(Boolean)

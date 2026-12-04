@@ -59,3 +59,4 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 ## Decision
 ## Consequences
 ```
+| [0046](0046-emergency-work-is-the-owners-to-say.md) | Emergency work is the owner's to say: asked at Setup, changeable in Settings, and the play runs only on a yes | Accepted |
