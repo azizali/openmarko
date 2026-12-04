@@ -6,16 +6,17 @@
 // their result beside yours for every keyword or question. Found for you; one can be added by hand or hidden.
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowUp, BadgeCheck, Check, ChevronRight, Globe, MessageSquare, Star, Tags, TrendingUp, type LucideIcon } from "lucide-react";
+import { ArrowUp, Check, ChevronRight, Star } from "lucide-react";
 import { Badge, Button, Card, NewButton, Segmented, StatusMark, cn } from "../../components/ui";
 import { LoadError, useToast } from "../../components/Feedback";
 import { messageOf } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
-import { locationApi, type Channel, type CompetitorGaps, type CompetitorsPage, type Todo } from "./api";
+import { locationApi, type Channel, type CompetitorsPage } from "./api";
 import { AddCompetitor } from "./AddDrawers";
 import { CheckIcon, Source, Units, stack, type CheckId } from "./parts";
 import { kindsOf, useAfterCheck } from "./checks";
 import { FromCompetitor } from "./FromCompetitor";
+import { FactIcon, Pair, fixFor, howTo, type Fact } from "./gaps";
 import { SeoHeader, useSeo, useSeoHref } from "./Seo";
 
 type Row = CompetitorsPage["rows"][number];
@@ -60,66 +61,6 @@ export default function Competitors() {
 
 /** Each channel's mark, as the checks draw it. */
 const checkOf: Record<Channel, CheckId> = { maps: "maps", google: "keywords", ai: "ai" };
-
-type Fact = CompetitorGaps["facts"][number];
-
-/** What to do about a gap, in a line under it. */
-const howTo = (f: Fact): string =>
-  ({
-    reviews: "Ask every customer for a review when the job's done: a short link to your profile makes it one tap.",
-    new_reviews: "Ask a few customers every week rather than many at once: Google weighs recent reviews over old ones.",
-    rating: "Reply to every review, and fix what the low ones mention.",
-    categories: f.missing.length === 1 ? "Add it if it fits what you do." : "Add the ones that fit what you do.",
-    website: "Add your website to your Google Business Profile: without one, Google search has nothing of yours to rank.",
-    claimed: "Claim your profile on Google, so you can keep it up to date and reply to reviews.",
-  })[f.key];
-
-/** Each thing compared, by its own icon, so a gap reads before its words do. */
-const factIcons: Record<Fact["key"], LucideIcon> = {
-  reviews: MessageSquare,
-  new_reviews: TrendingUp,
-  rating: Star,
-  categories: Tags,
-  website: Globe,
-  claimed: BadgeCheck,
-};
-
-/** A fact's icon on a tile tinted for whose it is: theirs (a gap, the competitors' colour) or yours (a lead, the brand's). */
-function FactIcon({ fact, whose }: { fact: Fact; whose: "them" | "you" }) {
-  const Icon = factIcons[fact.key];
-  return (
-    <span
-      className={cn(
-        "grid size-8 shrink-0 place-items-center rounded-lg",
-        whose === "them" ? "bg-check-rivals/15 text-check-rivals" : "bg-accent-soft text-accent",
-      )}
-      aria-hidden
-    >
-      <Icon size={16} />
-    </span>
-  );
-}
-
-/** You and them as a pair of bars on one scale: you in the brand's colour, them in the competitors' own. */
-function Pair({ fact }: { fact: Fact }) {
-  if (!fact.scale) return null;
-  const max = Math.max(fact.scale.them, fact.scale.you) || 1;
-  const bar = (who: string, value: string, n: number, fill: string, strong: boolean) => (
-    <span className="grid grid-cols-[2.75rem_1fr_3.5rem] items-center gap-2 text-[12.5px]">
-      <span className="text-muted">{who}</span>
-      <span className="h-2 overflow-hidden rounded-full bg-hover">
-        <span className={cn("block h-full rounded-full", fill)} style={{ width: `${Math.max(2, (n / max) * 100)}%` }} />
-      </span>
-      <span className={cn("num text-right", strong ? "font-medium text-fg" : "text-muted")}>{value}</span>
-    </span>
-  );
-  return (
-    <span className="mt-2 flex max-w-md flex-col gap-1" role="img" aria-label={`Them ${fact.them}, you ${fact.you}`}>
-      {bar("Them", fact.them, fact.scale.them, "bg-check-rivals", fact.behind)}
-      {bar("You", fact.you, fact.scale.you, "bg-accent", !fact.behind)}
-    </span>
-  );
-}
 
 /** A section's heading with how many rows it has, in the section's tone. */
 function Heading({ children, count, tone, className }: { children: ReactNode; count: number; tone: "bad" | "good"; className?: string }) {
@@ -181,12 +122,6 @@ function ChannelTiles({
     </div>
   );
 }
-
-/** The To-do list's fix for a gap, when it made one: only categories have a kind of their own (a profile change). */
-const fixFor = (f: Fact, list: Todo[]) =>
-  f.key === "categories"
-    ? list.find((s) => s.kind === "profile_change" && (s.payload as { field?: string }).field === "categories")
-    : undefined;
 
 // ---------- The few that matter ----------
 

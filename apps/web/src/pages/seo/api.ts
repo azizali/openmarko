@@ -20,6 +20,7 @@ export type AiPage = Data<L["results"]["ai"]["get"]>;
 export type CompetitorsPage = Data<L["results"]["competitors"]["get"]>;
 export type TopCompetitors = Data<L["results"]["competitors"]["top"]["get"]>;
 export type CompetitorGaps = Data<ReturnType<L["results"]["competitors"]>["gaps"]["get"]>;
+export type GapsAcross = Data<L["results"]["competitors"]["gaps"]["get"]>;
 export type Todos = Data<L["todos"]["get"]>;
 export type Todo = Todos["open"][number];
 export type Plays = Data<L["plays"]["get"]>;

@@ -168,6 +168,23 @@ export async function topCompetitors(ctx: AppContext, orgId: string, locationId:
   };
 }
 
+/**
+ * What the competitors ahead of you have that you don't, for the Dashboard: for each thing compared, the competitor
+ * most often ahead of you that beats you on it, and how many of the short list do. Things nobody beats you on are left
+ * out, so an empty list means none of them has more, as far as their profiles say.
+ */
+export async function gapsAcross(ctx: AppContext, orgId: string, locationId: string) {
+  const top = await topCompetitors(ctx, orgId, locationId);
+  const gaps = gapKeys.flatMap((key) => {
+    const ahead = top.competitors.filter((c) => c.facts.some((f) => f.key === key && f.behind));
+    const first = ahead[0];
+    if (!first) return [];
+    const fact = first.facts.find((f) => f.key === key)!;
+    return [{ ...fact, competitor: { id: first.id, name: first.name }, ahead: ahead.length }];
+  });
+  return { compared: top.compared, competitors: top.competitors.length, gaps };
+}
+
 /** One competitor's profile beside yours, for its page. The route takes place ids only (sites and names have no profile). */
 export async function competitorGaps(ctx: AppContext, orgId: string, locationId: string, placeId: string) {
   const l = await getLocation(ctx, orgId, locationId);

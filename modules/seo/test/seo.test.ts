@@ -455,6 +455,20 @@ describe("the pages", () => {
     expect(one.status).toBe(200);
     expect(one.body.compared).toBe(top.body.compared);
     if (one.body.compared) expect(one.body.facts.map((f: { key: string }) => f.key)).toContain("reviews");
+
+    // The Dashboard's gaps: one row per thing a competitor beats you on, naming the one most often ahead that does.
+    const across = await call("GET", `${base(owner)}/locations/${locationId}/results/competitors/gaps`, { headers: owner.headers });
+    expect(across.status).toBe(200);
+    expect(across.body.competitors).toBe(top.body.competitors.length);
+    for (const g of across.body.gaps as { key: string; behind: boolean; ahead: number; competitor: { id: string } }[]) {
+      expect(g.behind).toBe(true);
+      const ahead = top.body.competitors.filter((c: { facts: { key: string; behind: boolean }[] }) =>
+        c.facts.some((f) => f.key === g.key && f.behind),
+      );
+      expect(g.ahead).toBe(ahead.length);
+      expect(g.competitor.id).toBe(ahead[0].id);
+    }
+    expect(new Set(across.body.gaps.map((g: { key: string }) => g.key)).size).toBe(across.body.gaps.length);
   });
 });
 

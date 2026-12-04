@@ -53,7 +53,7 @@ import {
 import type { ReviewFilter } from "./reviews/query";
 import { aiPage } from "./results/ai";
 import { competitorsPage } from "./results/competitors";
-import { competitorGaps, topCompetitors } from "./results/gaps";
+import { competitorGaps, gapsAcross, topCompetitors } from "./results/gaps";
 import { keywordsPage } from "./results/keywords";
 import { mapsKeyword, mapsSummary } from "./results/maps";
 import { overview } from "./results/overview";
@@ -569,6 +569,14 @@ export function seoRoutes(ctx: AppContext) {
           params: loc,
           detail: { summary: "The few competitors ahead of you most across every channel, each with what they have that you don't" },
         },
+      )
+      .get(
+        "/locations/:locationId/results/competitors/gaps",
+        async ({ caller, params }) => {
+          await gate(caller, "view");
+          return gapsAcross(ctx, caller.orgId, params.locationId);
+        },
+        { params: loc, detail: { summary: "What the competitors ahead of you have that you don't, one row per thing compared" } },
       )
       .get(
         "/locations/:locationId/results/competitors/:placeId/gaps",

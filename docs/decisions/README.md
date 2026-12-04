@@ -65,3 +65,4 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 | [0049](0049-one-file-per-play.md) | A play is one file: what it says, which To-dos are its own, and what it detects | Accepted |
 | [0050](0050-confirmed-and-marked-days.md) | A done to-do says only what is confirmed; the charts mark the days changes went out | Accepted |
 | [0051](0051-one-todo-list-by-play.md) | One To-do list, grouped by play; no Plays page | Accepted |
+| [0052](0052-dashboard-shows-competitor-gaps.md) | The Dashboard ends with what competitors have that you don't | Accepted |

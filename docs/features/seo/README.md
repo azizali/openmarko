@@ -84,10 +84,14 @@ changes what checks cost and links the Google Business Profile.
      from `seo.profile-sync` (07:00 UTC): once a day, because Google has nothing newer to give more often; each run
      reads the last 35 days again, as Google revises them. The searches come by month: last month's are asked for
      daily only until Google has given them.
-  5. **Needs your attention** (the To-do list's first three, a line each with one button: applied in place with Undo
-     in a toast when the title says the whole change, else opening Reviews or the To-do list) beside **Done this
-     week** (the first three applied in the last seven days, each with what can be confirmed of it in one line, ADR 0050). Both link to the To-do list, where the reasons, the rest
-     and Undo are.
+  5. **What competitors have that you don't** (ADR 0052, `GET …/results/competitors/gaps`): a row per thing one of
+     the competitors ahead of you beats you on (reviews, new reviews a month, rating, categories, a website, a claimed
+     profile), naming the one most often ahead and how many more of the top five are, theirs beside yours as bars, and
+     the to-do that fixes it ("Open the to-do": the categories to add; for a rating, the reviews waiting for a reply)
+     or, with none, what to do. Then what plays took from them: the services the leader's customers mention and the
+     directories AI answers cite, each opening its to-do. Beside it, **Done this
+     week** (the first three applied in the last seven days, each with what can be confirmed of it in one line, ADR 0050), linking to the To-do list, where the rest and Undo are. On the To-do list, the
+     Done list shows the newest 8 and the rest behind **Show all**.
 
   What's behind each figure (keyword by keyword, each assistant, who leads) is on its own page, not here.
   The header has the Location switcher (with several) and Check now. While the first check runs, a card above

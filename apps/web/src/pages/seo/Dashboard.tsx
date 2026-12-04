@@ -5,23 +5,23 @@
 // (SearchConsole.tsx).
 // Then "How you're doing" (Google search, AI answers and the website's audit, each opening its page or, with nothing
 // to show yet, offering the step that fills it) and the profile's
-// results (ProfileResults.tsx). Last, the first few to-dos, each a line with its one button, beside what was done this
-// week; both open the To-do list for the rest. The Location is Search's own (`?location=`, else the one last opened,
+// results (ProfileResults.tsx). Last, what the competitors ahead of you have that you don't, each opening its to-do
+// (or saying what to do), beside what was done this week (ADR 0052). The Location is Search's own (`?location=`, else the one last opened,
 // else the first), with a switcher when there are several; with none launched, the dashboard offers setup.
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowRight, ChevronRight, Globe, Loader2, Plug } from "lucide-react";
+import { ArrowRight, Briefcase, ChevronRight, Globe, Library, Loader2, Plug } from "lucide-react";
 import { Button, ButtonLink, Card, PageHeader, Progress, StatusMark, cn } from "../../components/ui";
 import { LoadError, useToast } from "../../components/Feedback";
 import { GoogleIcon } from "../../components/GoogleMarks";
 import { useLoad } from "../../lib/useLoad";
 import { useSession } from "../../lib/session";
-import { locationApi, seoApi, type Overview, type Todo, type Todos } from "./api";
+import { locationApi, seoApi, type GapsAcross, type Overview, type Todo, type Todos } from "./api";
 import { Change, CheckIcon, GridThumb, type CheckId } from "./parts";
 import { connectGoogle } from "./fields";
 import { CheckNow, kindsOf, useAfterCheck, useCheckStatus, type CheckKind } from "./checks";
 import { ProfileResults } from "./ProfileResults";
-import { TodoRow } from "./actions";
+import { FactIcon, Pair, fixFor, howTo } from "./gaps";
 import { ConfirmedLine } from "./confirmed";
 import { ConnectSearchConsoleRow } from "./SearchConsole";
 import { LocationSwitcher, SeoScope, useSeo, useSeoHref, useSeoLocation } from "./Seo";
@@ -103,7 +103,7 @@ function Standing() {
           ) : (
             todos.data && (
               <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                <Attention open={todos.data.open} onChange={reload} />
+                <Gaps open={todos.data.open} />
                 <DoneThisWeek done={todos.data.done.filter((d) => thisWeek(d.decidedAt))} />
               </div>
             )
@@ -562,29 +562,142 @@ function ListHeading({ id, title, to, more }: { id: string; title: string; to: s
   );
 }
 
-/** The first few to-dos, best first, a line each with its one button; the To-do list has the rest, and their reasons. */
-function Attention({ open, onChange }: { open: Todo[]; onChange: () => Promise<void> }) {
+/**
+ * What the competitors ahead of you have that you don't (ADR 0052): a row per thing compared that one of
+ * them beats you on, naming the one most often ahead of you and how many more do, theirs beside yours, and the to-do
+ * that fixes it, opened on the To-do list; without one, what to do about it. Then what plays took from them: the
+ * services the leader's customers mention and the directories AI answers cite, each opening its to-do.
+ */
+function Gaps({ open }: { open: Todo[] }) {
+  const { orgId, location } = useSeo();
   const href = useSeoHref();
+  const page = useLoad(() => locationApi(orgId, location.id).results.competitors.gaps.get(), [orgId, location.id]);
+  const rivalServices = open.find(
+    (s) => s.kind === "profile_change" && s.play === "service-list" && (s.payload as { from?: unknown }).from,
+  );
+  const listings = open.filter((s) => s.kind === "listing");
+  const g = page.data;
+  const rows = (g?.gaps.length ?? 0) + (rivalServices ? 1 : 0) + (listings.length ? 1 : 0);
   return (
-    <section aria-labelledby="attention">
-      <ListHeading
-        id="attention"
-        title="Needs your attention"
-        to={href("/seo/plan")}
-        more={open.length ? `All ${plural(open.length, "to-do", "to-dos")}` : undefined}
-      />
-      <div className="rounded-xl border border-line bg-surface px-4 shadow-card sm:px-5">
-        {open.length ? (
-          <ul className="divide-y divide-line">
-            {open.slice(0, FIRST).map((s, i) => (
-              <TodoRow key={s.id} s={s} n={i + 1} onChange={onChange} />
-            ))}
-          </ul>
-        ) : (
-          <p className="py-3 text-[13.5px] text-muted">Nothing needs you right now. More after the next check.</p>
-        )}
-      </div>
+    <section aria-labelledby="gaps">
+      <ListHeading id="gaps" title="What competitors have that you don't" to={href("/seo/competitors")} more="Compare" />
+      <LoadError what="what competitors have">{page.error}</LoadError>
+      {g && (
+        <div className="rounded-xl border border-line bg-surface px-4 shadow-card sm:px-5">
+          {rows ? (
+            <ul className="divide-y divide-line">
+              {g.gaps.map((f) => (
+                <GapRow key={f.key} fact={f} of={g.competitors} open={open} />
+              ))}
+              {rivalServices && (
+                <TodoGap
+                  icon={<Briefcase size={16} />}
+                  label="Services their customers mention"
+                  line={`${(rivalServices.payload as { from: { name: string } }).from.name}'s customers mention ${plural(
+                    servicesAdded(rivalServices),
+                    "service",
+                    "services",
+                  )} your profile doesn't list.`}
+                  to={href(`/seo/plan?open=${rivalServices.id}`)}
+                  button="Open the to-do"
+                />
+              )}
+              {listings.length > 0 && (
+                <TodoGap
+                  icon={<Library size={16} />}
+                  label="Directories AI answers cite"
+                  line={`AI answers keep citing ${listings
+                    .map((s) => (s.payload as { domain: string }).domain)
+                    .slice(0, 3)
+                    .join(", ")}${listings.length > 3 ? ` and ${listings.length - 3} more` : ""}, and you're not listed there.`}
+                  to={listings.length === 1 ? href(`/seo/plan?open=${listings[0]!.id}`) : href("/seo/plan?from=listings")}
+                  button={listings.length === 1 ? "Open the to-do" : `See ${listings.length}`}
+                />
+              )}
+            </ul>
+          ) : (
+            <p className="py-3 text-[13.5px] text-muted">
+              {g.compared
+                ? g.competitors
+                  ? "None of the competitors ahead of you has more, from what their profiles show."
+                  : "No competitors ahead of you yet. They show up after the first checks."
+                : "Once your business is matched to its Google place, this compares it with the competitors ahead of you."}
+            </p>
+          )}
+        </div>
+      )}
     </section>
+  );
+}
+
+type Gap = GapsAcross["gaps"][number];
+
+/** How many services a list to tick would add. */
+const servicesAdded = (s: Todo) => {
+  const p = s.payload as { before: unknown[]; after: unknown[] };
+  return p.after.length - p.before.length;
+};
+
+/** One thing a competitor beats you on: who, theirs beside yours, and its to-do or what to do. */
+function GapRow({ fact, of, open }: { fact: Gap; of: number; open: Todo[] }) {
+  const href = useSeoHref();
+  const fix = fixFor(fact, open);
+  const more = fact.ahead - 1;
+  return (
+    <li className="flex items-start gap-3 py-3.5">
+      <FactIcon fact={fact} whose="them" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+          <div className="min-w-0">
+            <p className="text-[14px] font-medium">{fact.label}</p>
+            <p className="text-[12.5px] text-muted">
+              {fact.competitor.name}
+              {more > 0 && ` and ${more} more of your top ${of}`}
+              {!fact.scale && `: ${fact.them}. You: ${fact.you}.`}
+            </p>
+          </div>
+          {fix ? (
+            <ButtonLink size="sm" to={href(`/seo/plan?open=${fix.id}`)}>
+              Open the to-do
+            </ButtonLink>
+          ) : (
+            fact.key === "website" && (
+              <ButtonLink size="sm" variant="ghost" to={href("/seo/settings")}>
+                Add your website
+              </ButtonLink>
+            )
+          )}
+        </div>
+        <Pair fact={fact} />
+        {fact.key === "categories" && fact.missing.length > 0 && (
+          <p className="mt-1.5 text-[12.5px] text-muted">
+            They list {fact.missing.slice(0, 4).join(", ")}
+            {fact.missing.length > 4 ? ` and ${fact.missing.length - 4} more` : ""}.
+          </p>
+        )}
+        {!fix && <p className="mt-1.5 text-[12.5px] text-muted">{howTo(fact)}</p>}
+      </div>
+    </li>
+  );
+}
+
+/** A gap a play already turned into a to-do: what they have, and the way to it. */
+function TodoGap({ icon, label, line, to, button }: { icon: ReactNode; label: string; line: string; to: string; button: string }) {
+  return (
+    <li className="flex items-start gap-3 py-3.5">
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-check-rivals/15 text-check-rivals" aria-hidden>
+        {icon}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+        <div className="min-w-0">
+          <p className="text-[14px] font-medium">{label}</p>
+          <p className="text-[12.5px] text-muted">{line}</p>
+        </div>
+        <ButtonLink size="sm" to={to}>
+          {button}
+        </ButtonLink>
+      </div>
+    </li>
   );
 }
 

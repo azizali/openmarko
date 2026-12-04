@@ -1,11 +1,11 @@
 // Actions: the to-dos every play writes, as cards to act on. The To-do list (/seo/plan) lists them all
-// with filters; the dashboard lists the first few, a line each (`TodoRow`). Each card says what to do, why, which checks it should move and
+// grouped by play. Each card says what to do, why, which checks it should move and
 // where it came from, and is applied with its button right on the card. One done by hand (a listing, a site fix, links) is
 // marked done instead. An applied one stays in place saying so, with Undo, and is listed under Done from the next visit.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Check, ChevronRight, Copy } from "lucide-react";
-import { Badge, Button, ButtonLink, Card, Checkbox, StatusMark, Textarea, cn, fmt } from "../../components/ui";
+import { Badge, Button, Card, Checkbox, StatusMark, Textarea, cn, fmt } from "../../components/ui";
 import { Feedback, useFeedback, useToast } from "../../components/Feedback";
 import { fmtDate, messageOf } from "../../lib/api";
 import { seoApi, type Todo } from "./api";
@@ -147,62 +147,6 @@ export function ActionList({
       </Card>
     );
   return <div className="space-y-3">{shown.map((x) => card(x))}</div>;
-}
-
-/** The kinds whose title says all of the change, so a short list can apply one without opening it. */
-const appliedInPlace = new Set(["track_keyword", "track_question", "profile_change"]);
-
-/**
- * A to-do in one line, for a short list (the dashboard): its title and the one button that moves it on. One whose
- * title says the whole change is applied in place, and says so in a toast with Undo, since its row then leaves. One to
- * read first opens where that's done: reviews on Reviews, the rest on the To-do list with its details open.
- */
-export function TodoRow({ s, n, onChange }: { s: Todo; n: number; onChange: () => Promise<void> }) {
-  const { orgId, location, can } = useSeo();
-  const href = useSeoHref();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const k = kindOf(s);
-  const one = seoApi(orgId).todos({ todoId: s.id });
-  const inPlace = appliedInPlace.has(s.kind) && !choicesOf(s) && can(k.needs) && !(s.needsProfile && !location.profileLinked);
-
-  const undo = async () => {
-    const r = await one.undo.post();
-    if (r.error) return toast.error(messageOf(r.error), "Could not undo");
-    announceCountsChanged();
-    await onChange();
-  };
-  const apply = async () => {
-    setBusy(true);
-    const r = await one.apply.post({});
-    setBusy(false);
-    if (r.error) return toast.error(messageOf(r.error), "Could not apply");
-    announceCountsChanged();
-    toast.success(k.done, s.title, { label: "Undo", run: () => void undo() });
-    await onChange();
-  };
-  const elsewhere =
-    s.kind === "review_replies"
-      ? { to: href("/seo/reviews"), label: "Open reviews" }
-      : {
-          to: href(`/seo/plan?open=${s.id}`),
-          label: s.kind === "post" ? "Review the post" : choicesOf(s) ? "Choose" : s.byHand ? "See steps" : "Open",
-        };
-  return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-      <Numbered n={n} />
-      <span className="min-w-0 flex-1 basis-56 text-[14px] text-balance">{s.title}</span>
-      {inPlace ? (
-        <Button size="sm" onClick={() => void apply()} disabled={busy}>
-          {k.action}
-        </Button>
-      ) : (
-        <ButtonLink size="sm" to={elsewhere.to}>
-          {elsewhere.label}
-        </ButtonLink>
-      )}
-    </li>
-  );
 }
 
 /**
@@ -667,7 +611,10 @@ export function Snippet({ label, text }: { label: string; text: string }) {
   );
 }
 
-/** What was done, each with what can be confirmed of it (confirmed.tsx) and Undo. `title` names the list (the To-do list's "Done (3)"); `empty` stands in for an empty one. */
+/** How many done to-dos a list shows before "Show all": the newest, the ones Undo is most likely wanted for. */
+const DONE_SHOWN = 8;
+
+/** What was done, newest first, each with what can be confirmed of it (confirmed.tsx) and Undo; past DONE_SHOWN, the rest behind "Show all". `title` names the list (the To-do list's "Done (3)"); `empty` stands in for an empty one. */
 export function DoneList({
   done,
   onChange,
@@ -684,6 +631,8 @@ export function DoneList({
   const { orgId, can } = useSeo();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  const shown = all ? done : done.slice(0, DONE_SHOWN);
   const undo = async (s: Todo) => {
     setBusy(s.id);
     const r = await seoApi(orgId).todos({ todoId: s.id }).undo.post();
@@ -700,7 +649,7 @@ export function DoneList({
         <div className="rounded-xl border border-line bg-surface px-4 py-3 text-[13px] text-muted shadow-card">{empty}</div>
       ) : (
         <ul className="divide-y divide-line rounded-xl border border-line bg-surface shadow-card">
-          {done.map((s) => (
+          {shown.map((s) => (
             <li key={s.id} className="flex items-start gap-3 px-4 py-3">
               <StatusMark tone="good" kind="check" className="mt-0.5" />
               <div className="min-w-0 flex-1">
@@ -717,6 +666,16 @@ export function DoneList({
             </li>
           ))}
         </ul>
+      )}
+      {done.length > DONE_SHOWN && (
+        <button
+          type="button"
+          onClick={() => setAll((x) => !x)}
+          aria-expanded={all}
+          className="mt-2 text-[13px] text-muted underline-offset-2 hover:text-fg hover:underline"
+        >
+          {all ? "Show fewer" : `Show all ${done.length}`}
+        </button>
       )}
     </div>
   );
