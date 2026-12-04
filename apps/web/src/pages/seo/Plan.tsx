@@ -10,7 +10,8 @@
 // beside the list, once there is some, what was done, with Undo; under it, what Auto-apply does, in a line. Titles sit
 // above their cards (ADR 0041).
 import { Link, useSearchParams } from "react-router";
-import { Segmented } from "../../components/ui";
+import type { ReactNode } from "react";
+import { Card, Segmented } from "../../components/ui";
 import { LoadError } from "../../components/Feedback";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, seoApi, type Todo } from "./api";
@@ -68,6 +69,21 @@ export default function Plan() {
   const shown = fromHere.filter((s) => helps === "all" || s.helpsAll.includes(helps));
   const count = (h: Helps) => fromHere.filter((s) => s.helpsAll.includes(h)).length;
   const reload = async () => void (await plan.reload());
+  // Both views say the same when nothing shows, with the way back when it's the filter.
+  const empty = (
+    <>
+      <p className="text-[14px] font-medium">{open.length ? "Nothing here with this filter" : "Nothing left to do"}</p>
+      <p className="mt-1 text-[13px] text-muted">
+        {open.length ? (
+          <button type="button" onClick={() => clear("helps", "from")} className="text-fg underline underline-offset-2">
+            Show every to-do
+          </button>
+        ) : (
+          "New ones come after each check and site audit."
+        )}
+      </p>
+    </>
+  );
 
   return (
     <>
@@ -131,28 +147,9 @@ export default function Plan() {
               )}
             </div>
             {view === "plays" && playList.data ? (
-              <ByPlay todos={shown} plays={playList.data} openId={params.get("open")} onChange={reload} />
+              <ByPlay todos={shown} plays={playList.data} openId={params.get("open")} onChange={reload} empty={empty} />
             ) : (
-              <ActionList
-                variant="list"
-                open={shown}
-                openId={params.get("open")}
-                onChange={reload}
-                empty={
-                  <>
-                    <p className="text-[14px] font-medium">{open.length ? "Nothing here with this filter" : "Nothing left to do"}</p>
-                    <p className="mt-1 text-[13px] text-muted">
-                      {open.length ? (
-                        <button type="button" onClick={() => clear("helps", "from")} className="text-fg underline underline-offset-2">
-                          Show every to-do
-                        </button>
-                      ) : (
-                        "New ones come after each check and site audit."
-                      )}
-                    </p>
-                  </>
-                }
-              />
+              <ActionList variant="list" open={shown} openId={params.get("open")} onChange={reload} empty={empty} />
             )}
             <AutoApplyLine />
           </section>
@@ -178,11 +175,13 @@ function ByPlay({
   plays,
   openId,
   onChange,
+  empty,
 }: {
   todos: Todo[];
   plays: PlayName[];
   openId: string | null;
   onChange: () => Promise<void>;
+  empty: ReactNode;
 }) {
   // Most useful first here too: a play sits where its best to-do sits in the ranked list.
   const groups = plays
@@ -190,12 +189,7 @@ function ByPlay({
     .filter((g) => g.todos.length > 0)
     .sort((a, b) => a.at - b.at);
   const loose = todos.filter((t) => !plays.some((p) => p.id === t.play));
-  if (!groups.length && !loose.length)
-    return (
-      <p className="rounded-xl border border-line bg-surface px-4 py-3 text-[13.5px] text-muted shadow-card">
-        Nothing to do here right now.
-      </p>
-    );
+  if (!groups.length && !loose.length) return <Card className="text-center">{empty}</Card>;
   return (
     <div className="space-y-7">
       {groups.map(({ p, todos: mine }) => (

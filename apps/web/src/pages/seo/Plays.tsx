@@ -32,18 +32,23 @@ const needsLine: Record<NonNullable<Play["blocked"]>, { text: string; to: string
   site_audit: { text: "Needs a site audit first.", to: "/seo/site-audit", button: "Run a site audit" },
 };
 
-/** Who makes a play's change: on its own (Auto-apply on), one click, you tick what applies, or you, on your website. */
-type Mode = "auto" | "click" | "pick" | "you";
+/**
+ * Who makes a play's change: on its own (Auto-apply on), one click, you tick what applies, or you, on your website.
+ * Replies are only partly on their own: Auto-apply posts those to 4 and 5 star reviews, the rest wait (ADR 0043).
+ */
+type Mode = "auto" | "replies" | "click" | "pick" | "you";
 
 function modeOf(play: Play, levels: Levels): Mode | null {
   if (play.applies === "website") return "you";
   if (play.applies === "none") return null;
   if (play.picks) return "pick";
-  return play.auto && levels[play.auto] === "on" ? "auto" : "click";
+  if (!play.auto || levels[play.auto] !== "on") return "click";
+  return play.auto === "seo.reply" ? "replies" : "auto";
 }
 
 const modeLabel: Record<Mode, { text: string; dot: string }> = {
   auto: { text: "Runs on its own", dot: "bg-good" },
+  replies: { text: "Replies to 4 and 5 star reviews on its own; the rest wait for you", dot: "bg-good" },
   click: { text: "One click", dot: "bg-accent" },
   pick: { text: "You tick what applies, we send it to Google", dot: "bg-accent" },
   you: { text: "You add it to your site", dot: "bg-subtle" },
