@@ -26,7 +26,7 @@ row, grouped by what people come to do (ADR 0041):
 - **Rankings**, where you stand and who beats you: **Google Maps**, **Google search**, **AI answers**, **Competitors**.
 - **Search settings** sits at the foot, beside Settings.
 
-Built from the mock at `apps/mock/src/pages/seo`.
+Built from the first mock (`apps/mock/src/pages/seo`, now on the branch `archive/mock-v1`); the current proposal is the Search rethink in `apps/mock/src/next`.
 
 ## Who uses it
 
