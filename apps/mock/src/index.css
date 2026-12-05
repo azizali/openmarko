@@ -11,8 +11,8 @@
   --border: #e4e4e7;
   --border-strong: #d4d4d8;
   --text: #09090b;
-  --muted: #71717a;
-  --subtle: #9a9aa3;
+  --muted: #5c5c66;
+  --subtle: #6d6d78;
   --ink: #09090b;
   --on-ink: #fafafa;
   --accent: #db2777;
@@ -62,7 +62,7 @@
   --border-strong: #3f3f46;
   --text: #fafafa;
   --muted: #a1a1aa;
-  --subtle: #71717a;
+  --subtle: #8b8b95;
   --ink: #fafafa;
   --on-ink: #09090b;
   --accent: #fe7bcd;
@@ -114,7 +114,8 @@
   --color-info-soft: var(--info-soft);
   --font-sans: "Roboto Flex", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Frank Ruhl Libre", ui-serif, Georgia, serif;
-  --shadow-float: 0 24px 64px -16px rgb(0 0 0 / 0.14), 0 4px 12px rgb(0 0 0 / 0.04);
+  --shadow-float:
+    0 24px 64px -16px rgb(0 0 0 / 0.14), 0 4px 12px rgb(0 0 0 / 0.04);
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.03);
 }
 
@@ -147,6 +148,34 @@ h3,
   outline: 2px solid var(--ring);
   outline-offset: 2px;
   border-radius: 4px;
+}
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+/* The page: faint graph paper that fades out down the page. */
+.paper {
+  background-image:
+    linear-gradient(to bottom, transparent, var(--bg) 420px),
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    24px 24px,
+    24px 24px;
+  background-attachment: local;
+}
+/* The step a play is on right now. */
+@keyframes step-live {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ink) 28%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+.step-live {
+  animation: step-live 1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 button {
   cursor: pointer;
@@ -187,5 +216,8 @@ button:disabled {
   *::after {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
+  }
+  .step-live {
+    animation: none;
   }
 }
