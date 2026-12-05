@@ -2,9 +2,15 @@ import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { Check, ChevronRight, Globe, Phone, Star } from "lucide-react";
 import { cn } from "../components/ui";
-import { approvals, business, playbookById, type Approval } from "./data";
+import {
+  approvals,
+  business,
+  playbookById,
+  whatIs,
+  type Approval,
+} from "./data";
 import { set, stateOf, useStore, type ApprovalState } from "./store";
-import { Button, Card, CardTitle, Page, StepList } from "./ui";
+import { Button, Card, CardTitle, KindTag, Page, StepList } from "./ui";
 
 const mark = (id: string, v: ApprovalState) =>
   set((s) => ({ approvals: { ...s.approvals, [id]: v } }));
@@ -33,13 +39,18 @@ export function ApproveList() {
                 className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-5"
               >
                 <div className="min-w-0 flex-1">
+                  <KindTag kind={whatIs(a).kind} />
                   <Link
                     to={`/approve/${a.id}`}
-                    className="text-[15px] font-medium hover:underline hover:underline-offset-4"
+                    className="mt-1.5 block text-[15px] font-medium hover:underline hover:underline-offset-4"
                   >
                     {a.title}
                   </Link>
-                  <p className="mt-1 max-w-[42rem] text-[13.5px] text-muted">
+                  <p className="mt-0.5 text-[13px] break-words text-muted">
+                    {whatIs(a).where}
+                  </p>
+                  <p className="mt-2 max-w-[42rem] text-[13.5px]">
+                    <span className="text-muted">Why: </span>
                     {a.why}
                   </p>
                   <p className="mt-1.5 text-[12.5px] text-muted">
@@ -137,6 +148,12 @@ export function ApproveOne() {
     <Page
       wide
       title={a.title}
+      sub={
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <KindTag kind={whatIs(a).kind} />
+          {whatIs(a).where}
+        </span>
+      }
       back={{ to: "/activity/todo", label: "To approve" }}
     >
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">

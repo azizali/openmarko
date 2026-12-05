@@ -247,3 +247,31 @@ export const pieces: Piece[] = [
 
 export const keyName = (path?: string) =>
   [...keyPages, ...keySuggestions].find((k) => k.path === path)?.name;
+
+/** The mock's "today". */
+export const TODAY = "2026-12-04";
+
+/** The day each piece went out, or is due, for the calendar (year-month-day). */
+export const dates: Record<string, string> = {
+  "heat-pump-repair": "2026-12-04",
+  "furnace-cost": "2026-12-03",
+  lakewood: "2026-12-02",
+  up: "2026-12-05",
+  "worth-it": "2026-12-05",
+  offer: "2026-12-08",
+  ac: "2026-12-07",
+  puyallup: "2026-12-10",
+  "same-day": "2026-12-01",
+  duct: "2026-11-23",
+  "cold-air": "2026-11-18",
+  "north-end": "2026-11-17",
+  rebates: "2026-11-04",
+  "heat-pump": "2026-10-26",
+  "ducts-often": "2026-10-20",
+  replace: "2026-10-06",
+  furnace: "2026-09-28",
+  "furnace-install": "2026-09-01",
+};
+
+/** Where an owner's own post can go. */
+export const platforms = ["Google profile", "Facebook", "Instagram"] as const;

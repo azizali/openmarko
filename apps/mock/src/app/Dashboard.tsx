@@ -7,6 +7,7 @@ import {
   metrics,
   standing,
   weeks,
+  whatIs,
   workDone,
   type MetricId,
 } from "./data";
@@ -94,8 +95,13 @@ export default function Dashboard() {
                     to={`/approve/${a.id}`}
                     className="group flex items-center gap-3 px-5 py-3 transition-colors duration-150 hover:bg-hover"
                   >
-                    <span className="min-w-0 flex-1 truncate font-medium">
-                      {a.title}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">
+                        {a.title}
+                      </span>
+                      <span className="block truncate text-[12.5px] text-muted">
+                        {whatIs(a).kind}
+                      </span>
                     </span>
                     <ChevronRight
                       size={16}

@@ -537,6 +537,31 @@ export type Approval =
     })
   | (Base & { kind: "text"; before: string; after: string });
 
+/** What a draft is, in plain words: the kind of thing, and where it will appear. */
+export function whatIs(a: Approval): { kind: string; where: string } {
+  switch (a.kind) {
+    case "page":
+      return { kind: "Website page", where: `A new page on ${a.url}` };
+    case "article":
+      return { kind: "Blog article", where: `A new article on ${a.url}` };
+    case "categories":
+      return {
+        kind: "Google profile",
+        where: "A change to your Google Business Profile",
+      };
+    case "text":
+      return {
+        kind: "Google profile",
+        where: "A new description on your Google Business Profile",
+      };
+    case "reply":
+      return {
+        kind: "Review reply",
+        where: "A reply under a customer's review on Google",
+      };
+  }
+}
+
 export const approvals: Approval[] = [
   {
     id: "heat-pump-repair",
@@ -1004,7 +1029,7 @@ export const standing = [
     id: "maps",
     label: "Google Maps",
     value: "40%",
-    of: "of your area sees you in the top 3",
+    of: "of the area around you shows you in the first 3 on Google Maps",
     was: "33% a month ago",
     color: "var(--check-maps)",
     bars: [22, 22, 24, 25, 25, 27, 28, 29, 31, 33, 36, 40],

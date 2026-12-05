@@ -16,22 +16,30 @@ import {
 } from "./pieces";
 import { set, stateOf, useStore } from "./store";
 import { Button, Card, CardTitle, Page, PageTabs } from "./ui";
+import Calendar from "./Calendar";
 
 // Content: everything written for the business in one list (service pages, area pages, blog posts, social posts),
 // and the key pages each piece links to.
 export default function Content() {
   const { tab } = useParams();
-  if (tab !== "all" && tab !== "key-pages")
-    return <Navigate replace to="/content/all" />;
+  if (tab !== "calendar" && tab !== "all" && tab !== "key-pages")
+    return <Navigate replace to="/content/calendar" />;
   return (
     <Page title="Content">
       <PageTabs
         tabs={[
+          { to: "/content/calendar", label: "Calendar" },
           { to: "/content/all", label: "Everything written" },
           { to: "/content/key-pages", label: "Key pages" },
         ]}
       />
-      {tab === "all" ? <All /> : <KeyPages />}
+      {tab === "calendar" ? (
+        <Calendar />
+      ) : tab === "all" ? (
+        <All />
+      ) : (
+        <KeyPages />
+      )}
     </Page>
   );
 }
@@ -52,6 +60,18 @@ function All() {
 
   // A piece that got its yes is out; one the owner asked for is being written.
   const list: Piece[] = [
+    ...s.posts.map((p): Piece => ({
+      id: p.id,
+      type: "social",
+      title: p.text,
+      state: "planned",
+      when: new Date(`${p.date}T12:00:00Z`).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      }),
+      on: p.on.join(", "),
+    })),
     ...s.asked.map((a, i): Piece => ({
       id: `asked-${i}`,
       type: a.type as PieceType,
@@ -126,7 +146,7 @@ function All() {
                   <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
                     {pieceTypes.find((t) => t.id === p.type)!.one}
                     {p.on &&
-                      ` · ${p.on}${s.connected.fb ? ", Facebook, Instagram" : ""}`}
+                      ` · ${p.on}${s.connected.fb && !p.id.startsWith("post-") ? ", Facebook, Instagram" : ""}`}
                     {keyName(p.key) && (
                       <>
                         <ArrowRight size={12} aria-hidden />
@@ -225,8 +245,9 @@ function KeyPages() {
   return (
     <div className="space-y-4">
       <p className="max-w-[65ch] text-muted">
-        The pages you most want customers to land on. Everything that's written
-        links to one of them, which is how Google learns they matter most.
+        A key page is one of the few pages on your website that matters most for
+        bringing in calls, like “Furnace repair”. Each blog article and town
+        page links to one, which tells Google those pages matter most.
       </p>
 
       <Card>

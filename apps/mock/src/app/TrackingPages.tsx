@@ -32,7 +32,7 @@ import {
   type MapsKeyword,
   type Pack,
 } from "./tracked";
-import { Button, Card, CardTitle, Page, PageTabs } from "./ui";
+import { Button, Card, CardTitle, Page, PageTabs, Term } from "./ui";
 
 const tabs = [
   { to: "/tracking/maps", label: "Google Maps" },
@@ -160,11 +160,24 @@ function Maps() {
   const rows = mapsKeywords.filter((k) => !s.untracked.includes(k.id));
   return (
     <Frame>
+      <p className="mb-4 max-w-[65ch] text-muted">
+        Each search is checked from 49 spots around your business. The dots show
+        where you come up in the first 3 on Google Maps. “Searches a month” is
+        how many times people look it up on Google near you.
+      </p>
       <Card>
         <div className="hidden grid-cols-[minmax(0,1.3fr)_110px_minmax(0,1fr)_32px] gap-5 border-b border-line px-5 py-2 text-[12.5px] font-medium text-muted md:grid">
-          <span>Keyword, searched from 49 spots around you</span>
-          <span>In the top 3</span>
-          <span>Map pack at your door</span>
+          <span>What people search for</span>
+          <span>
+            <Term means="The share of the 49 spots around your business where you are one of the first 3 businesses Google Maps shows for this search.">
+              In the top 3
+            </Term>
+          </span>
+          <span>
+            <Term means="The 3 businesses Google Maps lists first when someone standing at your door searches this.">
+              Map pack at your door
+            </Term>
+          </span>
         </div>
         <ul className="divide-y divide-line">
           {rows.map((k) => {
@@ -184,7 +197,7 @@ function Maps() {
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{k.q}</span>
                     <span className="num text-[13px] text-muted">
-                      {k.vol.toLocaleString("en-US")} a month
+                      {k.vol.toLocaleString("en-US")} searches a month
                     </span>
                   </span>
                 </Link>
@@ -443,7 +456,7 @@ function Search() {
                 <span className="min-w-0">
                   <span className="font-medium">{k.q}</span>
                   <span className="num block text-[13px] text-muted">
-                    {k.vol.toLocaleString("en-US")} a month
+                    {k.vol.toLocaleString("en-US")} searches a month
                     {k.shows && ` · ${k.shows}`}
                   </span>
                 </span>

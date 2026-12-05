@@ -1,4 +1,9 @@
-import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import {
+  useId,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { Link, NavLink } from "react-router";
 import {
   ArrowDown,
@@ -7,6 +12,7 @@ import {
   Check,
   ChevronLeft,
   Hand,
+  FileText,
   ListChecks,
   PenLine,
   Scale,
@@ -674,6 +680,59 @@ export function Stars({ n, size = 14 }: { n: number; size?: number }) {
           aria-hidden
         />
       ))}
+    </span>
+  );
+}
+
+// ---------- Words that need a plain meaning ----------
+
+/**
+ * A word an owner may not know, with what it means in one sentence. Tap or hover to read it; it works on a phone
+ * because it is a button, not a hover tooltip.
+ */
+export function Term({
+  children,
+  means,
+}: {
+  children: ReactNode;
+  means: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <span
+      className="relative inline-block"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-describedby={open ? id : undefined}
+        onClick={() => setOpen(!open)}
+        onBlur={() => setOpen(false)}
+        className="cursor-help underline decoration-line-strong decoration-dotted underline-offset-4"
+      >
+        {children}
+      </button>
+      {open && (
+        <span
+          id={id}
+          role="tooltip"
+          className="absolute top-full left-0 z-30 mt-2 w-64 rounded-lg border border-line bg-surface px-3 py-2 text-left text-[13px] font-normal text-fg shadow-float"
+        >
+          {means}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** What kind of thing a draft is: a website page, a blog article, a Google profile change, a review reply. */
+export function KindTag({ kind }: { kind: string }) {
+  return (
+    <span className="inline-flex h-5 items-center rounded-full bg-hover px-2 text-[12px] font-medium whitespace-nowrap text-muted">
+      {kind}
     </span>
   );
 }

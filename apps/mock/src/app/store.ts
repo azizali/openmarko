@@ -27,6 +27,8 @@ type State = {
   /** Content: pieces the owner asked for, and pages made key pages. */
   asked: { type: string; title: string }[];
   keyPages: string[];
+  /** Content: posts the owner wrote, to go out on a day on the platforms ticked. */
+  posts: { id: string; text: string; on: string[]; date: string }[];
 };
 
 const KEY = "mock-owner-app";
@@ -48,6 +50,7 @@ const fresh = (): State => ({
   clients: [],
   asked: [],
   keyPages: [],
+  posts: [],
 });
 
 function load(): State {
