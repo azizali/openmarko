@@ -17,8 +17,8 @@ OWN-WORLD: The Drafting Table from apps/web/DESIGN.md, unchanged: ink on graph p
 
 STORY: Calls went up; here is what was done on the days marked; three things need a yes; more is running now.
 
-FIRST VIEWPORT: Sidebar of six plain rows (Home, To approve with a count, Activity, Plays, Results, Your business). Home: left two thirds a sentence of calls from Google over a weekly line with numbered marks where work went out; right third the approvals with Publish buttons. Below, the play running now as a step trail.
+FIRST VIEWPORT: Sidebar of six plain rows (Home, To approve with a count, Activity, Playbooks, Results, Your business). Home: left two thirds a sentence of calls from Google over a weekly line with numbered marks where work went out; right third the approvals with Publish buttons. Below, the playbook running now as a step trail.
 
-FORM: Structure pinned by the user's brief (plays as recipes of steps, approvals with Publish, a log, graphs). Signature move: the step trail, a play's recipe drawn as connected steps, shown wherever work appears. seed: none (no roll; the brief pinned the structure)
+FORM: Structure pinned by the user's brief (playbooks as recipes of steps, approvals with Publish, a log, graphs). Signature move: the step trail, a playbook's recipe drawn as connected steps, shown wherever work appears. seed: none (no roll; the brief pinned the structure)
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

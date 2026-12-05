@@ -29,8 +29,8 @@ export const facts = {
   ],
 };
 
-// ---------- Plays ----------
-// A play is a recipe: steps stored as data. `verb` is what kind of step it is; a step with `branch` runs only when
+// ---------- Playbooks ----------
+// A playbook is a recipe: steps stored as data. `verb` is what kind of step it is; a step with `branch` runs only when
 // the check before it found something.
 
 export type Verb =
@@ -40,7 +40,7 @@ export type Mode = "auto" | "ask" | "off";
 export type Group =
   "Website" | "Google profile" | "Reviews" | "Listings" | "Watching";
 
-export type Play = {
+export type Playbook = {
   id: string;
   group: Group;
   title: string;
@@ -66,7 +66,7 @@ const s = (verb: Verb, text: string, branch?: boolean): Step => ({
   branch,
 });
 
-export const plays: Play[] = [
+export const playbooks: Playbook[] = [
   {
     id: "service-pages",
     group: "Website",
@@ -435,7 +435,7 @@ export const plays: Play[] = [
     id: "competitor-watch",
     group: "Watching",
     title: "Watch your competitors",
-    what: "Notices when a competitor adds a page, a category or a burst of reviews, and starts the play that answers it.",
+    what: "Notices when a competitor adds a page, a category or a burst of reviews, and starts the playbook that answers it.",
     every: "Every day",
     mode: "auto",
     last: "Sound Comfort added a heat pump page, today",
@@ -444,14 +444,14 @@ export const plays: Play[] = [
     steps: [
       s("look", "Read your 4 competitors' profiles and websites"),
       s("compare", "What changed since yesterday?"),
-      s("look", "Start the play that answers it", true),
+      s("look", "Start the playbook that answers it", true),
     ],
   },
   {
     id: "rank-drop",
     group: "Watching",
     title: "Catch a drop early",
-    what: "When a search you rank for slips, finds out why and starts the play that fixes it.",
+    what: "When a search you rank for slips, finds out why and starts the playbook that fixes it.",
     every: "After every check",
     mode: "auto",
     needs: "Search Console",
@@ -465,7 +465,7 @@ export const plays: Play[] = [
         "What changed: your page, a competitor's, or Google's results?",
         true,
       ),
-      s("look", "Start the play that fixes it", true),
+      s("look", "Start the playbook that fixes it", true),
     ],
   },
 ];
@@ -477,10 +477,10 @@ export const groups: Group[] = [
   "Listings",
   "Watching",
 ];
-export const playById = (id: string) => plays.find((p) => p.id === id)!;
+export const playbookById = (id: string) => playbooks.find((p) => p.id === id)!;
 
 /** The recipe as it is stored. */
-export function recipe(p: Play) {
+export function recipe(p: Playbook) {
   const steps: unknown[] = [];
   let branch: unknown[] | null = null;
   for (const st of p.steps) {
@@ -510,7 +510,7 @@ export type Evidence = { label: string; value: string };
 
 type Base = {
   id: string;
-  play: string;
+  playbook: string;
   title: string;
   /** Why this, in one sentence an owner can repeat. */
   why: string;
@@ -541,7 +541,7 @@ export const approvals: Approval[] = [
   {
     id: "heat-pump-repair",
     kind: "page",
-    play: "service-pages",
+    playbook: "service-pages",
     title: "Heat pump repair in Tacoma",
     why: "880 people a month search for heat pump repair near you, and you have no page for it. Sound Comfort added one this morning.",
     evidence: [
@@ -577,7 +577,7 @@ export const approvals: Approval[] = [
   {
     id: "categories",
     kind: "categories",
-    play: "categories",
+    playbook: "categories",
     title: "Add 2 categories to your Google profile",
     why: "The three businesses ahead of you on the map list these, and you offer both services. Google shows a business only for the categories it lists.",
     evidence: [
@@ -602,7 +602,7 @@ export const approvals: Approval[] = [
   {
     id: "furnace-cost",
     kind: "article",
-    play: "answer-articles",
+    playbook: "answer-articles",
     title: "How much does a new furnace cost in Tacoma?",
     why: "Google shows this question under 6 of your searches, and ChatGPT answers it by quoting a national site. No local business answers it yet.",
     evidence: [
@@ -637,7 +637,7 @@ export const approvals: Approval[] = [
   {
     id: "lakewood",
     kind: "page",
-    play: "area-pages",
+    playbook: "area-pages",
     title: "Furnace repair in Lakewood",
     why: "You serve Lakewood, but your website never mentions it. On the map you show in only 2 of 9 spots there.",
     evidence: [
@@ -664,7 +664,7 @@ export const approvals: Approval[] = [
   {
     id: "reply-2-star",
     kind: "reply",
-    play: "review-replies",
+    playbook: "review-replies",
     title: "Reply to a 2 star review",
     why: "Replies to low ratings always wait for you. A calm reply within a day matters more to the next customer than the rating does.",
     evidence: [
@@ -686,7 +686,7 @@ export const approvals: Approval[] = [
   {
     id: "description",
     kind: "text",
-    play: "description",
+    playbook: "description",
     title: "A new description for your Google profile",
     why: "Your description doesn't mention heat pumps or three of the towns you serve. Google reads it to decide what to show you for.",
     evidence: [
@@ -708,13 +708,13 @@ export const approvals: Approval[] = [
 export type Outcome = "changed" | "waiting" | "checked";
 export type Run = {
   id: string;
-  play: string;
+  playbook: string;
   day: string;
   time: string;
   /** What came of it, in a sentence. */
   result: string;
   outcome: Outcome;
-  /** What each step found. Same order as the play's steps; shorter when the run stopped early. */
+  /** What each step found. Same order as the playbook's steps; shorter when the run stopped early. */
   found: string[];
   approval?: string;
   /** Its number on the charts, when it changed something customers can see. */
@@ -724,7 +724,7 @@ export type Run = {
 export const runs: Run[] = [
   {
     id: "r1",
-    play: "review-replies",
+    playbook: "review-replies",
     day: "Today",
     time: "9:40 am",
     result: "Wrote a reply to Marcus T.'s 2 star review. It waits for you.",
@@ -738,7 +738,7 @@ export const runs: Run[] = [
   },
   {
     id: "r2",
-    play: "review-replies",
+    playbook: "review-replies",
     day: "Today",
     time: "8:15 am",
     result: "Replied to 2 new 5 star reviews.",
@@ -752,7 +752,7 @@ export const runs: Run[] = [
   },
   {
     id: "r3",
-    play: "service-pages",
+    playbook: "service-pages",
     day: "Today",
     time: "6:12 am",
     result: "Wrote “Heat pump repair in Tacoma”. It waits for you.",
@@ -767,7 +767,7 @@ export const runs: Run[] = [
   },
   {
     id: "r5",
-    play: "categories",
+    playbook: "categories",
     day: "Today",
     time: "6:04 am",
     result: "Found 2 categories to add. They wait for you.",
@@ -781,7 +781,7 @@ export const runs: Run[] = [
   },
   {
     id: "r4",
-    play: "competitor-watch",
+    playbook: "competitor-watch",
     day: "Today",
     time: "6:02 am",
     result:
@@ -795,7 +795,7 @@ export const runs: Run[] = [
   },
   {
     id: "r6",
-    play: "answer-articles",
+    playbook: "answer-articles",
     day: "Yesterday",
     time: "6:20 am",
     result:
@@ -811,7 +811,7 @@ export const runs: Run[] = [
   },
   {
     id: "r8",
-    play: "track-questions",
+    playbook: "track-questions",
     day: "Yesterday",
     time: "5:50 am",
     result: "4 of 10 AI answers name you, 1 more than last week.",
@@ -823,7 +823,7 @@ export const runs: Run[] = [
   },
   {
     id: "r7",
-    play: "track-searches",
+    playbook: "track-searches",
     day: "Yesterday",
     time: "5:30 am",
     result: "Checked 42 searches. 5 moved up, 1 moved down.",
@@ -835,7 +835,7 @@ export const runs: Run[] = [
   },
   {
     id: "r9",
-    play: "google-posts",
+    playbook: "google-posts",
     day: "Wed, Dec 2",
     time: "10:00 am",
     result: "Posted “Furnace tune-up, $89 through December”.",
@@ -849,7 +849,7 @@ export const runs: Run[] = [
   },
   {
     id: "r11",
-    play: "internal-links",
+    playbook: "internal-links",
     day: "Wed, Dec 2",
     time: "8:05 am",
     result: "Added 4 links to the new duct cleaning page.",
@@ -862,7 +862,7 @@ export const runs: Run[] = [
   },
   {
     id: "r10",
-    play: "service-pages",
+    playbook: "service-pages",
     day: "Wed, Dec 2",
     time: "8:02 am",
     result: "Published “Duct cleaning in Tacoma” after your yes.",
@@ -879,7 +879,7 @@ export const runs: Run[] = [
   },
   {
     id: "r12",
-    play: "fix-website",
+    playbook: "fix-website",
     day: "Tue, Dec 1",
     time: "3:00 am",
     result: "Fixed 3 page titles and 1 broken link.",
@@ -892,7 +892,7 @@ export const runs: Run[] = [
   },
   {
     id: "r13",
-    play: "profile-services",
+    playbook: "profile-services",
     day: "Sun, Nov 29",
     time: "6:00 am",
     result:
@@ -912,14 +912,14 @@ export const runs: Run[] = [
 export const upNext = [
   {
     when: "Tonight",
-    play: "track-searches",
+    playbook: "track-searches",
     what: "Check 42 searches on the map",
   },
-  { when: "Tomorrow", play: "competitor-watch", what: "Read 4 competitors" },
-  { when: "Sun", play: "fix-website", what: "Crawl 38 pages" },
+  { when: "Tomorrow", playbook: "competitor-watch", what: "Read 4 competitors" },
+  { when: "Sun", playbook: "fix-website", what: "Crawl 38 pages" },
   {
     when: "Mon",
-    play: "service-pages",
+    playbook: "service-pages",
     what: "Duct cleaning is done; 1 service left without a page",
   },
 ];
@@ -1110,6 +1110,12 @@ export const connections = [
     id: "gsc",
     name: "Google Search Console",
     gives: "Shows which searches bring clicks, so a drop is caught early.",
+    on: false,
+  },
+  {
+    id: "fb",
+    name: "Facebook and Instagram",
+    gives: "The weekly post goes out there too.",
     on: false,
   },
 ] as const;

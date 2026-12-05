@@ -21,7 +21,7 @@ import {
   type MetricId,
   type Mode,
   type Outcome,
-  type Play,
+  type Playbook,
   type Step,
   type Verb,
 } from "./data";
@@ -132,7 +132,7 @@ export function Page({
   );
 }
 
-// ---------- Steps: a play's recipe, drawn ----------
+// ---------- Steps: a playbook's recipe, drawn ----------
 
 export const verbs: Record<Verb, { icon: LucideIcon; label: string }> = {
   look: { icon: Search, label: "Looks" },
@@ -334,21 +334,21 @@ export const modeLabel: Record<Mode, string> = {
   off: "Off",
 };
 
-/** How a play acts: on its own, after a yes, or not at all. Work that is the owner's can't be done on its own. */
+/** How a playbook acts: on its own, after a yes, or not at all. Work that is the owner's can't be done on its own. */
 export function ModeSwitch({
-  play,
+  playbook,
   value,
   onChange,
 }: {
-  play: Play;
+  playbook: Playbook;
   value: Mode;
   onChange: (m: Mode) => void;
 }) {
-  const modes: Mode[] = play.byHand ? ["ask", "off"] : ["auto", "ask", "off"];
+  const modes: Mode[] = playbook.byHand ? ["ask", "off"] : ["auto", "ask", "off"];
   return (
     <div
       role="radiogroup"
-      aria-label={`${play.title}: how it acts`}
+      aria-label={`${playbook.title}: how it acts`}
       className="inline-flex w-fit shrink-0 rounded-lg bg-hover p-0.5"
     >
       {modes.map((m) => (
@@ -364,7 +364,7 @@ export function ModeSwitch({
               : "text-muted hover:text-fg",
           )}
         >
-          {m === "ask" && play.byHand ? "Tell me" : modeLabel[m]}
+          {m === "ask" && playbook.byHand ? "Tell me" : modeLabel[m]}
         </button>
       ))}
     </div>

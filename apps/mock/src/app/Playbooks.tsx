@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { Braces, ChevronRight } from "lucide-react";
-import { groups, plays, recipe, runs, type Mode, type Play } from "./data";
+import { groups, playbooks, recipe, runs, type Mode, type Playbook } from "./data";
 import { set, useStore } from "./store";
 import {
   Card,
@@ -16,21 +16,22 @@ import {
 const setMode = (id: string, m: Mode) =>
   set((s) => ({ modes: { ...s.modes, [id]: m } }));
 
-export function PlayList() {
+/** Settings → Playbooks: every playbook, and how each one acts. */
+export function PlaybookList() {
   const { modes } = useStore();
-  const count = (m: Mode) => plays.filter((p) => modes[p.id] === m).length;
+  const count = (m: Mode) => playbooks.filter((p) => modes[p.id] === m).length;
 
   return (
-    <Page
-      title="Plays"
-      sub={`A play is one job done for your business on a schedule. ${count("auto")} run on their own, ${count("ask")} ask you first, ${count("off")} ${count("off") === 1 ? "is" : "are"} off.`}
-    >
+    <>
+      <p className="text-muted">
+        {`A playbook is one job done for your business on a schedule. ${count("auto")} run on their own, ${count("ask")} ask you first, ${count("off")} ${count("off") === 1 ? "is" : "are"} off.`}
+      </p>
       {groups.map((g) => (
-        <section key={g} className="mb-8">
+        <section key={g} className="pt-2">
           <h2 className="mb-3 text-[15px] font-medium">{g}</h2>
           <Card>
             <ul className="divide-y divide-line">
-              {plays
+              {playbooks
                 .filter((p) => p.group === g)
                 .map((p) => (
                   <li
@@ -38,7 +39,7 @@ export function PlayList() {
                     className="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:gap-5"
                   >
                     <Link
-                      to={`/plays/${p.id}`}
+                      to={`/playbooks/${p.id}`}
                       className="group min-w-0 flex-1"
                     >
                       <span className="flex items-center gap-1 font-medium group-hover:underline group-hover:underline-offset-4">
@@ -56,7 +57,7 @@ export function PlayList() {
                       </span>
                     </Link>
                     <ModeSwitch
-                      play={p}
+                      playbook={p}
                       value={modes[p.id]}
                       onChange={(m) => setMode(p.id, m)}
                     />
@@ -66,24 +67,24 @@ export function PlayList() {
           </Card>
         </section>
       ))}
-    </Page>
+    </>
   );
 }
 
-export function PlayOne() {
+export function PlaybookOne() {
   const { id } = useParams();
   const { modes } = useStore();
   const [json, setJson] = useState(false);
-  const p = plays.find((x) => x.id === id);
-  if (!p) return <Navigate replace to="/plays" />;
+  const p = playbooks.find((x) => x.id === id);
+  if (!p) return <Navigate replace to="/settings/playbooks" />;
   const mode = modes[p.id];
-  const mine = runs.filter((r) => r.play === p.id);
+  const mine = runs.filter((r) => r.playbook === p.id);
 
   return (
     <Page
       title={p.title}
       sub={p.what}
-      back={{ to: "/plays", label: "Plays" }}
+      back={{ to: "/settings/playbooks", label: "Playbooks" }}
       wide
     >
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -119,7 +120,7 @@ export function PlayOne() {
             {mine.length === 0 ? (
               <p className="p-5 text-muted">
                 {mode === "off"
-                  ? "This play is off, so it hasn't run."
+                  ? "This playbook is off, so it hasn't run."
                   : `Last run: ${p.last.toLowerCase()}.`}
               </p>
             ) : (
@@ -147,7 +148,7 @@ export function PlayOne() {
               How it acts
             </p>
             <ModeSwitch
-              play={p}
+              playbook={p}
               value={mode}
               onChange={(m) => setMode(p.id, m)}
             />
@@ -180,10 +181,10 @@ export function PlayOne() {
                 next day.
               </p>
               <Link
-                to="/business"
+                to="/settings/connections"
                 className="mt-2 inline-block text-[13px] underline decoration-line-strong underline-offset-4"
               >
-                Connect it in Your business
+                Connect it in Settings
               </Link>
             </Card>
           )}
@@ -193,7 +194,7 @@ export function PlayOne() {
   );
 }
 
-function explain(p: Play, mode: Mode) {
+function explain(p: Playbook, mode: Mode) {
   if (mode === "off")
     return "It doesn't run. Nothing is checked, written or changed.";
   if (p.byHand)

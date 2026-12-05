@@ -13,8 +13,10 @@ import {
   Paintbrush,
   Palette,
   Plug,
+  Store,
   UserRound,
   UsersRound,
+  Workflow,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -28,7 +30,9 @@ import {
   cn,
 } from "../components/ui";
 import { setThemeMode, useThemeMode, type ThemeMode } from "../lib/theme";
+import BusinessProfile from "./Business";
 import { business, connections } from "./data";
+import { PlaybookList } from "./Playbooks";
 import { says } from "./Start";
 import { set, useStore } from "./store";
 import { Button, Card, CardTitle } from "./ui";
@@ -52,6 +56,14 @@ const groups: { title: string; sections: Section[] }[] = [
     title: business.name,
     sections: [
       { id: "general", label: "General", icon: Building2, page: General },
+      {
+        id: "business",
+        label: "Business profile",
+        icon: Store,
+        page: BusinessProfile,
+        sub: "Design your Google Business Profile here: photos, hours, services and the rest. The work done for you starts from the same facts.",
+      },
+      { id: "playbooks", label: "Playbooks", icon: Workflow, page: PlaybookList },
       {
         id: "automation",
         label: "Automation",
@@ -115,6 +127,8 @@ const groups: { title: string; sections: Section[] }[] = [
   },
 ];
 const all = groups.flatMap((g) => g.sections);
+/** Every section by name, for search. */
+export const settingsSections = all.map((s) => ({ id: s.id, label: s.label }));
 
 const shell =
   "mx-auto w-full max-w-[1180px] px-4 pt-6 pb-10 sm:px-8 lg:px-12 lg:pt-10";
@@ -175,7 +189,9 @@ export default function Settings() {
           Settings
         </Link>
         <h1 className={h1}>{found.label}</h1>
-        {found.sub && <p className="mt-1.5 text-muted">{found.sub}</p>}
+        {found.sub && (
+          <p className="mt-1.5 max-w-[42rem] text-muted">{found.sub}</p>
+        )}
         <div className="mt-6 space-y-4">
           <found.page />
         </div>
@@ -295,13 +311,13 @@ function General() {
 
 function Automation() {
   const s = useStore();
-  // A switch is on when every play it stands for runs on its own.
-  const isOn = (plays: string[]) => plays.every((id) => s.modes[id] === "auto");
-  const flip = (plays: string[], on: boolean) =>
+  // A switch is on when every playbook it stands for runs on its own.
+  const isOn = (playbooks: string[]) => playbooks.every((id) => s.modes[id] === "auto");
+  const flip = (playbooks: string[], on: boolean) =>
     set((st) => ({
       modes: {
         ...st.modes,
-        ...Object.fromEntries(plays.map((id) => [id, on ? "auto" : "ask"])),
+        ...Object.fromEntries(playbooks.map((id) => [id, on ? "auto" : "ask"])),
       },
     }));
   return (
@@ -317,8 +333,8 @@ function Automation() {
                 </span>
               ) : (
                 <Toggle
-                  checked={isOn(x.plays)}
-                  onChange={(v) => flip(x.plays, v)}
+                  checked={isOn(x.playbooks)}
+                  onChange={(v) => flip(x.playbooks, v)}
                   label={x.label}
                 />
               )}
@@ -329,10 +345,10 @@ function Automation() {
       <p className="text-[13px] text-muted">
         For finer control,{" "}
         <Link
-          to="/plays"
+          to="/settings/playbooks"
           className="underline decoration-line-strong underline-offset-4 hover:text-fg"
         >
-          set each play
+          set each playbook
         </Link>
         .
       </p>

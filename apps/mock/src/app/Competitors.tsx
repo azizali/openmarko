@@ -5,7 +5,7 @@ import { cn } from "../components/ui";
 import { approvals } from "./data";
 import { gaps, rivalNews, rivalSuggestion, rivals, type Rival } from "./rivals";
 import { set, stateOf, useStore } from "./store";
-import { Button, Card, CardTitle, Page } from "./ui";
+import { Button, Card, CardTitle } from "./ui";
 
 const cols: { id: keyof Rival; label: string; short: string }[] = [
   { id: "reviews", label: "Reviews", short: "Reviews" },
@@ -27,7 +27,7 @@ export default function Competitors() {
   const suggested = !s.watched.includes(rivalSuggestion.name);
 
   return (
-    <Page wide title="Competitors">
+    <>
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-3">
           {/* Desktop: one table. Phone: the same figures, one business at a time. */}
@@ -54,7 +54,7 @@ export default function Competitors() {
                       r.name
                     ) : (
                       <Link
-                        to={`/competitors/${r.id}`}
+                        to={`/tracking/competitors/${r.id}`}
                         className="underline decoration-line-strong underline-offset-4 hover:decoration-fg"
                       >
                         {r.name}
@@ -111,7 +111,7 @@ export default function Competitors() {
                       r.name
                     ) : (
                       <Link
-                        to={`/competitors/${r.id}`}
+                        to={`/tracking/competitors/${r.id}`}
                         className="underline decoration-line-strong underline-offset-4"
                       >
                         {r.name}
@@ -257,7 +257,7 @@ export default function Competitors() {
           <CardTitle
             right={
               <Link
-                to="/plays/competitor-watch"
+                to="/playbooks/competitor-watch"
                 className="text-[13px] text-muted hover:text-fg"
               >
                 Checked every day
@@ -281,7 +281,7 @@ export default function Competitors() {
           </ul>
         </Card>
       </div>
-    </Page>
+    </>
   );
 }
 

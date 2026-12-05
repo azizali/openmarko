@@ -22,7 +22,7 @@ export default function CompetitorOne() {
   const s = useStore();
   const r = rivals.find((x) => x.id === id && !x.you);
   const d = id ? rivalDetails[id] : undefined;
-  if (!r || !d) return <Navigate replace to="/competitors" />;
+  if (!r || !d) return <Navigate replace to="/tracking/competitors" />;
   const you = rivals[0];
   const short = r.name.split(" ").slice(0, 2).join(" ");
   const news = rivalNews.filter((n) => n.who === r.name);
@@ -56,7 +56,7 @@ export default function CompetitorOne() {
     <Page
       title={r.name}
       sub={`${d.address} · ${d.site} · ${d.hours}`}
-      back={{ to: "/competitors", label: "Competitors" }}
+      back={{ to: "/tracking/competitors", label: "Competitors" }}
     >
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-3">
@@ -199,7 +199,7 @@ export default function CompetitorOne() {
                 name={p.name}
                 have={haveOf(p.you, p.approval)}
                 to={
-                  p.approval ? `/approve/${p.approval}` : "/plays/service-pages"
+                  p.approval ? `/approve/${p.approval}` : "/playbooks/service-pages"
                 }
               />
             ))}
@@ -225,7 +225,7 @@ export default function CompetitorOne() {
           )}
           {open.length > 0 && (
             <Link
-              to="/competitors"
+              to="/tracking/competitors"
               className="block border-t border-line px-5 py-3 text-[13px] text-muted hover:text-fg"
             >
               {open.length} things it has that you don't

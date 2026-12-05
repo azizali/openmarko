@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { Check, ChevronRight, Globe, Phone, Star } from "lucide-react";
 import { cn } from "../components/ui";
-import { approvals, business, playById, type Approval } from "./data";
+import { approvals, business, playbookById, type Approval } from "./data";
 import { set, stateOf, useStore, type ApprovalState } from "./store";
 import { Button, Card, CardTitle, Page, StepList } from "./ui";
 
@@ -43,7 +43,7 @@ export function ApproveList() {
                     {a.why}
                   </p>
                   <p className="mt-1.5 text-[12.5px] text-muted">
-                    {playById(a.play).title} · {a.made}
+                    {playbookById(a.playbook).title} · {a.made}
                   </p>
                 </div>
                 <div className="flex shrink-0 gap-2">
@@ -123,13 +123,13 @@ export function ApproveOne() {
   if (!a) return <Navigate replace to="/activity/todo" />;
 
   const state = stateOf(s, a.id);
-  const play = playById(a.play);
-  const askAt = play.steps.findIndex((st) => st.verb === "ask");
+  const playbook = playbookById(a.playbook);
+  const askAt = playbook.steps.findIndex((st) => st.verb === "ask");
   const next = approvals.find(
     (x) => x.id !== a.id && stateOf(s, x.id) === "waiting",
   );
   // Steps up to the yes are done; after a yes, the publish step is too.
-  const found = play.steps
+  const found = playbook.steps
     .slice(0, state === "done" ? askAt + 2 : askAt)
     .map(() => "");
 
@@ -263,16 +263,16 @@ export function ApproveOne() {
             </summary>
             <div className="border-t border-line px-5 pt-5 pb-1">
               <StepList
-                when={play.when}
-                steps={play.steps}
+                when={playbook.when}
+                steps={playbook.steps}
                 found={found}
                 waiting={state === "waiting"}
               />
               <Link
-                to={`/plays/${play.id}`}
+                to={`/playbooks/${playbook.id}`}
                 className="mb-4 inline-block text-[13px] text-muted underline decoration-line-strong underline-offset-4 hover:text-fg"
               >
-                About this play
+                About this playbook
               </Link>
             </div>
           </details>

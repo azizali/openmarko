@@ -165,7 +165,7 @@ h3,
     24px 24px;
   background-attachment: local;
 }
-/* The step a play is on right now. */
+/* The step a playbook is on right now. */
 @keyframes step-live {
   0% {
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--ink) 28%, transparent);

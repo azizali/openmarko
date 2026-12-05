@@ -4,7 +4,7 @@ import { Check, Lock } from "lucide-react";
 import { cn, Toggle } from "../components/ui";
 import { LogoMark } from "../components/Logo";
 import { Chips } from "./Business";
-import { business, connections, facts, plays, type Mode } from "./data";
+import { business, connections, facts, playbooks, type Mode } from "./data";
 import { reset, set } from "./store";
 import { Button, Card } from "./ui";
 
@@ -24,13 +24,13 @@ const scan = [
   "Collected 42 searches and 10 questions customers ask",
 ];
 
-// What may be done without asking, in an owner's words. Each switch sets the plays that do that work.
+// What may be done without asking, in an owner's words. Each switch sets the playbooks that do that work.
 export const says: {
   id: string;
   label: string;
   hint: string;
   on: boolean;
-  plays: string[];
+  playbooks: string[];
   locked?: true;
 }[] = [
   {
@@ -38,7 +38,7 @@ export const says: {
     label: "Keep watch on searches, AI answers and competitors",
     hint: "Nothing changes for customers.",
     on: true,
-    plays: [
+    playbooks: [
       "track-searches",
       "track-questions",
       "competitor-watch",
@@ -50,49 +50,49 @@ export const says: {
     label: "Reply to 4 and 5 star reviews",
     hint: "Within the hour, in your voice.",
     on: true,
-    plays: ["review-replies"],
+    playbooks: ["review-replies"],
   },
   {
     id: "posts",
     label: "Post to your Google profile every week",
     hint: "An offer, a tip or a finished job.",
     on: true,
-    plays: ["google-posts"],
+    playbooks: ["google-posts"],
   },
   {
     id: "fixes",
     label: "Fix small things on your website",
     hint: "Broken links, missing titles, links between pages.",
     on: true,
-    plays: ["fix-website", "internal-links", "nap"],
+    playbooks: ["fix-website", "internal-links", "nap"],
   },
   {
     id: "services",
     label: "Keep the services on your Google profile up to date",
     hint: "From the services you confirmed.",
     on: true,
-    plays: ["profile-services"],
+    playbooks: ["profile-services"],
   },
   {
     id: "pages",
     label: "Publish new pages and articles to your website",
     hint: "Off: you read each one first.",
     on: false,
-    plays: ["service-pages", "area-pages", "answer-articles", "faq"],
+    playbooks: ["service-pages", "area-pages", "answer-articles", "faq"],
   },
   {
     id: "profile",
     label: "Change your profile's categories and description",
     hint: "Off: you see each change first.",
     on: false,
-    plays: ["categories", "description"],
+    playbooks: ["categories", "description"],
   },
   {
     id: "low",
     label: "Reply to 1, 2 and 3 star reviews",
     hint: "These always wait for you.",
     on: false,
-    plays: [],
+    playbooks: [],
     locked: true,
   },
 ];
@@ -155,13 +155,18 @@ export default function Start() {
   const finish = () => {
     reset();
     const modes: Record<string, Mode> = Object.fromEntries(
-      plays.map((p) => [p.id, p.mode]),
+      playbooks.map((p) => [p.id, p.mode]),
     );
     for (const x of says)
-      for (const id of x.plays) modes[id] = on[x.id] ? "auto" : "ask";
+      for (const id of x.playbooks) modes[id] = on[x.id] ? "auto" : "ask";
     set({
       modes,
-      connected: { gbp: !!linked.gbp, site: !!linked.site, gsc: !!linked.gsc },
+      connected: {
+        gbp: !!linked.gbp,
+        site: !!linked.site,
+        gsc: !!linked.gsc,
+        fb: !!linked.fb,
+      },
     });
     go("/");
   };
@@ -407,7 +412,7 @@ export default function Start() {
                 </ul>
               </Card>
               <p className="mt-4 text-[13px] text-muted">
-                After that, 20 plays keep running on their schedule. You'll get
+                After that, 20 playbooks keep running on their schedule. You'll get
                 an email when something needs your yes.
               </p>
             </Screen>

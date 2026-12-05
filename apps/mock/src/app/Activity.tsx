@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { cn } from "../components/ui";
-import { playById, runs, type Outcome, type Run } from "./data";
+import { playbookById, runs, type Outcome, type Run } from "./data";
 import { stateOf, useStore } from "./store";
 import { ApproveList } from "./Approve";
 import { useWaiting } from "./Shell";
@@ -85,7 +85,7 @@ function Done() {
               {shown
                 .filter((r) => r.day === day)
                 .map((r) => {
-                  const play = playById(r.play);
+                  const playbook = playbookById(r.playbook);
                   const isOpen = open === r.id;
                   const outcome = outcomeOf(r);
                   return (
@@ -101,7 +101,7 @@ function Done() {
                         <span className="min-w-0 flex-1">
                           <span className="block">{r.result}</span>
                           <span className="mt-0.5 block text-[13px] text-muted">
-                            {play.title}
+                            {playbook.title}
                           </span>
                         </span>
                         <span className="hidden sm:block">
@@ -122,17 +122,17 @@ function Done() {
                             <OutcomeTag outcome={outcome} />
                           </div>
                           <StepList
-                            when={play.when}
-                            steps={play.steps}
+                            when={playbook.when}
+                            steps={playbook.steps}
                             found={r.found}
                             waiting={outcome === "waiting"}
                           />
                           <p className="pb-3 text-[13px]">
                             <Link
-                              to={`/plays/${play.id}`}
+                              to={`/playbooks/${playbook.id}`}
                               className="text-muted underline decoration-line-strong underline-offset-4 hover:text-fg"
                             >
-                              About this play
+                              About this playbook
                             </Link>
                           </p>
                         </div>

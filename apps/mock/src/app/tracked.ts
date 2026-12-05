@@ -356,7 +356,7 @@ export const audit = {
       pages: 1,
       state: "fixing",
       note: "Being corrected tonight.",
-      to: "/plays/fix-website",
+      to: "/playbooks/fix-website",
     },
     {
       id: "i4",
@@ -364,7 +364,7 @@ export const audit = {
       pages: 5,
       state: "hand",
       note: "Large photos. Your web person can shrink them; here is the list.",
-      to: "/plays/fix-website",
+      to: "/playbooks/fix-website",
     },
     {
       id: "i5",

@@ -109,14 +109,14 @@ export const gaps: Gap[] = [
     id: "g4",
     what: "Four times as many new reviews",
     who: "Sound Comfort, Rainier",
-    to: "/plays/ask-reviews",
+    to: "/playbooks/ask-reviews",
     say: "Asking customers is off. Turn it on",
   },
   {
     id: "g5",
     what: "New photos every month",
     who: "Sound Comfort",
-    to: "/plays/photos",
+    to: "/playbooks/photos",
     say: "Yours to do: add 5 photos",
   },
 ];

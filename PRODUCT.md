@@ -20,7 +20,7 @@ Local SEO done for the business by AI. The app gets a local business more phone 
 
 ## Positioning
 
-The work is done, not listed. The app starts from a few facts about the business (name, address and phone, services, service areas, keywords, competitors) and runs about twenty plays on a schedule. A play is a recipe of steps stored as data (JSON): research this, check whether that exists, and if not write it, ask the owner, publish it, then measure. What a play finds decides what is scheduled next.
+The work is done, not listed. The app starts from a few facts about the business (name, address and phone, services, service areas, keywords, competitors) and runs about twenty playbooks on a schedule. A playbook is a recipe of steps stored as data (JSON): research this, check whether that exists, and if not write it, ask the owner, publish it, then measure. What a playbook finds decides what is scheduled next.
 
 ## Operating Context
 
@@ -32,7 +32,7 @@ The work is done, not listed. The app starts from a few facts about the business
 ## Capabilities and Constraints
 
 - Built today (`modules/seo`): rank checks on Google Maps, Google search and AI answers, the site audit, the Google Business Profile editor, reviews and replies, eleven plays that write to-dos, Auto-apply per action.
-- Not built: publishing to the owner's website, drafting service pages and articles, plays as JSON recipes with steps and branches, a run log per play. The mock in `apps/mock` proposes these.
+- Not built: publishing to the owner's website, drafting service pages and articles, playbooks as JSON recipes with steps and branches, a run log per playbook. The mock in `apps/mock` proposes these.
 - A done piece of work says only what can be confirmed; the app never claims a change caused a result (ADR 0050).
 - End-user text never names the app or the assistant: a Partner may whitelabel it.
 
@@ -48,6 +48,6 @@ No customer data, testimonials or benchmarks. Everything in `apps/mock` is made 
 
 1. Lead with what the owner got (calls, customers), then what was done to get it.
 2. The app does the work. The owner's job is a yes or a no.
-3. Show the work: every change traces back to what was found and which play acted on it.
+3. Show the work: every change traces back to what was found and which playbook acted on it.
 4. No SEO words without a plain reason beside them.
 5. Never claim more than can be confirmed.

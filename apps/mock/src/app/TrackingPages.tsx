@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "../components/ui";
+import Competitors from "./Competitors";
 import { rivalByName } from "./rivals";
 import { set, useStore } from "./store";
 import {
@@ -38,6 +39,7 @@ const tabs = [
   { to: "/tracking/search", label: "Google search" },
   { to: "/tracking/ai", label: "AI answers" },
   { to: "/tracking/website", label: "Website audit" },
+  { to: "/tracking/competitors", label: "Competitors" },
 ];
 
 function Frame({ children }: { children: ReactNode }) {
@@ -55,6 +57,12 @@ export default function Tracking() {
   if (tab === "search") return <Search />;
   if (tab === "ai") return <Ai />;
   if (tab === "website") return <Website />;
+  if (tab === "competitors")
+    return (
+      <Frame>
+        <Competitors />
+      </Frame>
+    );
   return <Navigate replace to="/tracking/maps" />;
 }
 
@@ -302,7 +310,7 @@ export function MapsOne() {
                   </span>
                   {rivalByName(p.name) ? (
                     <Link
-                      to={`/competitors/${rivalByName(p.name)!.id}`}
+                      to={`/tracking/competitors/${rivalByName(p.name)!.id}`}
                       className="min-w-0 flex-1 truncate font-medium underline decoration-line-strong underline-offset-4 hover:decoration-fg"
                     >
                       {p.name}

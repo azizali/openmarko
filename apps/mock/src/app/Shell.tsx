@@ -3,21 +3,25 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import {
   ChartNoAxesColumn,
   ChevronsUpDown,
+  FileText,
+  LogOut,
+  Moon,
   Radar,
+  Search,
   Settings,
   Menu,
   Inbox,
   Star,
-  Store,
-  Users,
-  Workflow,
+  Sun,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "../components/ui";
 import { LogoMark } from "../components/Logo";
 import { approvals, business } from "./data";
 import { stateOf, useStore } from "./store";
+import { useTheme } from "../lib/theme";
 import Ask from "./Ask";
+import Find from "./Find";
 
 type Item = {
   to: string;
@@ -32,16 +36,19 @@ const nav: Item[] = [
   { to: "/", label: "Dashboard", icon: ChartNoAxesColumn, end: true },
   { to: "/activity", label: "Activity", icon: Inbox, count: true },
   { to: "/tracking", label: "Tracking", icon: Radar },
-  { to: "/competitors", label: "Competitors", icon: Users },
+  { to: "/content", label: "Content", icon: FileText },
   { to: "/reviews", label: "Reviews", icon: Star },
-  { to: "/plays", label: "Plays", icon: Workflow },
-  { to: "/business", label: "Your business", icon: Store },
-  { to: "/settings", label: "Settings", icon: Settings },
 ];
+// Settings holds the business profile and the playbooks too. It sits at the foot of the sidebar with the theme, the
+// person signed in and Log out.
+const settings: Item = { to: "/settings", label: "Settings", icon: Settings };
 
 // Phone: four tabs and More, which holds the rest.
 const phone = nav.slice(0, 3).concat(nav[4]);
-const rest = [nav[3], nav[5], nav[6], nav[7]];
+const rest = [nav[3], settings];
+
+const icon =
+  "grid size-9 shrink-0 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-hover hover:text-fg";
 
 export function useWaiting() {
   const s = useStore();
@@ -53,10 +60,22 @@ export default function Shell() {
   const { pathname } = useLocation();
   const main = useRef<HTMLElement>(null);
   const [more, setMore] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [dark, setDark] = useTheme();
   useEffect(() => {
     main.current?.scrollTo(0, 0);
     setMore(false);
+    setFinding(false);
   }, [pathname]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "k" || !(e.metaKey || e.ctrlKey)) return;
+      e.preventDefault();
+      setFinding((v) => !v);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
 
   return (
     <div className="flex h-dvh overflow-hidden bg-bg">
@@ -74,6 +93,14 @@ export default function Shell() {
             className="shrink-0 text-subtle"
             aria-hidden
           />
+        </button>
+        <button
+          onClick={() => setFinding(true)}
+          className="mx-2.5 mt-2 flex h-9 items-center gap-2.5 rounded-md border border-line bg-surface px-2.5 text-[13.5px] text-muted transition-colors duration-150 hover:border-line-strong hover:text-fg"
+        >
+          <Search size={15} className="shrink-0" aria-hidden />
+          <span className="flex-1 text-left">Search</span>
+          <kbd className="font-sans text-[11.5px] text-subtle">⌘K</kbd>
         </button>
         <nav className="mt-3 flex flex-col gap-0.5 px-2.5">
           {nav.map((n) => (
@@ -98,12 +125,45 @@ export default function Shell() {
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto border-t border-line px-5 py-4 text-[12.5px] text-muted">
-          <p className="flex items-center gap-2">
-            <span className="size-1.5 rounded-full bg-good" aria-hidden />
-            20 plays running
-          </p>
-          <p className="mt-0.5">Last check 2 hours ago</p>
+        {/* The foot: who is signed in, then Settings, the theme and Log out as icons. */}
+        <div className="mt-auto flex items-center gap-0.5 border-t border-line px-2.5 py-2.5">
+          <Link
+            to="/settings/profile"
+            title="Your profile"
+            className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 text-[13.5px] transition-colors duration-150 hover:bg-hover"
+          >
+            <span className="grid size-6 shrink-0 place-items-center rounded-full border border-line bg-surface text-[11.5px] font-medium">
+              D
+            </span>
+            <span className="truncate">Dana</span>
+          </Link>
+          <NavLink
+            to="/settings"
+            aria-label="Settings"
+            title="Settings"
+            className={({ isActive }) =>
+              cn(
+                icon,
+                (isActive || pathname.startsWith("/playbooks")) &&
+                  "bg-active text-fg",
+              )
+            }
+          >
+            <Settings size={16} aria-hidden />
+          </NavLink>
+          <button
+            role="switch"
+            aria-checked={dark}
+            aria-label="Dark mode"
+            title={dark ? "Light mode" : "Dark mode"}
+            onClick={() => setDark(!dark)}
+            className={icon}
+          >
+            {dark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
+          </button>
+          <button aria-label="Log out" title="Log out" className={icon}>
+            <LogOut size={16} aria-hidden />
+          </button>
         </div>
       </aside>
 
@@ -116,11 +176,19 @@ export default function Shell() {
           <span className="min-w-0 flex-1 truncate font-medium">
             {business.name}
           </span>
+          <button
+            onClick={() => setFinding(true)}
+            aria-label="Search"
+            className="-mr-2 grid size-10 place-items-center rounded-md text-muted hover:text-fg"
+          >
+            <Search size={18} aria-hidden />
+          </button>
         </div>
         <Outlet />
       </main>
 
       <Ask />
+      {finding && <Find onClose={() => setFinding(false)} />}
 
       {more && (
         <div className="fixed inset-0 z-30 lg:hidden">

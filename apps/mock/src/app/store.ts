@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { plays, type ConnectionId, type Mode } from "./data";
+import { playbooks, type ConnectionId, type Mode } from "./data";
 
 export type ApprovalState = "waiting" | "done" | "skipped";
 
@@ -24,14 +24,17 @@ type State = {
   roles: Record<string, string>;
   /** Clients the partner added. */
   clients: string[];
+  /** Content: pieces the owner asked for, and pages made key pages. */
+  asked: { type: string; title: string }[];
+  keyPages: string[];
 };
 
 const KEY = "mock-owner-app";
 
 const fresh = (): State => ({
-  modes: Object.fromEntries(plays.map((p) => [p.id, p.mode])),
+  modes: Object.fromEntries(playbooks.map((p) => [p.id, p.mode])),
   approvals: {},
-  connected: { gbp: true, site: true, gsc: false },
+  connected: { gbp: true, site: true, gsc: false, fb: false },
   services: [],
   monthlyEmail: true,
   notify: true,
@@ -43,6 +46,8 @@ const fresh = (): State => ({
   invited: [],
   roles: {},
   clients: [],
+  asked: [],
+  keyPages: [],
 });
 
 function load(): State {

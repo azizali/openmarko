@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { cn } from "../components/ui";
-import { approvals, playById } from "./data";
+import { approvals, playbookById } from "./data";
 import { reviewTotals, reviews, type Review } from "./rivals";
 import { set, stateOf, useStore } from "./store";
 import { Button, Card, CardTitle, Page, Stars, modeLabel } from "./ui";
@@ -42,8 +42,8 @@ export default function Reviews() {
           ? r.stars <= 3
           : true,
   );
-  const replies = playById("review-replies");
-  const asks = playById("ask-reviews");
+  const replies = playbookById("review-replies");
+  const asks = playbookById("ask-reviews");
   const max = Math.max(...reviewTotals.spread);
 
   return (
@@ -82,7 +82,7 @@ export default function Reviews() {
               <span className="num font-medium">{reviewTotals.fresh}</span> new
               this month.{" "}
               <Link
-                to="/competitors"
+                to="/tracking/competitors"
                 className="text-muted underline decoration-line-strong underline-offset-4 hover:text-fg"
               >
                 Sound Comfort got 27
@@ -97,7 +97,7 @@ export default function Reviews() {
               {[replies, asks].map((p) => (
                 <li key={p.id}>
                   <Link
-                    to={`/plays/${p.id}`}
+                    to={`/playbooks/${p.id}`}
                     className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-hover"
                   >
                     <span className="font-medium">{p.title}</span>
