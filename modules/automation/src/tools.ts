@@ -1,5 +1,5 @@
 // The tools automation offers the assistant (ADR 0036): the boilerplate's examples of each effect. `recent_activity`
-// reads; `rename_organization` proposes the example Task kind, so Autopilot decides whether it applies. A feature
+// reads; `rename_organization` proposes the example Task kind, so Auto-apply decides whether it applies. A feature
 // offers its own the same way, from its module's setup().
 import { z } from "zod";
 import { defineTool, invalid } from "@app/kernel";
@@ -31,7 +31,7 @@ export const recentActivity = defineTool({
 export const renameOrganization = defineTool({
   name: "automation.rename_organization",
   description:
-    "Proposes renaming this organization. It doesn't rename it directly: the change waits for a member to Apply it, unless Autopilot applies it at once. Say which happened.",
+    "Proposes renaming this organization. It doesn't rename it directly: the change waits for a member to Apply it, unless Auto-apply applies it at once. Say which happened.",
   input: z.object({
     name: z.string().trim().min(1).max(100).describe("The new name."),
   }),

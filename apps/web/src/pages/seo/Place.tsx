@@ -1,6 +1,7 @@
 // One business up close (/seo/maps/places/<placeId>), opened from a keyword's leaderboard: its profile, when its
 // reviews come in, its rating over 90 days, the categories it lists that you don't, and where it stands on each of
-// your Maps keywords. `?keyword=` is the keyword it was opened from, for the breadcrumbs back; each keyword row opens
+// your Maps keywords. Under it, what you can take from it (FromCompetitor.tsx): its categories to tick and send to
+// Google, and services from what its customers mention. `?keyword=` is the keyword it was opened from, for the breadcrumbs back; each keyword row opens
 // that keyword's map drawn for this business.
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -10,6 +11,7 @@ import { LoadError } from "../../components/Feedback";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, type PlaceInsight } from "./api";
 import { SeoHeader, useSeo, useSeoHref } from "./Seo";
+import { FromCompetitor } from "./FromCompetitor";
 import { MapsSource } from "./MapsKeyword";
 import { WeekBars } from "./parts";
 
@@ -42,16 +44,18 @@ export default function Place({ placeId }: { placeId: string }) {
           )
         }
       />
-      {page.error ? <LoadError what="this business">{page.error}</LoadError> : p && <Body p={p} />}
+      {page.error ? (
+        <LoadError what="this business">{page.error}</LoadError>
+      ) : (
+        p && <Body p={p} onChanged={async () => void (await page.reload())} />
+      )}
       <MapsSource />
     </>
   );
 }
 
-function Body({ p }: { p: PlaceInsight }) {
+function Body({ p, onChanged }: { p: PlaceInsight; onChanged: () => Promise<void> }) {
   const href = useSeoHref();
-  const mine = new Set(p.yourCategories.map((c) => c.toLowerCase()));
-  const extra = p.isYou ? [] : p.categories.filter((c) => !mine.has(c.toLowerCase()));
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="space-y-6">
@@ -92,23 +96,16 @@ function Body({ p }: { p: PlaceInsight }) {
           <RatingTrend values={p.history.rating} />
         </Card>
 
-        {p.categories.length > 0 && (
-          <Card>
-            <Section title="Categories" note={extra.length ? `${extra.length} you don't list` : undefined}>
-              <div className="flex flex-wrap gap-1.5">
-                {p.categories.map((c) => {
-                  const missing = extra.includes(c);
-                  return (
-                    <Badge key={c} tone={missing ? "accent" : "neutral"}>
-                      {c}
-                      {missing && <span className="sr-only"> (you don't list this)</span>}
-                    </Badge>
-                  );
-                })}
-              </div>
-              {extra.length > 0 && <p className="mt-1.5 text-[12px] text-muted">Highlighted: not on your profile.</p>}
-            </Section>
-          </Card>
+        {p.isYou ? (
+          p.categories.length > 0 && (
+            <Card>
+              <Section title="Categories">
+                <p className="text-[13.5px]">{p.categories.join(", ")}</p>
+              </Section>
+            </Card>
+          )
+        ) : (
+          <FromCompetitor p={p} onChanged={onChanged} />
         )}
       </div>
 
@@ -147,10 +144,12 @@ function Body({ p }: { p: PlaceInsight }) {
   );
 }
 
-const day = (iso: string) =>
-  new Date(iso + "T12:00:00").toLocaleDateString("en-US", {
+/** A day ("2026-12-03"), which the API client may already have made a Date (midnight UTC). */
+const day = (on: string | Date) =>
+  (typeof on === "string" ? new Date(`${on}T12:00:00Z`) : on).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
+    timeZone: "UTC",
   });
 
 function Ext({ href, children }: { href: string; children: ReactNode }) {

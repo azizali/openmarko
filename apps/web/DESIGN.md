@@ -240,7 +240,7 @@ The `night-*` tokens are the same roles in dark mode. Dark mode is designed as i
 
 A fixed 240px sidebar sits beside a page column capped at 1180px, with side padding of 16px on phones, 32px on tablets and 48px on desktop. Below 1024px the sidebar becomes a hamburger-opened sheet under a 48px sticky bar. Settings adds a second 184px rail of navigation. Below 1024px there is no rail: `/settings` is a list of every section under its group's title, each row opening that section with a "‹ Settings" link back to the list.
 
-Spacing is tight inside a group and generous between groups: 16px between sibling cards, 20px inside a card, 28px under a page header. Pages with the floating chat button keep 96px free at the bottom so it never covers a last row.
+Spacing is tight inside a group and generous between groups: 16px between sibling cards, 20px inside a card, 32px under a page header. Pages with the floating chat button keep 96px free at the bottom so it never covers a last row.
 
 On phones, tables stack each row into a heading and label-value pairs, so actions stay on screen. On touch devices, controls grow to at least 36px without changing the desktop's density.
 
@@ -275,7 +275,7 @@ Controls are exact and unfussy: small, tight and high in contrast, with precise 
 - **Secondary:** Clean Sheet with a hairline border; hover firms the border and adds Hover Wash.
 - **Ghost, Accent, Danger:** Ghost for row actions, Accent used sparingly, Danger a bordered button with red text.
 - **New:** anything that starts something new ("New role", "Add document", "Invite") is a `NewButton`: primary with a plus in front. A form's own submit ("Create", "Save") has no plus.
-- **Which variant:** primary for the page's own action (its `NewButton`, a suggestion's Apply) and a form's submit; secondary for everything else that does something (Check now, Change, Pause); danger only for what removes; ghost for row actions and for backing out of something done (Not now, Undo, Stop tracking). Cancel is always secondary.
+- **Which variant:** primary for the page's own action (its `NewButton`, a to-do's Apply) and a form's submit; secondary for everything else that does something (Check now, Change, Pause); danger only for what removes; ghost for row actions and for backing out of something done (Not now, Undo, Stop tracking). Cancel is always secondary.
 - **Form footer:** a side panel's or form's closing pair is `FormFooter`: Cancel (secondary) then the action (primary), with an optional note on the left.
 - **Press / Focus / Disabled:** presses scale to 97% over 150ms. Focus is a 2px Focus Pink outline at a 2px offset. Disabled drops to 50% opacity.
 
@@ -316,9 +316,13 @@ Every success or failure message is one `Feedback` (ADR 0030), a soft Good or Ba
 - **Tabs:** text with a 2px ink underline on the current tab. Arrow keys move between them.
 - **Segmented control:** a Hover Wash track with the current option lifted on a Clean Sheet.
 
+### Page Header
+
+Every page opens with the one `PageHeader` (Search's pages through `SeoHeader`, which is built on it), in one order: the way back (a 13px trail, 8px above), the title (34px serif; 28px for a page about one thing, a keyword or a business), its line of help 8px under it, then its tabs 24px below, then 32px to the content. The page's controls sit at the top right, aligned with the title's top, never its bottom. A page with checks puts `CheckNow` there: Check now with when it was last checked right under it, the two never apart. Every page has a line of help, so content starts at the same height everywhere.
+
 ### Check marks (SEO)
 
-Each SEO check has its own colour, used only for its icon (`CheckIcon`): Google Maps teal, Google search blue, AI answers violet, Competitors orange (tokens `--check-*`, light and dark). Icons come in three looks (`CheckIcon`): `duotone` (the outline in the colour, its shape filled faintly with it, no box) where a check is introduced, in the overview's figures and section headings; `line` (the outline alone) beside a line of text, such as a suggestion's; `solid` (a tile of the colour, the icon in the page's own colour) is kept for a lone mark that has to carry a check by itself. No pale tinted tiles.
+Each SEO check has its own colour, used only for its icon (`CheckIcon`): Google Maps teal, Google search blue, AI answers violet, Competitors orange (tokens `--check-*`, light and dark). Icons come in three looks (`CheckIcon`): `duotone` (the outline in the colour, its shape filled faintly with it, no box) where a check is introduced, in the overview's figures and section headings; `line` (the outline alone) beside a line of text, such as a to-do's; `solid` (a tile of the colour, the icon in the page's own colour) is kept for a lone mark that has to carry a check by itself. No pale tinted tiles.
 
 A figure pops through its own data rather than decoration: under each overview figure, a small picture of it in the check's colour, pushed to the foot of the cell so the four line up. `Meter` for a share ("31% of your area"), `Units` for a count out of a few (a square per keyword or answer, filled for the ones that count; a `Meter` past 30), `Split` for where a total comes from (competitors by channel, each part in its channel's check colour, with a legend). These hues never carry status: good, bad, warn and info keep that job, so a teal pin never reads as "fine".
 

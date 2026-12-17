@@ -8,6 +8,7 @@ import type { AdminGuard, OrgGuard } from "./guard";
 import type { Catalog, Declared, DeclaredResource, DeclaredSetting } from "./catalog";
 import type { Billing } from "./billing";
 import type { Knowledge } from "./knowledge";
+import type { TextModel } from "./text-model";
 import type { FileStore } from "./files";
 import type { AssistantTool } from "./tools";
 
@@ -34,6 +35,8 @@ export type AppContext = {
   billing?: Billing;
   /** Knowledge bases, for assistants. Set by the knowledge module at boot; absent, assistants answer without them. */
   knowledge?: Knowledge;
+  /** One question to a model, for modules that draft text. Set by the ai module at boot; absent, they use plain wording. */
+  textModel?: TextModel;
   /** What the composed modules offer (their manifests). Set by the composition root; read it with `catalogOf`. */
   catalog?: Catalog;
   /** The tools the enabled modules offer the assistant. Set by the composition root; read it with `toolsOf`. */

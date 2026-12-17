@@ -8,10 +8,10 @@ export const organizationsModule = defineModule({
   permissions: [
     {
       id: "setup",
-      label: "Integrations",
+      label: "Connections",
       group: "organization",
       actions: [
-        { id: "view", label: "See integrations and features", tier: "view" },
+        { id: "view", label: "See connections and features", tier: "view" },
         { id: "connect", label: "Connect and disconnect providers", tier: "manage" },
       ],
     },

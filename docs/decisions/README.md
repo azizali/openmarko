@@ -20,7 +20,7 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 | [0013](0013-stub-or-live-providers.md) | Every provider adapter has a stub, chosen by config | Accepted |
 | [0014](0014-llms-are-integrations-with-an-app-default.md) | LLMs are an integration; the app provides a default | Accepted |
 | [0015](0015-build-decisions-for-the-backend.md) | Build decisions made while implementing the backend | Accepted |
-| [0020](0020-production-deploy-with-kamal-from-ci.md) | Production deploys run Kamal from CI, migrating from the deploy machine | Accepted |
+| [0020](0020-production-deploy-with-kamal-from-ci.md) | Production deploys run Kamal from CI, migrating from the deploy machine | Accepted, amended by 0048 |
 | [0022](0022-a-boilerplate-not-a-platform.md) | A boilerplate to fork, not a platform to host | Accepted |
 | [0023](0023-a-partner-creates-its-clients.md) | A Partner creates its Clients | Accepted |
 | [0024](0024-partners-have-no-hosts-of-their-own.md) | Partners have no hosts of their own | Accepted |
@@ -36,9 +36,15 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 | [0034](0034-list-pages-then-deep-pages.md) | A section is one table; detail is a deep page with breadcrumbs | Accepted |
 | [0035](0035-keep-provider-responses-as-files.md) | Keep providers' untrimmed responses as files | Accepted |
 | [0036](0036-modules-offer-tools-to-the-assistant.md) | Modules offer tools to the assistant; changes it makes are Tasks | Proposed |
-| [0037](0037-rankings-and-actions.md) | SEO is Rankings and Actions; the site audit is a check whose fixes are suggestions | Accepted |
+| [0037](0037-rankings-and-actions.md) | SEO is Rankings and Actions; the site audit is a check whose fixes are suggestions | Partly superseded by 0041 |
 | [0038](0038-key-pages-from-the-audit-crawl.md) | Key pages, chosen by a member, get the links to add; both come from the site audit's crawl | Accepted |
-| [0039](0039-backlinks-a-monthly-check-beside-competitors.md) | Backlinks: yours monthly, competitors picked and read on demand; what to do joins the Action plan | Accepted |
+| [0039](0039-plain-names-for-the-seo-flow.md) | Plain names for the SEO flow: plays, to-dos, auto-apply | Accepted |
+| [0040](0040-email-is-the-apps-own.md) | Email is the app's own; Organizations connect only what they can use | Accepted |
+| [0041](0041-sidebar-by-job.md) | The sidebar is grouped by what people come to do, one row per page, with what waits counted | Accepted, amended by 0051 |
+| [0042](0042-proof-beside-a-done-to-do.md) | A done to-do shows its proof, and never claims it caused a result | Superseded by 0050 |
+| [0043](0043-replies-to-reviews-on-their-own.md) | Replies to reviews can go out on their own, but only to happy reviews | Accepted |
+| [0044](0044-competitor-additions-are-ticked.md) | What a to-do takes from a competitor is ticked by the owner before it goes to Google | Accepted |
+| [0045](0045-reviews-arrive-by-googles-notice.md) | New reviews arrive by Google's notice; profile numbers stay daily, searches monthly | Accepted |
 
 ## Template
 
@@ -53,3 +59,11 @@ The first ones (from 0002) were written on 2026-10-31 to record decisions alread
 ## Decision
 ## Consequences
 ```
+| [0046](0046-emergency-work-is-the-owners-to-say.md) | Emergency work is the owner's to say: asked at Setup, changeable in Settings, and the play runs only on a yes | Accepted |
+| [0047](0047-search-console-is-its-own-connection.md) | Search Console is its own Google Connection, linked per website, read as a 28-day window; the links play ranks by its clicks | Accepted |
+| [0048](0048-one-migration-and-profile-links.md) | The migrations start again as one; a Location's Google profile is its own row, and reviews hang off it | Accepted |
+| [0049](0049-one-file-per-play.md) | A play is one file: what it says, which To-dos are its own, and what it detects | Accepted |
+| [0050](0050-confirmed-and-marked-days.md) | A done to-do says only what is confirmed; the charts mark the days changes went out | Accepted |
+| [0051](0051-one-todo-list-by-play.md) | One To-do list, grouped by play; no Plays page | Accepted |
+| [0052](0052-dashboard-shows-competitor-gaps.md) | The Dashboard ends with what competitors have that you don't | Accepted |
+| [0053](0053-backlinks-a-monthly-check-beside-competitors.md) | Backlinks: yours monthly, competitors picked and read on demand; what to do joins the To-do list | Accepted |

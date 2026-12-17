@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { platformAdminLabel } from "@app/shared/access";
 import { Badge, Button, Card, Field, Input, MenuGroup, MenuLink, PageHeader, RailGroup, Select, Toggle } from "../components/ui";
+import { GoogleTile, googleProviders } from "../components/GoogleMarks";
 import { Table } from "../components/Table";
 import { Feedback, useFeedback, useToast } from "../components/Feedback";
 import { api, fmtDate, messageOf } from "../lib/api";
@@ -65,10 +66,10 @@ const organizationSections: Section[] = [
     when: (can) => can("setup", "view"),
   },
   {
-    id: "integrations",
-    label: "Integrations",
+    id: "connections",
+    label: "Connections",
     icon: Plug,
-    page: Integrations,
+    page: Connections,
     sub: "Connect the services this organization uses.",
     when: (can) => can("setup", "view"),
   },
@@ -125,10 +126,10 @@ const adminSections: Section[] = [
     sub: "Every organization in the app.",
   },
   {
-    id: "admin-connections",
-    label: "Connections",
+    id: "admin-integrations",
+    label: "Integrations",
     icon: Cable,
-    page: lazy(() => import("./admin/Connections")),
+    page: lazy(() => import("./admin/Integrations")),
     sub: "The app's own provider accounts, used wherever an organization hasn't connected its own.",
   },
   {
@@ -414,7 +415,7 @@ type Provider = {
   }[];
 };
 
-/** Connect forms from the catalog; this is also what App admin → Connections uses for the app's own accounts. */
+/** Connect forms from the catalog; this is also what Platform admin → Integrations uses for the app's own accounts. */
 export function ConnectForm({
   provider,
   onSubmit,
@@ -475,7 +476,9 @@ export function ConnectForm({
   );
 }
 
-export function ProviderMark({ p, size = 32 }: { p: Pick<Provider, "mark" | "color">; size?: number }) {
+export function ProviderMark({ p, size = 32 }: { p: Pick<Provider, "mark" | "color"> & { id?: string }; size?: number }) {
+  const google = p.id ? googleProviders[p.id] : undefined;
+  if (google) return <GoogleTile product={google} size={size} />;
   return (
     <span
       className="grid shrink-0 place-items-center rounded-lg font-semibold text-white"
@@ -492,7 +495,7 @@ export function ProviderMark({ p, size = 32 }: { p: Pick<Provider, "mark" | "col
   );
 }
 
-function Integrations() {
+function Connections() {
   const org = useOrg();
   const { can } = useSession();
   const providers = useLoad(() => api.api.v1.organizations({ orgId: org.id }).connections.providers.get(), [org.id]);

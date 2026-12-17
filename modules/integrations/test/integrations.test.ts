@@ -3,7 +3,7 @@ import { createTestDb, ownerSession, type TestDb, type Session } from "@app/test
 import { AppError } from "@app/kernel";
 import { assignPlanManually, upsertPlan, usageEvents } from "@app/billing";
 import { appCredentials, connect, disconnect, invoke, listConnections, pickConnection } from "../src";
-import { connections, credentials } from "../src/schema";
+import { credentials } from "../src/schema";
 import { and, eq } from "drizzle-orm";
 
 let t: TestDb;
@@ -35,12 +35,12 @@ describe("the one path to a provider: invoke (ADR 0002)", () => {
     expect(err.details).toEqual({ needs: "email.send" });
   });
 
-  test("after connecting a provider (stub), the call works and is metered", async () => {
+  test("after the app connects a provider (stub), the call works and is metered at the app's cost", async () => {
     await connect(t.ctx, {
-      organizationId: owner.orgId,
+      organizationId: null,
       providerId: "resend",
-      target: { type: "organization", id: owner.orgId },
-      label: "Resend",
+      target: { type: "app", id: null },
+      label: "App Resend",
       secrets: { key: "re_x" },
     });
     const res = await invoke<{ messageId: string }>(t.ctx, owner.orgId, "email.send", mail);
@@ -51,41 +51,26 @@ describe("the one path to a provider: invoke (ADR 0002)", () => {
       .from(usageEvents)
       .where(and(eq(usageEvents.organizationId, owner.orgId), eq(usageEvents.meter, "email.sent")));
     expect(rows.length).toBe(1);
-    // The Organization's own key: its usage isn't the app's cost.
-    expect(rows[0]!).toMatchObject({ mode: "stub", provider: "resend", costMicros: 0 });
+    expect(rows[0]!).toMatchObject({ mode: "stub", provider: "resend" });
+    expect(rows[0]!.costMicros).toBeGreaterThan(0);
   });
 
-  test("a free provider (Slack) is called and nothing is metered", async () => {
-    await connect(t.ctx, {
-      organizationId: owner.orgId,
-      providerId: "slack",
-      target: { type: "organization", id: owner.orgId },
-      label: "Alerts",
-      secrets: { webhookUrl: "https://hooks.slack.com/x" },
-    });
-    expect((await invoke(t.ctx, owner.orgId, "notify.send", { text: "hi" })).output).toEqual({ delivered: true });
-    const rows = await t.ctx.db.select().from(usageEvents).where(eq(usageEvents.organizationId, owner.orgId));
-    expect(rows.map((r) => r.meter)).toEqual(["email.sent"]);
-  });
-
-  test("the app's own Connection serves Organizations without one, and its cost is the app's", async () => {
+  test("the app's own Connection serves every Organization, and an Organization can't bring its own email", async () => {
     const other = await ownerSession(t.ctx, { orgName: "No key" });
     await assignPlanManually(t.ctx, other.orgId, "metered");
-    expect(await pickConnection(t.ctx, other.orgId, "email.send")).toBeNull();
-    await connect(t.ctx, {
-      organizationId: null,
-      providerId: "postmark",
-      target: { type: "app", id: null },
-      label: "App Postmark",
-      secrets: { key: "pm", webhookSecret: "0123456789abcdef" },
-    });
-    expect((await pickConnection(t.ctx, other.orgId, "email.send"))?.providerId).toBe("postmark");
-    expect((await pickConnection(t.ctx, owner.orgId, "email.send"))?.providerId).toBe("resend");
-    expect(await appCredentials(t.ctx, "postmark")).toEqual({ key: "pm", webhookSecret: "0123456789abcdef" });
+    expect((await pickConnection(t.ctx, other.orgId, "email.send"))?.providerId).toBe("resend");
+    expect(await appCredentials(t.ctx, "resend")).toEqual({ key: "re_x" });
+    await expect(
+      connect(t.ctx, {
+        organizationId: other.orgId,
+        providerId: "postmark",
+        target: { type: "organization", id: other.orgId },
+        label: "Own",
+        secrets: { key: "pm" },
+      }),
+    ).rejects.toMatchObject({ status: 422 });
     const res = await invoke(t.ctx, other.orgId, "email.send", mail);
-    expect(res.provider).toBe("postmark");
-    const [row] = await t.ctx.db.select().from(usageEvents).where(eq(usageEvents.organizationId, other.orgId));
-    expect(row!.costMicros).toBeGreaterThan(0);
+    expect(res.provider).toBe("resend");
   });
 
   test("a Plan that doesn't sell the meter blocks the call; the Organization's own key gets through", async () => {
@@ -95,24 +80,27 @@ describe("the one path to a provider: invoke (ADR 0002)", () => {
     await expect(invoke(t.ctx, bare.orgId, "email.send", mail)).rejects.toMatchObject({ status: 402 });
     await connect(t.ctx, {
       organizationId: bare.orgId,
-      providerId: "resend",
+      providerId: "anthropic",
       target: { type: "organization", id: bare.orgId },
       label: "Own",
-      secrets: { key: "k" },
+      secrets: { apiKey: "k" },
     });
-    expect((await invoke(t.ctx, bare.orgId, "email.send", mail)).mode).toBe("stub");
+    expect((await invoke(t.ctx, bare.orgId, "llm.complete", { prompt: "hi" })).mode).toBe("stub");
   });
 
   test("a provider's secret is stored encrypted and removed on disconnect", async () => {
-    const [c] = await t.ctx.db
-      .select()
-      .from(connections)
-      .where(and(eq(connections.organizationId, owner.orgId), eq(connections.providerId, "resend")));
-    const [cred] = await t.ctx.db.select().from(credentials).where(eq(credentials.connectionId, c!.id));
-    expect(cred!.ciphertext.toString()).not.toContain("re_x");
-    await disconnect(t.ctx, owner.orgId, c!.id, owner.userId);
-    expect((await t.ctx.db.select().from(credentials).where(eq(credentials.connectionId, c!.id))).length).toBe(0);
-    expect((await listConnections(t.ctx, owner.orgId)).map((x) => x.providerId)).toEqual(["slack"]);
+    const id = await connect(t.ctx, {
+      organizationId: owner.orgId,
+      providerId: "anthropic",
+      target: { type: "organization", id: owner.orgId },
+      label: "Own",
+      secrets: { apiKey: "sk-ant-x" },
+    });
+    const [cred] = await t.ctx.db.select().from(credentials).where(eq(credentials.connectionId, id));
+    expect(cred!.ciphertext.toString()).not.toContain("sk-ant-x");
+    await disconnect(t.ctx, owner.orgId, id, owner.userId);
+    expect((await t.ctx.db.select().from(credentials).where(eq(credentials.connectionId, id))).length).toBe(0);
+    expect((await listConnections(t.ctx, owner.orgId)).map((x) => x.providerId)).toEqual([]);
   });
 
   test("a provider that can't attach where it's asked is refused", async () => {
@@ -125,7 +113,12 @@ describe("the one path to a provider: invoke (ADR 0002)", () => {
       }),
     ).rejects.toMatchObject({ status: 422 });
     await expect(
-      connect(t.ctx, { organizationId: owner.orgId, providerId: "resend", target: { type: "app", id: null }, label: "x" }),
+      connect(t.ctx, {
+        organizationId: owner.orgId,
+        providerId: "resend",
+        target: { type: "organization", id: owner.orgId },
+        label: "x",
+      }),
     ).rejects.toMatchObject({
       status: 422,
     });

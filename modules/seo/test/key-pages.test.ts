@@ -64,6 +64,38 @@ describe("key pages", () => {
     expect(invisalign!.from.map((f) => pathOf(f.url))).toEqual(["/blog/braces-or-aligners"]);
   });
 
+  test("with Search Console's clicks, the most clicked pages come first, and a clicked page naming part of the keyword counts", () => {
+    const keyPages = [
+      { id: "1", path: "/services/invisalign", keywords: [{ term: "invisalign clear aligners austin", monthlySearches: 500 }] },
+    ];
+    // Without clicks no page names every word ("clear" is on none).
+    const [plain] = keyPageLinks({ pages, links, city: "Austin", keyPages });
+    expect(plain!.from.map((f) => pathOf(f.url))).toEqual([]);
+    const clicks = new Map([
+      ["/blog/braces-or-aligners", 40],
+      ["/blog/whitening-myths", 300],
+      ["/about", 90],
+    ]);
+    const [k] = keyPageLinks({ pages, links, city: "Austin", keyPages, clicks });
+    // braces-or-aligners names part of it and gets clicks; whitening-myths and about get more but name none of it.
+    expect(k!.from).toEqual([{ url: `${site}blog/braces-or-aligners`, title: "Braces or Invisalign?", clicks: 40 }]);
+
+    const ranked = keyPageLinks({
+      pages,
+      links,
+      city: "Austin",
+      keyPages: [{ id: "2", path: "/services", keywords: [{ term: "teeth whitening", monthlySearches: 900 }] }],
+      clicks: new Map([
+        ["/blog/whitening-at-home", 12],
+        ["/blog/whitening-myths", 300],
+      ]),
+    });
+    expect(ranked[0]!.from.map((f) => [pathOf(f.url), f.clicks])).toEqual([
+      ["/blog/whitening-myths", 300],
+      ["/blog/whitening-at-home", 12],
+    ]);
+  });
+
   test("a key page the crawl didn't find, or with no keywords, has nothing to add", () => {
     const [gone, bare] = keyPageLinks({
       pages,

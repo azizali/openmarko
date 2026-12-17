@@ -14,7 +14,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { Link } from "react-router";
-import { ArrowDown, ArrowUp, Check, ChevronRight, Plus, Search, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, Minus, Plus, Search, Upload, X } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -30,24 +30,39 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon?: ReactNode;
 };
 
+/** How a button looks: shared by `Button` and `ButtonLink`, so a link that reads as a button is the same button. */
+const buttonLook = (variant: NonNullable<BtnProps["variant"]>, size: NonNullable<BtnProps["size"]>) =>
+  cn(
+    "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-[background-color,border-color,color,opacity,transform] duration-150 not-disabled:active:scale-[0.97] disabled:opacity-50",
+    size === "sm" ? "h-7 rounded-md px-2.5 text-[13px] pointer-coarse:h-9" : "h-9 px-3.5 text-[13.5px] pointer-coarse:h-10",
+    variant === "primary" && "bg-ink text-on-ink shadow-control hover:opacity-85",
+    variant === "accent" && "bg-accent text-white hover:opacity-90",
+    variant === "secondary" && "border border-line bg-surface text-fg shadow-control hover:border-line-strong hover:bg-hover",
+    variant === "ghost" && "text-muted hover:bg-hover hover:text-fg",
+    variant === "danger" && "border border-line bg-surface text-bad hover:bg-bad-soft",
+  );
+
 export function Button({ variant = "secondary", size = "md", icon, className, children, ...rest }: BtnProps) {
   return (
-    <button
-      {...rest}
-      className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-[background-color,border-color,color,opacity,transform] duration-150 not-disabled:active:scale-[0.97] disabled:opacity-50",
-        size === "sm" ? "h-7 rounded-md px-2.5 text-[13px] pointer-coarse:h-9" : "h-9 px-3.5 text-[13.5px] pointer-coarse:h-10",
-        variant === "primary" && "bg-ink text-on-ink shadow-control hover:opacity-85",
-        variant === "accent" && "bg-accent text-white hover:opacity-90",
-        variant === "secondary" && "border border-line bg-surface text-fg shadow-control hover:border-line-strong hover:bg-hover",
-        variant === "ghost" && "text-muted hover:bg-hover hover:text-fg",
-        variant === "danger" && "border border-line bg-surface text-bad hover:bg-bad-soft",
-        className,
-      )}
-    >
+    <button {...rest} className={cn(buttonLook(variant, size), className)}>
       {icon}
       {children}
     </button>
+  );
+}
+
+/** A button that goes somewhere: a link, looking like `Button`. For "Open reviews", not for something done in place. */
+export function ButtonLink({
+  to,
+  variant = "secondary",
+  size = "md",
+  className,
+  children,
+}: Pick<BtnProps, "variant" | "size" | "className" | "children"> & { to: string }) {
+  return (
+    <Link to={to} className={cn(buttonLook(variant, size), className)}>
+      {children}
+    </Link>
   );
 }
 
@@ -90,7 +105,7 @@ export function FormFooter({
 }
 
 export function Card({ className, children, pad = true }: { className?: string; children: ReactNode; pad?: boolean }) {
-  return <div className={cn("rounded-xl border border-line bg-surface shadow-card", pad && "p-5", className)}>{children}</div>;
+  return <div className={cn("rounded-xl border border-line bg-surface shadow-card", pad && "p-4", className)}>{children}</div>;
 }
 
 export function CardHeader({ title, sub, right }: { title: ReactNode; sub?: ReactNode; right?: ReactNode }) {
@@ -293,6 +308,53 @@ export function Badge({ tone = "neutral", children, className }: { tone?: Tone; 
   );
 }
 
+const markBg: Record<Tone, string> = {
+  neutral: "bg-subtle",
+  good: "bg-good",
+  bad: "bg-bad",
+  warn: "bg-warn",
+  info: "bg-info",
+  accent: "bg-accent",
+};
+
+/**
+ * A status as a solid disc with a white glyph: a check (done), an exclamation (needs attention), a dot (waiting on
+ * you) or a dash (not started). The one way a result or state is marked, so the app reads the same everywhere.
+ */
+export function StatusMark({
+  tone,
+  kind,
+  size = 20,
+  label,
+  className,
+}: {
+  tone: Tone;
+  kind: "check" | "alert" | "dot" | "dash";
+  size?: number;
+  label?: string;
+  className?: string;
+}) {
+  const glyph = Math.round(size * 0.6);
+  return (
+    <span
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      style={{ width: size, height: size }}
+      className={cn("inline-grid shrink-0 place-items-center rounded-full text-on-ink", markBg[tone], className)}
+    >
+      {kind === "check" && <Check size={glyph} strokeWidth={3} aria-hidden />}
+      {kind === "alert" && (
+        <span style={{ fontSize: glyph + 1 }} className="leading-none font-bold">
+          !
+        </span>
+      )}
+      {kind === "dot" && <span style={{ width: glyph / 2, height: glyph / 2 }} className="rounded-full bg-on-ink" />}
+      {kind === "dash" && <Minus size={glyph} strokeWidth={3} aria-hidden />}
+    </span>
+  );
+}
+
 export function Dot({ tone }: { tone: Tone }) {
   const c = { neutral: "bg-subtle", good: "bg-good", bad: "bg-bad", warn: "bg-warn", info: "bg-info", accent: "bg-accent" }[tone];
   return <span className={cn("inline-block size-2 shrink-0 rounded-full", c)} aria-hidden />;
@@ -356,29 +418,47 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
   );
 }
 
+/**
+ * Every page's header, one rhythm everywhere: the way back (`crumbs`), then the title with its line of help directly
+ * under it, the page's controls at the top right (aligned with the title's top, whatever they hold underneath), then
+ * its tabs, and one gap to the content. `detail` is a page about one thing (a keyword, a business), whose title is
+ * smaller than a section's.
+ */
 export function PageHeader({
   title,
   sub,
   actions,
   crumbs,
+  tabs,
+  detail = false,
 }: {
   title: ReactNode;
   sub?: ReactNode;
   actions?: ReactNode;
   crumbs?: ReactNode;
+  tabs?: ReactNode;
+  detail?: boolean;
 }) {
   return (
-    <div className="mb-7">
-      {crumbs && <div className="mb-3 text-[13px] text-muted">{crumbs}</div>}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        {/* A long title (a question) wraps in the space the actions leave, rather than pushing them to a row of their own. */}
+    <header className="mb-8">
+      {crumbs && <div className="mb-2 text-[13px] text-muted">{crumbs}</div>}
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        {/* A long title (a question, a business) wraps in the space the actions leave, rather than pushing them to a row of their own. */}
         <div className="min-w-0 flex-1 basis-[20rem]">
-          <h1 className="font-serif text-[34px] leading-[1.1] tracking-[-0.02em] text-balance">{title}</h1>
-          {sub && <p className="mt-1.5 max-w-2xl text-[14px] text-muted">{sub}</p>}
+          <h1
+            className={cn(
+              "font-serif tracking-[-0.02em] text-balance",
+              detail ? "text-[28px] leading-[1.15]" : "text-[34px] leading-[1.1]",
+            )}
+          >
+            {title}
+          </h1>
+          {sub && <div className="mt-2 max-w-2xl text-[14px] text-muted">{sub}</div>}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex shrink-0 flex-wrap items-start gap-2">{actions}</div>}
       </div>
-    </div>
+      {tabs && <div className="mt-6">{tabs}</div>}
+    </header>
   );
 }
 
@@ -601,14 +681,25 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
-export function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
+export function Checkbox({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label?: string;
+  disabled?: boolean;
+}) {
   return (
     <input
       type="checkbox"
       aria-label={label}
       checked={checked}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.checked)}
-      className="size-4 cursor-pointer rounded border-line-strong accent-[var(--ink)]"
+      className="size-4 cursor-pointer rounded border-line-strong accent-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40"
     />
   );
 }

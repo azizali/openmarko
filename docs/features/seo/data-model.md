@@ -1,21 +1,29 @@
 # SEO: data model
 
-Status: **built** (`modules/seo/src/schema.ts`, migration `0004_seo`). Q1 to Q12 refer to the planning questions; every one
+Status: **built** (`modules/seo/src/schema.ts`, in the one migration `0000_initial`, ADR 0048). Q1 to Q12 refer to the planning questions; every one
 is decided below. ADR 0033 records the decisions.
 
 What changed while building (2026-11-22):
 
 - Locations are checked on **automation's schedule** (one `automation.schedules` row per Location, job `seo.check`), so there
   is no `next_check_at`. Each cycle of checks is one automation Run; its cost is the sum of its provider calls.
+- `locations.takes_emergencies` (nullable boolean) is the owner's answer to whether the business takes emergency or same-day
+  work: null until answered, and only true lets emergency searches, services and categories be suggested (ADR 0046).
+- `websites.gsc_connection_id` and `gsc_property` link a website to its Search Console property, shared by every
+  Location on it; `search_synced_at` is when its numbers last came in. `site_search_pages` (clicks, views and position
+  per page) and `site_search_queries` (the most clicked searches per page) hold the last 28 days Google has numbers
+  for, replaced whole each day (ADR 0047).
 - `locations` also keeps `city`, `country_code`, `services` (keyword and question ideas come from them) and `engines` (the
   AI assistants its questions are asked of). `check_every` is `daily`, `weekly` or `monthly`.
 - `keyword_metrics` is keyed by `country_code` (two letters) rather than a provider location code.
 - `checks` also keeps `queue`, `calls` and `error`; its status is `running`, `filing` (claimed by the one collection that
   files it), `done` or `failed`. `provider_tasks.raw` holds the normalised result and `error` why a task failed.
-- `suggestions.score` orders the list (higher first).
+- `todos.score` orders the list (higher first). The table was `suggestions` until ADR 0048.
+- A Location's Google Business Profile link is its own row, `profile_links` (ADR 0048): reviews and drafts cascade
+  from it, so unlinking or linking another profile forgets them.
 - A business is set up once per Organization: a partial unique index on `locations (organization_id, place_id)` for
-  Locations that aren't archived (migration `0005`).
-- "Checking" and a cycle's "finished" follow its automation Run, which finishes after the suggestions are written.
+  Locations that aren't archived.
+- "Checking" and a cycle's "finished" follow its automation Run, which finishes after the to-dos are written.
 
 Decided (2026-11-21):
 
@@ -30,10 +38,10 @@ Decided (2026-11-21):
 - Q10: API costs becomes an App admin page with real spend per Organization.
 - Q11: onboarding starts after creating an Organization when SEO is on, and from the SEO page with no Location; customers see Plan usage, not dollars.
 
-- Q4: applying a suggestion goes through an automation Task executor (Apply, Undo, Activity, Autopilot); the `seo`
+- Q4: applying a to-do goes through an automation Task executor (Apply, Undo, Activity, Auto-apply); the `seo`
   module depends on `automation`.
 - Q12: v1 includes competitor facts from Maps results, the results card (Business Profile performance), and three
-  more suggestion kinds: get listed, question ideas from "People also ask", and profile gaps. Review replies are not
+  more to-do kinds: get listed, question ideas from "People also ask", and profile gaps. Review replies are not
   in v1, so there is no `reviews` table yet.
 - Google Business Profile API access is not approved yet; the Google adapter is built and tested in stub mode until
   it is.
@@ -45,7 +53,7 @@ All tables live in the Postgres schema `seo`. Ids are UUIDv7 made in the app. Ti
 1. **Public catalog.** Facts about the outside world that are the same for everyone: Google businesses, their
    ratings over time, monthly searches for a term. No `organization_id`. A row says nothing about who tracks it (Q3).
 2. **What an Organization tracks.** Its Locations, Websites, keywords, questions, competitor exceptions and
-   suggestions. Every row has `organization_id` and cascades when the Organization is deleted.
+   to-dos. Every row has `organization_id` and cascades when the Organization is deleted.
 3. **Results.** What each check found, over time. Summaries are worked out once, when results arrive, so pages
    read small tables and never add up raw data on request.
 
@@ -59,7 +67,7 @@ erDiagram
     auth_organization ||--o{ websites : owns
     auth_organization ||--o{ locations : owns
     websites |o--o{ locations : "serves"
-    places |o--o{ locations : "is (Google profile)"
+    places |o--o{ locations : "is (Google Business Profile)"
     integrations_connections |o--o{ locations : "Google Business Profile"
 
     locations ||--o{ keywords : tracks
@@ -77,8 +85,8 @@ erDiagram
     checks ||--o{ ai_answers : "AI answers check"
 
     places ||--o{ place_snapshots : "rating over time"
-    locations ||--o{ suggestions : "what to do next"
-    automation_tasks |o--o| suggestions : "Apply / Undo"
+    locations ||--o{ todos : "what to do next"
+    automation_tasks |o--o| todos : "Apply / Undo"
 ```
 
 Outside the `seo` schema: `auth.organization` (Better Auth), `integrations.connections` (the Google Connection),
@@ -103,6 +111,8 @@ erDiagram
         float lng
         text domain "null when none"
         text phone
+        text_array topics "what its customers mention in reviews"
+        timestamptz details_at "full profile last read; monthly"
         timestamptz first_seen_at
         timestamptz updated_at
     }
@@ -151,6 +161,9 @@ erDiagram
         uuid id PK
         text organization_id FK
         text domain "unique per Organization"
+        uuid gsc_connection_id FK "integrations.connections"
+        text gsc_property "sc-domain:example.com"
+        timestamptz search_synced_at
         timestamptz created_at
     }
     locations {
@@ -174,8 +187,6 @@ erDiagram
         smallint grid_size "5, 7 or 9"
         int grid_radius_m
         text check_every "daily | weekly | monthly"
-        uuid gbp_connection_id FK "integrations.connections"
-        text gbp_location_name "locations/123..."
         text created_by
         timestamptz created_at
     }
@@ -395,7 +406,7 @@ erDiagram
 
 - Answers name businesses as free text; `place_id` is filled when the name matches a place nearby. Unmatched
   names still count in **Competitors** under the AI answers channel.
-- `ai_citations` feeds the "Get listed on Healthgrades" kind of suggestion (Q12).
+- `ai_citations` feeds the "Get listed on Healthgrades" kind of to-do (Q12).
 
 ### Site audit
 
@@ -447,7 +458,7 @@ erDiagram
 
 - The crawl's facts are kept per page; what counts as an issue is decided when it's filed (`audit/issues.ts`), so the
   rules can change without a new crawl. A site-wide issue is listed on the home page's row.
-- `audit_issues` is the summary the Site audit page reads, and what the `site` suggestion rule compares between audits.
+- `audit_issues` is the summary the Site audit page reads, and what the `site` to-do rule compares between audits.
 - `audit_links` holds the links between the site's own pages (5,000 at most per crawl): how many pages link to each
   key page, and what the `link` rule checks before suggesting a link that's already there. A page's `title`, `h1` and
   address say what it's about (`key-pages/logic.ts`).
@@ -512,7 +523,7 @@ erDiagram
     }
 ```
 
-- Credits go on what someone chose (ADR 0039). A check of yours writes your row in full and a counted row (totals
+- Credits go on what someone chose (ADR 0053). A check of yours writes your row in full and a counted row (totals
   only) for each picked competitor; Read links writes one competitor's row in full. The page takes each business's
   latest counted row and latest full row, so a competitor read months ago still lists while its totals stay fresh.
 - `backlink_sites` and `backlink_links` hold up to 1,000 websites and 1,000 links (three a website) per business read
@@ -525,19 +536,19 @@ erDiagram
 No table of its own. It reads `map_standings`, `serp_items` and `ai_mentions` for the Location's latest checks,
 minus `competitor_overrides` hidden, plus those added, and the newest `place_snapshots` for profile facts.
 
-## 5. Suggestions
+## 5. To-dos
 
 ```mermaid
 erDiagram
-    locations ||--o{ suggestions : ""
-    checks |o--o{ suggestions : "written after"
-    automation_tasks |o--o| suggestions : "Apply / Undo"
+    locations ||--o{ todos : ""
+    checks |o--o{ todos : "written after"
+    automation_tasks |o--o| todos : "Apply / Undo"
 
-    suggestions {
+    todos {
         uuid id PK
         text organization_id FK
         uuid location_id FK
-        text kind "track_keyword | track_question | profile_change | post | listing | site_fix | add_link | get_link | redirect"
+        text kind "track_keyword | track_question | profile_change | post | listing | site_fix | add_link | review_replies | get_link | redirect"
         text helps "maps | keywords | ai: the check it moves most"
         text title
         text why
@@ -556,17 +567,17 @@ erDiagram
 
 - `payload` is a union checked by a zod schema per `kind`: a term to track; a profile field before and after; a
   post's text; a directory to get listed on; a site audit issue with its count, sample pages, every check it holds
-  back (`helps`), the steps and what to paste; links to add: a key page's URL, the words to link with and the pages to link from; a link to get: the website,
+  back (`helps`), the steps and what to paste; links to add: a key page's URL, the words to link with and the pages to link from; reviews to reply to: how many of the newest have none, how many are 1 or 2 stars and how long the oldest has waited; a link to get: the website,
   whether it's a directory, the competitors it links to and the checks it moves (`helps`); a redirect: the gone
   page, the websites linking to it and where it should go.
 - `fingerprint` (kind plus its subject, such as `track_keyword:emergency dentist austin`) stops a dismissed or
-  applied suggestion coming back each week. A site fix's is `site_fix:<code>:<audit check id>`, the audit where the
-  issue's current run began, so an issue that's fixed and then comes back is a new suggestion. A link to add's is
-  `add_link:<key page's path>:<words to link with>`. A link to get's is `get_link:<website>`, a redirect's
-  `redirect:<path>`.
+  applied to-do coming back each week. A site fix's is `site_fix:<code>:<audit check id>`, the audit where the
+  issue's current run began, so an issue that's fixed and then comes back is a new to-do. A link to add's is
+  `add_link:<key page's path>:<words to link with>`. The reviews to-do's is `review_replies:<id of the newest unanswered review>`, kept while it's open and so
+  refreshed with the latest counts. A link to get's is `get_link:<website>`, a redirect's `redirect:<path>`.
 - Apply and Undo go through an automation Task executor, which keeps the revert data, writes Activity and lets
-  Autopilot act (Q4). `listing` and profile gaps (a `profile_change` with an empty before) come from the
-  improvements (Q12); question ideas from "People also ask" are `track_question` suggestions.
+  Auto-apply act (Q4). `listing` and profile gaps (a `profile_change` with an empty before) come from the
+  improvements (Q12); question ideas from "People also ask" are `track_question` to-dos.
 
 ## 6. With Google Business Profile connected (Q12)
 
@@ -574,6 +585,21 @@ erDiagram
 erDiagram
     locations ||--o{ profile_metrics : "daily"
     locations ||--o{ profile_search_terms : "monthly"
+    locations ||--o| profile_links : "linked profile"
+    profile_links ||--o{ review_drafts : "one per review"
+    profile_links ||--o{ reviews : "kept from Google"
+
+    profile_links {
+        uuid location_id PK,FK
+        text organization_id FK
+        uuid connection_id "integrations.connections"
+        text name "accounts/1/locations/2"
+        timestamptz linked_at
+        timestamptz reviews_synced_at
+        timestamptz reviews_full_at
+        float average
+        int total
+    }
 
     profile_metrics {
         uuid location_id PK,FK
@@ -582,8 +608,12 @@ erDiagram
         int calls
         int website_clicks
         int direction_requests
+        int messages
+        int bookings
         int impressions_maps
         int impressions_search
+        int impressions_maps_mobile
+        int impressions_search_mobile
     }
     profile_search_terms {
         uuid location_id PK,FK
@@ -592,11 +622,41 @@ erDiagram
         text organization_id FK
         int impressions
     }
+    reviews {
+        uuid location_id PK,FK
+        text review_id PK
+        text organization_id FK
+        text name
+        text reviewer
+        bool anonymous
+        smallint stars
+        text comment
+        timestamptz created_at
+        timestamptz updated_at
+        text reply_comment
+        timestamptz reply_updated_at
+        bool reply_auto
+        timestamptz seen_at
+    }
+    review_drafts {
+        uuid location_id PK,FK
+        text review_id PK
+        text organization_id FK
+        text body
+        text by
+        timestamptz created_at
+    }
 ```
 
-From the Business Profile APIs, only for a connected Location. `profile_metrics` is the **results** card on the
-overview (are rankings turning into calls?); `profile_search_terms` are real searches that showed the profile and
-seed keyword suggestions. Reviews (and replying to them) are not in v1.
+From the Business Profile APIs, only for a connected Location. `profile_metrics` is the dashboard's Google
+Business Profile charts (are rankings turning into calls?), a row a day; the daily sync reads the last 35 days, and
+the last 370 while a Location holds less than ten months of them, so the charts start with history;
+`profile_search_terms` are real searches that showed the profile and seed keyword suggestions, a month at a time
+(asked for until last month's are held); both stay on the Location as its history when the profile is unlinked.
+`profile_links` is the link itself, with when the reviews were last read and Google's own average and total. `reviews`
+keeps the profile's Google reviews, so the Reviews page pages and filters in the database (`reviews/sync.ts` brings
+them up to date); they cascade from the link, so unlinking the profile or linking another forgets them. `review_drafts` keeps a drafted reply (`by` is `model` or `template`) until it is posted or
+discarded, one per review.
 
 ## Volume and growth
 

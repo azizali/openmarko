@@ -12,7 +12,7 @@ Your product's logic is a module: `modules/<id>/` with `src/schema.ts`, `src/mod
 6. A page in `apps/web/src/pages/`, a route in `App.tsx`, a sidebar entry in `components/Layout.tsx`. If the module is optional, put the page behind `__MODULE_<ID>__ && import(...)`.
 7. Tests in `test/`: `createTestDb()`, `ownerSession()`, `requester(buildApi(ctx, compose(ctx)))`.
 
-Reach other modules through their `index.ts` only. Reach billing and knowledge through `billingOf(ctx)` and `knowledgeOf(ctx)`, never by import, so they can be off.
+Reach other modules through their `index.ts` only. Reach billing, knowledge and the models through `billingOf(ctx)`, `knowledgeOf(ctx)` and `textModelOf(ctx)` (one question to a model, metered; the SEO drafts use it), never by import, so they can be off.
 
 ## A new provider
 
@@ -21,7 +21,7 @@ Reach other modules through their `index.ts` only. Reach billing and knowledge t
 3. Register the adapter in `adapters/index.ts`. If it costs money, a meter in `packages/shared/src/metering.ts`.
 4. Call it with `invoke(ctx, orgId, "capability.id", input)`.
 
-A provider people connect by signing in (OAuth) has `auth: "oauth"` and no fields, plus an entry in `oauthProviders` (`modules/integrations/src/oauth.ts`): its consent and token addresses, scopes, and the app's client. The web app starts it with `POST …/connections/oauth/<provider>` and sends the browser to the address it returns; the provider comes back to `/api/v1/oauth/<provider>/callback`, which stores the refresh token as the Connection's secret. Adapters get `accessToken()` in their call context. A cost the app pays but Plans don't sell is a meter with `costOnly: true`: recorded, never checked. It picks the Connection, checks the Plan, meters, and records usage.
+A provider people connect by signing in (OAuth) has `auth: "oauth"` and no fields, plus an entry in `oauthProviders` (`modules/integrations/src/oauth.ts`): its consent, token and revoke addresses (disconnecting withdraws the sign-in at the provider), scopes, and the app's client. The web app starts it with `POST …/connections/oauth/<provider>` and sends the browser to the address it returns; the provider comes back to `/api/v1/oauth/<provider>/callback`, which stores the refresh token as the Connection's secret. Adapters get `accessToken()` in their call context. A cost the app pays but Plans don't sell is a meter with `costOnly: true`: recorded, never checked. It picks the Connection, checks the Plan, meters, and records usage.
 
 ## A feature switch
 
@@ -29,11 +29,11 @@ Add it to `features` in `app.config.ts`. It appears in Settings → Features for
 
 ## A Task kind
 
-`registerExecutor("<kind>", { apply, revert })` in your module's `setup`. `apply` does the change and returns what `revert` needs. Propose with `proposeTask(ctx, { kind, featureId, action, title, payload, ... })`: it waits in Automation → Tasks, or applies at once when the Organization's Autopilot says `on` for that action. The boilerplate ships `organization.rename` as the example.
+`registerExecutor("<kind>", { apply, revert })` in your module's `setup`. `apply` does the change and returns what `revert` needs. Propose with `proposeTask(ctx, { kind, featureId, action, title, payload, ... })`: it waits in Automation → Tasks, or applies at once when the Organization's Auto-apply says `on` for that action. The levels (`off`, `ask`, `on`, per action; one left out asks) are read with `GET /api/v1/organizations/:orgId/autoApply` and set one action at a time with `PUT` (`{ action, level }`, Auto-apply's Edit). The boilerplate ships `organization.rename` as the example.
 
 ## A tool for the assistant
 
-Return it from `setup`: `{ routes, jobs, tools: [myTool] }`, each made with `defineTool({ name, description, input, requires, effect, run })` (`packages/kernel/src/tools.ts`, ADR 0036). Name it `<module id>.<verb_noun>`; `requires` is a permission your manifest (or one it depends on) declares; both are checked at boot. `effect: "read"` returns a small JSON summary from your services, scoped to `caller.orgId`. `effect: "propose"` never writes: it calls `proposeTask(..., createdByType: "assistant")` and returns `{ taskId, applied, title }`, so Autopilot decides. Throw an AppError to tell the model why not. Members whose Role lacks `requires` are never offered it. Automation's `tools.ts` has one of each. To try one without a model key, send `/tool <module>__<verb_noun> {json}` in the app's chat: the stub model calls it and reports what it returned.
+Return it from `setup`: `{ routes, jobs, tools: [myTool] }`, each made with `defineTool({ name, description, input, requires, effect, run })` (`packages/kernel/src/tools.ts`, ADR 0036). Name it `<module id>.<verb_noun>`; `requires` is a permission your manifest (or one it depends on) declares; both are checked at boot. `effect: "read"` returns a small JSON summary from your services, scoped to `caller.orgId`. `effect: "propose"` never writes: it calls `proposeTask(..., createdByType: "assistant")` and returns `{ taskId, applied, title }`, so Auto-apply decides. Throw an AppError to tell the model why not. Members whose Role lacks `requires` are never offered it. Automation's `tools.ts` has one of each. To try one without a model key, send `/tool <module>__<verb_noun> {json}` in the app's chat: the stub model calls it and reports what it returned.
 
 ## A job
 

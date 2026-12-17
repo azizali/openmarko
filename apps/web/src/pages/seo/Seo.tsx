@@ -1,21 +1,22 @@
-// Search (/seo, the SEO module): the overview, then Rankings (one page per check, and competitors) and Actions (the
-// Action plan, and the Site audit with its Key pages and Backlinks that feed it), for one Location at a time. Rankings and Actions are one sidebar entry
-// each; their pages are tabs across the top of each other (SectionTabs), and a deep page has breadcrumbs instead. A page may have deeper pages under it
-// (/seo/maps/<keyword>, /seo/site-audit/<issue>), read from the rest of the path by the page itself. The Location comes from `?location=`,
-// else the one last opened in this Organization, else the first; a switcher shows only when there's more than one.
-// With no Location yet, SEO starts with setup (/seo/setup). Each page lives in its own file beside this one.
+// Search (/seo, the SEO module), for one Location at a time. Each page is its own row in the sidebar (ADR 0041):
+// To-do and Reviews, where what waits for someone is; Google profile and Website (the site audit, with its Key pages) and Backlinks,
+// the business's presence; Google Maps, Google search, AI answers and Competitors, its rankings. A page may have deeper pages under it (/seo/maps/<keyword>, /seo/site-audit/<issue>),
+// read from the rest of the path by the page itself, with "Google Maps ›" above its name as the way back. The Location
+// comes from `?location=`, else the one last opened in this Organization, else the first; a switcher shows only when
+// there's more than one. Where it stands overall is the Dashboard (pages/seo/Dashboard.tsx), which /seo opens. With no Location
+// yet, SEO starts with setup (/seo/setup). Each page lives in its own file beside this one.
 import { createContext, lazy, use, useEffect, useMemo, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChevronRight, MapPin } from "lucide-react";
-import { PageHeader, Select, cn, type Crumb } from "../../components/ui";
+import { PageHeader, Select, type Crumb } from "../../components/ui";
 import { LoadError } from "../../components/Feedback";
 import { useLoad } from "../../lib/useLoad";
 import { useOrg, useSession } from "../../lib/session";
 import { locationApi, seoApi, type LocationView } from "./api";
-import { CheckLine, CheckNowButton, ChecksProvider, kindsOf, useAfterCheck } from "./checks";
+import { CheckNow, ChecksProvider, kindsOf, useAfterCheck } from "./checks";
+import { remember, remembered } from "./remember";
 
 const pages = {
-  overview: lazy(() => import("./Overview")),
   maps: lazy(() => import("./Maps")),
   keywords: lazy(() => import("./Keywords")),
   ai: lazy(() => import("./Ai")),
@@ -23,43 +24,25 @@ const pages = {
   plan: lazy(() => import("./Plan")),
   "site-audit": lazy(() => import("./SiteAudit")),
   backlinks: lazy(() => import("./Backlinks")),
+  profile: lazy(() => import("./GoogleProfile")),
+  reviews: lazy(() => import("./Reviews")),
   settings: lazy(() => import("./Settings")),
 };
 export type SeoTab = keyof typeof pages;
 
-/** The page names, as the sidebar and headers read them. */
+/** The page names, as the sidebar and the page's heading say them. */
 export const tabNames: Record<SeoTab, string> = {
-  overview: "Search",
-  maps: "Google Maps ranking",
-  keywords: "Google search ranking",
+  maps: "Google Maps",
+  keywords: "Google search",
   ai: "AI answers",
   competitors: "Competitors",
-  plan: "Action plan",
-  "site-audit": "Site audit",
+  plan: "To-do",
+  "site-audit": "Website",
   backlinks: "Backlinks",
+  profile: "Google profile",
+  reviews: "Reviews",
   settings: "Search settings",
 };
-
-/** Rankings and Actions: each a sidebar entry whose pages are tabs, in this order. */
-const sections: { label: string; tabs: { tab: SeoTab; label: string }[] }[] = [
-  {
-    label: "Rankings",
-    tabs: [
-      { tab: "maps", label: "Google Maps" },
-      { tab: "keywords", label: "Google search" },
-      { tab: "ai", label: "AI answers" },
-      { tab: "competitors", label: "Competitors" },
-    ],
-  },
-  {
-    label: "Actions",
-    tabs: [
-      { tab: "plan", label: "Action plan" },
-      { tab: "site-audit", label: "Site audit" },
-      { tab: "backlinks", label: "Backlinks" },
-    ],
-  },
-];
 
 type SeoContextValue = {
   orgId: string;
@@ -77,26 +60,13 @@ export function useSeo(): SeoContextValue {
   return v;
 }
 
-const rememberKey = (orgId: string) => `seo-location-${orgId}`;
-function remembered(orgId: string): string | null {
-  try {
-    return localStorage.getItem(rememberKey(orgId));
-  } catch {
-    return null;
-  }
-}
-function remember(orgId: string, id: string) {
-  try {
-    localStorage.setItem(rememberKey(orgId), id);
-  } catch {
-    // Storage blocked: the choice lasts until the page reloads.
-  }
-}
-
-export default function Seo() {
+/**
+ * The Organization's launched Locations and the one being looked at: `?location=`, else the one last opened here, else
+ * the first. Search's pages and the dashboard share it, so both open on the same Location.
+ */
+export function useSeoLocation() {
   const org = useOrg();
   const { can } = useSession();
-  const { tab } = useParams();
   const [params] = useSearchParams();
   const locations = useLoad(() => seoApi(org.id).locations.get(), [org.id]);
   const list = useMemo(() => (locations.data ?? []).filter((l) => l.status !== "draft"), [locations.data]);
@@ -121,32 +91,39 @@ export default function Seo() {
         : null,
     [org.id, location, list, reload, can],
   );
+  return { locations, value };
+}
 
-  const known = !!tab && Object.hasOwn(pages, tab);
-  const page = (known ? tab : "overview") as SeoTab;
-  if (locations.error) return <LoadError what="SEO">{locations.error}</LoadError>;
-  if (!locations.data) return null;
-  // Nothing launched yet: a draft goes back to where setup left off.
-  if (!location || !value) {
-    const draft = locations.data.find((l) => l.status === "draft");
-    return <Navigate replace to={draft ? `/seo/setup?location=${draft.id}` : "/seo/setup"} />;
-  }
-  const Page = pages[page];
+/** One Location's context for what's inside it, with what's being checked: Search's pages, and the dashboard. */
+export function SeoScope({ value, children }: { value: SeoContextValue; children: ReactNode }) {
   return (
     <SeoContext value={value}>
-      {/* A tab name that isn't a page lands on the overview. */}
-      {tab && !known ? (
-        <Navigate replace to="/seo" />
-      ) : (
-        <ChecksProvider>
-          <Page />
-        </ChecksProvider>
-      )}
+      <ChecksProvider>{children}</ChecksProvider>
     </SeoContext>
   );
 }
 
-/** The switcher between Locations, shown in a page's header when there's more than one. */
+export default function Seo() {
+  const { tab } = useParams();
+  const { locations, value } = useSeoLocation();
+  const known = !!tab && Object.hasOwn(pages, tab);
+  if (locations.error) return <LoadError what="SEO">{locations.error}</LoadError>;
+  if (!locations.data) return null;
+  // Nothing launched yet: a draft goes back to where setup left off.
+  if (!value) {
+    const draft = locations.data.find((l) => l.status === "draft");
+    return <Navigate replace to={draft ? `/seo/setup?location=${draft.id}` : "/seo/setup"} />;
+  }
+  // Where the business stands is the dashboard: /seo and a tab that isn't a page land there.
+  if (!known) return <Navigate replace to={`/?location=${value.location.id}`} />;
+  const Page = pages[tab as SeoTab];
+  return (
+    <SeoScope value={value}>
+      <Page />
+    </SeoScope>
+  );
+}
+
 export function LocationSwitcher() {
   const { location, locations } = useSeo();
   const [, setParams] = useSearchParams();
@@ -179,12 +156,11 @@ export function LocationSwitcher() {
 }
 
 /**
- * A page's header. On a Rankings or Actions page it's the section's: its name, the Location switcher, the page's own
- * buttons and Check now, then its tabs as the header's lower edge, then the page's own line under them: the list page's one fact, or for a
- * deep page (one keyword, one issue) its name and its line; its tab stays selected and is the way back to the list,
- * and a page further down (a business seen on a keyword) has the steps between, "dentist ›", above its name. The overview and settings have a plain header.
- * Check now's caption says when the data was last checked (checks.tsx). `trail` is the steps below the tab, ending
- * with this page.
+ * A page's header: the page's name (a deep page's own name, under "Google Maps ›" as the way back; a page further down
+ * adds the steps between, "Google Maps › dentist ›") with the page's line under it, the Location switcher, the page's
+ * own buttons and Check now at the top right.
+ * It is the app's PageHeader, so every page has the same rhythm. Check now's
+ * caption says when the data was last checked (checks.tsx). `trail` is the steps below the page, ending with this page.
  */
 export function SeoHeader({
   tab,
@@ -192,7 +168,7 @@ export function SeoHeader({
   trail,
   sub,
   actions,
-  suggestions,
+  todos,
   switcher = true,
 }: {
   tab: SeoTab;
@@ -201,92 +177,58 @@ export function SeoHeader({
   trail?: Crumb[];
   sub: ReactNode;
   actions?: ReactNode;
-  /** The check whose open actions a link after `sub` counts, opening them on the Action plan. Shown only when there are some. */
-  suggestions?: "maps" | "keywords" | "ai";
+  /** The check whose open actions a link after `sub` counts, opening them on the To-do list. Shown only when there are some. */
+  todos?: "maps" | "keywords" | "ai";
   /** False where the page lists the Locations itself (settings), so there's one way to choose, not two. */
   switcher?: boolean;
 }) {
   const href = useSeoHref();
-  const line = suggestions ? (
+  const line = todos ? (
     <>
       {sub}
-      <SuggestionsLink helps={suggestions} />
+      <TodosLink helps={todos} />
     </>
   ) : (
     sub
   );
-  const section = sections.find((x) => x.tabs.some((t) => t.tab === tab));
-  if (!section)
-    return (
-      <PageHeader
-        title={title ?? tabNames[tab]}
-        sub={line}
-        actions={
-          <div className="flex flex-col gap-2 sm:items-end">
-            <div className="flex flex-wrap items-center gap-2">
+  const deep = !!trail;
+  // The way back up from a deep page: its list first ("Google Maps ›"), then the steps between it and this page.
+  const back: Crumb[] = deep ? [{ label: tabNames[tab], to: href(`/seo/${tab}`) }, ...trail.slice(0, -1)] : [];
+  return (
+    <PageHeader
+      detail={deep}
+      title={deep ? title : (title ?? tabNames[tab])}
+      sub={line || undefined}
+      crumbs={
+        back.length > 0 && (
+          <nav aria-label="Back" className="flex flex-wrap items-center gap-1">
+            {back.map((c, i) => (
+              <span key={i} className="flex min-w-0 items-center gap-1">
+                {c.to ? (
+                  <Link to={c.to} className="truncate underline-offset-2 hover:text-fg hover:underline">
+                    {c.label}
+                  </Link>
+                ) : (
+                  <span className="truncate">{c.label}</span>
+                )}
+                <ChevronRight size={13} className="shrink-0 text-subtle" aria-hidden />
+              </span>
+            ))}
+          </nav>
+        )
+      }
+      actions={
+        <CheckNow
+          view={tab}
+          before={
+            <>
               {switcher && <LocationSwitcher />}
               {actions}
-              <CheckNowButton tab={tab} />
-            </div>
-            <CheckLine tab={tab} className="sm:justify-end" />
-          </div>
-        }
-      />
-    );
-
-  const deep = !!trail;
-  // The way back up from a page two or more levels down: the steps between its tab and it. The selected tab is the way
-  // back to the list itself, so it isn't repeated.
-  const back: Crumb[] = deep ? trail.slice(0, -1) : [];
-  return (
-    <div className="mb-7">
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <h1 className="font-serif text-[34px] leading-[1.1] tracking-[-0.02em]">{section.label}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          {switcher && <LocationSwitcher />}
-          {actions}
-          <CheckNowButton tab={tab} />
-        </div>
-      </div>
-      <nav aria-label={section.label} className="mt-5 flex gap-6 overflow-x-auto border-b border-line">
-        {section.tabs.map((t) => (
-          <Link
-            key={t.tab}
-            to={href(`/seo/${t.tab}`)}
-            aria-current={t.tab === tab ? (deep ? "location" : "page") : undefined}
-            className={cn(
-              "-mb-px border-b-2 pb-2.5 text-[14px] whitespace-nowrap transition-colors",
-              t.tab === tab ? "border-ink font-medium text-fg" : "border-transparent text-muted hover:text-fg",
-            )}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </nav>
-      <div className={cn("mt-4 flex flex-wrap justify-between gap-x-6 gap-y-2", deep ? "items-end" : "items-baseline")}>
-        <div className="min-w-0 flex-1 basis-[20rem]">
-          {back.length > 0 && (
-            <nav aria-label="Back" className="mb-1.5 flex flex-wrap items-center gap-1 text-[13px] text-muted">
-              {back.map((c, i) => (
-                <span key={i} className="flex min-w-0 items-center gap-1">
-                  {c.to ? (
-                    <Link to={c.to} className="truncate underline-offset-2 hover:text-fg hover:underline">
-                      {c.label}
-                    </Link>
-                  ) : (
-                    <span className="truncate">{c.label}</span>
-                  )}
-                  <ChevronRight size={13} className="shrink-0 text-subtle" aria-hidden />
-                </span>
-              ))}
-            </nav>
-          )}
-          {deep && <h2 className="text-[22px] leading-snug font-medium tracking-[-0.01em] text-balance">{title}</h2>}
-          {line && <p className={cn("max-w-2xl text-[14px] text-muted", deep && "mt-1")}>{line}</p>}
-        </div>
-        <CheckLine tab={tab} className="sm:justify-end" />
-      </div>
-    </div>
+            </>
+          }
+        />
+      }
+    />
   );
 }
 
@@ -294,12 +236,12 @@ export function SeoHeader({
  * " · 3 actions ›" after a check page's line: how many open actions would move this check, opening them on the Action
  * plan with its filter set. It sits in the line, not among the buttons, and says nothing when there are none.
  */
-function SuggestionsLink({ helps }: { helps: "maps" | "keywords" | "ai" }) {
+function TodosLink({ helps }: { helps: "maps" | "keywords" | "ai" }) {
   const { orgId, location } = useSeo();
   const href = useSeoHref();
-  const open = useLoad(() => locationApi(orgId, location.id).suggestions.get(), [orgId, location.id]);
-  // Suggestions are written once a check cycle ends, so the count follows any check finishing.
-  useAfterCheck(kindsOf.overview, open.reload);
+  const open = useLoad(() => locationApi(orgId, location.id).todos.get(), [orgId, location.id]);
+  // To-dos are written once a check cycle ends, so the count follows any check finishing.
+  useAfterCheck(kindsOf.dashboard, open.reload);
   const count = open.data?.open.filter((s) => s.helpsAll.includes(helps)).length ?? 0;
   if (!count) return null;
   return (

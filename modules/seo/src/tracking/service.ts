@@ -11,7 +11,7 @@ import { metricsFor } from "../catalog/keywords";
 import { factsFromCandidate, upsertPlaces } from "../catalog/places";
 import { normalizeQuestion, normalizeTerm } from "../lib/text";
 import { getLocation } from "../locations/service";
-import { competitorOverrides, keywordMetrics, keywords, places, questions, suggestions } from "../schema";
+import { competitorOverrides, keywordMetrics, keywords, places, questions, todos } from "../schema";
 
 export type Source = "onboarding" | "suggestion" | "manual";
 
@@ -25,13 +25,13 @@ async function assertRoom(ctx: AppContext, orgId: string, key: "keywords" | "que
   if (limit !== undefined && limit !== null && active + adding > limit) throw planLimit(`limit.${limits[key]}`);
 }
 
-/** Open suggestions to track something that's now tracked are no longer worth showing. */
-async function expireSuggestionsFor(ctx: AppContext, locationId: string, fingerprints: string[]) {
+/** Open to-dos to track something that's now tracked are no longer worth showing. */
+async function expireTodosFor(ctx: AppContext, locationId: string, fingerprints: string[]) {
   if (!fingerprints.length) return;
   await ctx.db
-    .update(suggestions)
+    .update(todos)
     .set({ status: "expired", decidedAt: new Date() })
-    .where(and(eq(suggestions.locationId, locationId), eq(suggestions.status, "open"), inArray(suggestions.fingerprint, fingerprints)));
+    .where(and(eq(todos.locationId, locationId), eq(todos.status, "open"), inArray(todos.fingerprint, fingerprints)));
 }
 
 // ---------- Keywords ----------
@@ -124,7 +124,7 @@ export async function addKeywords(
       summary: fresh.length === 1 ? `Tracking “${fresh[0]}”` : `Tracking ${fresh.length} keywords`,
     });
   });
-  await expireSuggestionsFor(
+  await expireTodosFor(
     ctx,
     l.id,
     fresh.map((t) => `track_keyword:${t}`),
@@ -224,7 +224,7 @@ export async function addQuestions(
       summary: fresh.length === 1 ? `Asking AI assistants “${fresh[0]}”` : `Asking AI assistants ${fresh.length} questions`,
     });
   });
-  await expireSuggestionsFor(
+  await expireTodosFor(
     ctx,
     l.id,
     fresh.map((t) => `track_question:${t.toLowerCase()}`),

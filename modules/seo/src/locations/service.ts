@@ -2,18 +2,31 @@
 // at Launch, when its checks are put on a schedule (automation's, one per Location) and the first one starts.
 // Every function here takes the Organization's id and never reads another's rows.
 
-import { and, eq, ne, sql } from "drizzle-orm";
-import { conflict, invalid, logActivity, newId, notFound, type AppContext, type Tx } from "@app/kernel";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { conflict, invalid, logActivity, newId, notFound, type AppContext, type Db, type Tx } from "@app/kernel";
 import { setSchedule } from "@app/automation";
 import { aiEngines, domainOf, type AiEngine, type PlaceCandidate } from "@app/integrations";
 import { assertUnderLimit, assertWithinCeiling, checksPerMonth, gridSizes, type CheckEvery } from "../access";
 import { factsFromCandidate, upsertPlaces } from "../catalog/places";
-import { locations, places, websites } from "../schema";
+import { locations, places, profileLinks, todos, websites } from "../schema";
 
 /** The job a Location's schedule runs: one check cycle (checks/jobs.ts). */
 export const CHECK_JOB = "seo.check";
 
-export type LocationRow = typeof locations.$inferSelect;
+/** A Location's link to its Google Business Profile (profile_links). */
+export type ProfileLink = typeof profileLinks.$inferSelect;
+
+/** A Location with its profile link, null when none is linked. */
+export type LocationRow = typeof locations.$inferSelect & { profile: ProfileLink | null };
+
+/** Locations with their profile link: add a where clause, then map each row with `withProfile`. */
+export const selectLocations = (db: Db | Tx) =>
+  db.select({ l: locations, profile: profileLinks }).from(locations).leftJoin(profileLinks, eq(profileLinks.locationId, locations.id));
+
+export const withProfile = (r: { l: typeof locations.$inferSelect; profile: ProfileLink | null }): LocationRow => ({
+  ...r.l,
+  profile: r.profile,
+});
 
 export type LocationView = {
   id: string;
@@ -28,6 +41,8 @@ export type LocationView = {
   services: string[];
   categories: string[];
   cities: string[];
+  /** Whether the owner said the business takes emergency or same-day work; null until answered (lib/emergency.ts). */
+  takesEmergencies: boolean | null;
   status: string;
   gridSize: number;
   gridRadiusM: number;
@@ -36,10 +51,19 @@ export type LocationView = {
   website: string | null;
   googlePlaceId: string | null;
   profileLinked: boolean;
+  /** Google's name for the linked profile (`accounts/1/locations/2`), to look its title up. Null when not linked. */
+  profileName: string | null;
+  /**
+   * The website's Search Console property (`sc-domain:example.com`), when linked, and when its clicks were last
+   * brought in. Shared by every Location on the same website.
+   */
+  searchConsole: { property: string; syncedAt: Date | null } | null;
   createdAt: Date;
 };
 
-const view = (l: LocationRow, domain: string | null, googlePlaceId: string | null): LocationView => ({
+type Site = { domain: string | null; gscProperty: string | null; searchSyncedAt: Date | null };
+
+const view = (l: LocationRow, site: Site | null, googlePlaceId: string | null): LocationView => ({
   id: l.id,
   name: l.name,
   address: l.address,
@@ -52,21 +76,30 @@ const view = (l: LocationRow, domain: string | null, googlePlaceId: string | nul
   services: l.services,
   categories: l.categories,
   cities: l.cities,
+  takesEmergencies: l.takesEmergencies,
   status: l.status,
   gridSize: l.gridSize,
   gridRadiusM: l.gridRadiusM,
   checkEvery: l.checkEvery,
   engines: l.engines,
-  website: domain,
+  website: site?.domain ?? null,
   googlePlaceId,
-  profileLinked: !!l.gbpLocationName,
+  profileLinked: !!l.profile,
+  profileName: l.profile?.name ?? null,
+  searchConsole: site?.gscProperty ? { property: site.gscProperty, syncedAt: site.searchSyncedAt } : null,
   createdAt: l.createdAt,
 });
 
 const withJoins = (ctx: AppContext) =>
   ctx.db
-    .select({ l: locations, domain: websites.domain, googlePlaceId: places.googlePlaceId })
+    .select({
+      l: locations,
+      site: { domain: websites.domain, gscProperty: websites.gscProperty, searchSyncedAt: websites.searchSyncedAt },
+      googlePlaceId: places.googlePlaceId,
+      profile: profileLinks,
+    })
     .from(locations)
+    .leftJoin(profileLinks, eq(profileLinks.locationId, locations.id))
     .leftJoin(websites, eq(websites.id, locations.websiteId))
     .leftJoin(places, eq(places.id, locations.placeId));
 
@@ -74,23 +107,20 @@ export async function listLocations(ctx: AppContext, orgId: string): Promise<Loc
   const rows = await withJoins(ctx)
     .where(and(eq(locations.organizationId, orgId), ne(locations.status, "archived")))
     .orderBy(locations.createdAt);
-  return rows.map((r) => view(r.l, r.domain, r.googlePlaceId));
+  return rows.map((r) => view(withProfile(r), r.site, r.googlePlaceId));
 }
 
 /** One Location of this Organization, or 404. */
 export async function getLocation(ctx: AppContext, orgId: string, locationId: string): Promise<LocationRow> {
-  const [row] = await ctx.db
-    .select()
-    .from(locations)
-    .where(and(eq(locations.id, locationId), eq(locations.organizationId, orgId)));
+  const [row] = await selectLocations(ctx.db).where(and(eq(locations.id, locationId), eq(locations.organizationId, orgId)));
   if (!row) throw notFound("Location");
-  return row;
+  return withProfile(row);
 }
 
 export async function getLocationView(ctx: AppContext, orgId: string, locationId: string): Promise<LocationView> {
   const [r] = await withJoins(ctx).where(and(eq(locations.id, locationId), eq(locations.organizationId, orgId)));
   if (!r) throw notFound("Location");
-  return view(r.l, r.domain, r.googlePlaceId);
+  return view(withProfile(r), r.site, r.googlePlaceId);
 }
 
 /** The Website for a domain, made the first time it's named. */
@@ -176,6 +206,7 @@ export type LocationChange = {
   services?: string[];
   categories?: string[];
   cities?: string[];
+  takesEmergencies?: boolean;
   gridSize?: number;
   gridRadiusM?: number;
   checkEvery?: CheckEvery;
@@ -204,6 +235,7 @@ export async function updateLocation(ctx: AppContext, orgId: string, by: string 
         ...(change.services !== undefined ? { services: cleanList(change.services) } : {}),
         ...(change.categories !== undefined ? { categories: cleanList(change.categories).slice(0, 10) } : {}),
         ...(change.cities !== undefined ? { cities: cleanList(change.cities).slice(0, 10) } : {}),
+        ...(change.takesEmergencies !== undefined ? { takesEmergencies: change.takesEmergencies } : {}),
         ...(change.gridSize !== undefined ? { gridSize: change.gridSize } : {}),
         ...(change.gridRadiusM !== undefined ? { gridRadiusM: change.gridRadiusM } : {}),
         ...(change.checkEvery !== undefined ? { checkEvery: change.checkEvery } : {}),
@@ -211,6 +243,18 @@ export async function updateLocation(ctx: AppContext, orgId: string, by: string 
         updatedAt: new Date(),
       })
       .where(eq(locations.id, l.id));
+    // A yes clears the ones a no expired: a to-do's fingerprint is kept for good, so they'd block the same suggestions
+    // from being written again. The next check writes them fresh, from what is true then.
+    if (change.takesEmergencies === true)
+      await tx
+        .delete(todos)
+        .where(and(eq(todos.locationId, l.id), eq(todos.status, "expired"), sql`${todos.payload}->>'for' = 'emergency'`));
+    // A no takes back what the emergency play had on the list: those to-dos assumed the work.
+    if (change.takesEmergencies === false)
+      await tx
+        .update(todos)
+        .set({ status: "expired", decidedAt: new Date() })
+        .where(and(eq(todos.locationId, l.id), eq(todos.status, "open"), sql`${todos.payload}->>'for' = 'emergency'`));
     await logActivity(tx, {
       organizationId: orgId,
       actorType: "member",
@@ -267,7 +311,11 @@ export async function setStatus(
   await scheduleChecks(ctx, orgId, l.id, l.checkEvery, status !== "active");
 }
 
-/** Links the Location to a Google Business Profile location the Organization's Google Connection manages. */
+/**
+ * Links the Location to a Google Business Profile location the Organization's Google Connection manages, or unlinks it
+ * (null). Another profile replaces the link row, so the old one's reviews and drafts go with it (they cascade from it);
+ * the same profile again only updates its Connection and keeps them.
+ */
 export async function linkProfile(
   ctx: AppContext,
   orgId: string,
@@ -277,10 +325,12 @@ export async function linkProfile(
 ) {
   const l = await getLocation(ctx, orgId, locationId);
   await ctx.db.transaction(async (tx) => {
-    await tx
-      .update(locations)
-      .set({ gbpConnectionId: link?.connectionId ?? null, gbpLocationName: link?.locationName ?? null, updatedAt: new Date() })
-      .where(eq(locations.id, l.id));
+    if (l.profile && l.profile.name !== link?.locationName) await tx.delete(profileLinks).where(eq(profileLinks.locationId, l.id));
+    if (link)
+      await tx
+        .insert(profileLinks)
+        .values({ locationId: l.id, organizationId: orgId, connectionId: link.connectionId, name: link.locationName })
+        .onConflictDoUpdate({ target: profileLinks.locationId, set: { connectionId: link.connectionId } });
     await logActivity(tx, {
       organizationId: orgId,
       actorType: "member",
@@ -288,7 +338,37 @@ export async function linkProfile(
       action: "seo.manage",
       resourceType: "seo_location",
       resourceId: l.id,
-      summary: link ? `Linked ${l.name} to its Google profile` : `Unlinked ${l.name} from its Google profile`,
+      summary: link ? `Linked ${l.name} to its Google Business Profile` : `Unlinked ${l.name} from its Google Business Profile`,
     });
   });
+}
+
+/**
+ * Unlinks every Location that used a Google Connection which is gone. Run when the Connection is revoked, from
+ * wherever that happened (the Search settings or Settings → Connections), so no Location keeps saying it's linked
+ * to a profile it can no longer reach. What Google reported while it was linked (calls, clicks) stays as history.
+ * Safe to repeat.
+ */
+export async function unlinkConnection(tx: Tx, connectionId: string): Promise<void> {
+  const gone = await tx.delete(profileLinks).where(eq(profileLinks.connectionId, connectionId)).returning({ id: profileLinks.locationId });
+  const freed = gone.length
+    ? await tx
+        .select({ id: locations.id, organizationId: locations.organizationId, name: locations.name })
+        .from(locations)
+        .where(
+          inArray(
+            locations.id,
+            gone.map((g) => g.id),
+          ),
+        )
+    : [];
+  for (const l of freed)
+    await logActivity(tx, {
+      organizationId: l.organizationId,
+      actorType: "system",
+      action: "seo.manage",
+      resourceType: "seo_location",
+      resourceId: l.id,
+      summary: `Unlinked ${l.name} from its Google Business Profile: Google was disconnected`,
+    });
 }

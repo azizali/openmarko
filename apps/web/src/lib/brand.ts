@@ -36,7 +36,6 @@ const accentTokens = (accent: string): Record<string, string> => ({
   "--accent": accent,
   "--accent-soft": `color-mix(in srgb, ${accent} 14%, var(--surface))`,
   "--ring": accent,
-  "--glow": `color-mix(in srgb, ${accent} 10%, transparent)`,
   "--sheen-a": accent,
   "--sheen-b": `color-mix(in srgb, ${accent} 70%, white)`,
   "--sheen-c": `color-mix(in srgb, ${accent} 40%, white)`,

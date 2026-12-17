@@ -2,13 +2,13 @@
 //
 //   Capability  a contract the app needs ("email.send", "llm.complete"), with the operations an adapter implements.
 //               Features depend on capabilities, never on a provider.
-//   Provider    a catalog entry (Resend, Anthropic, Slack): how it connects, what it attaches to, which
+//   Provider    a catalog entry (Resend, Anthropic): how it connects, what it attaches to, which
 //               capabilities it implements, and the fields a person fills in.
 //   Connection  one connected instance of a provider, attached to the app, a Partner or an Organization
 //               (modules/integrations).
 //
-// How many connections a capability takes is the capability's call: one email sender per Organization, any
-// number of notification channels. Connecting a second provider for a "one" capability replaces the first.
+// How many connections a capability takes is the capability's call: one email sender for the app, any
+// number of model vendors. Connecting a second provider for a "one" capability replaces the first.
 //
 // Who may connect follows what it powers: a provider needs the `permission` of every capability it implements.
 // This file has no React or server imports, so both the API and the web app use it as-is.
@@ -24,7 +24,6 @@ export const attachLabel: Record<Attach, string> = { app: "App", partner: "Partn
 
 export type CapabilityId =
   | "email.send"
-  | "notify.send"
   | "llm.complete"
   | "llm.embed"
   | "search.maps"
@@ -35,7 +34,8 @@ export type CapabilityId =
   | "site.backlinks"
   | "places.find"
   | "places.details"
-  | "profile.manage";
+  | "profile.manage"
+  | "site.searches";
 
 export type Capability = {
   id: CapabilityId;
@@ -58,14 +58,6 @@ export const capabilities: Capability[] = [
     max: "one",
     permission: ["setup", "connect"],
     ops: ["send(to, subject, text, html)"],
-  },
-  {
-    id: "notify.send",
-    label: "Notifications",
-    does: "Alerts and digests in a channel.",
-    max: "many",
-    permission: ["setup", "connect"],
-    ops: ["post(channel, text)"],
   },
   {
     id: "llm.complete",
@@ -157,11 +149,19 @@ export const capabilities: Capability[] = [
     permission: ["setup", "connect"],
     ops: ["locations()", "read(location)", "update(location, change)", "post(location, text)", "performance(location, range)"],
   },
+  {
+    id: "site.searches",
+    label: "Search Console",
+    does: "Reads the clicks and views a website gets from Google search, by page and by search. Never changes anything.",
+    max: "one",
+    permission: ["setup", "connect"],
+    ops: ["sites()", "pages(site, range)", "queries(site, range)"],
+  },
 ];
 export const capabilityOf = (id: CapabilityId) => capabilities.find((c) => c.id === id)!;
 
-export type Category = "Email" | "AI models" | "Notifications" | "Search data" | "Google";
-export const categories: Category[] = ["Email", "AI models", "Notifications", "Search data", "Google"];
+export type Category = "Email" | "AI models" | "Search data" | "Google";
+export const categories: Category[] = ["Email", "AI models", "Search data", "Google"];
 
 export type Auth = "oauth" | "api_key";
 /**
@@ -176,14 +176,14 @@ export type ProviderId =
   | "postmark"
   | "sendgrid"
   | "smtp"
-  | "slack"
   | "anthropic"
   | "openai"
   | "google_ai"
   | "openrouter"
   | "dataforseo"
   | "google_places"
-  | "google_business";
+  | "google_business"
+  | "google_search_console";
 
 export type Provider = {
   id: ProviderId;
@@ -194,7 +194,10 @@ export type Provider = {
   color: string;
   category: Category;
   auth: Auth;
-  /** What an Organization's Connection attaches to. Any provider can also be connected once for the whole app. */
+  /**
+   * What a Connection attaches to. `organization`: an Organization can bring its own (any provider can also be the app's
+   * default). `app`: only the app has it (email goes out under the app's sender, so there is no Organization's own).
+   */
   attach: Attach;
   blurb: string;
   capabilities: CapabilityId[];
@@ -214,7 +217,7 @@ export const providers: Provider[] = [
     color: "#000000",
     category: "Email",
     auth: "api_key",
-    attach: "organization",
+    attach: "app",
     blurb: "Simple, developer-friendly email.",
     capabilities: ["email.send"],
     fields: [{ key: "key", label: "API key", secret: true, placeholder: "re_…" }],
@@ -226,7 +229,7 @@ export const providers: Provider[] = [
     color: "#ffde00",
     category: "Email",
     auth: "api_key",
-    attach: "organization",
+    attach: "app",
     blurb: "Best inbox placement for one-to-one email.",
     capabilities: ["email.send"],
     fields: [{ key: "key", label: "Server token", secret: true }],
@@ -239,7 +242,7 @@ export const providers: Provider[] = [
     color: "#1a82e2",
     category: "Email",
     auth: "api_key",
-    attach: "organization",
+    attach: "app",
     blurb: "Fine if you already have an account.",
     capabilities: ["email.send"],
     fields: [{ key: "key", label: "API key", secret: true, placeholder: "SG.…" }],
@@ -251,7 +254,7 @@ export const providers: Provider[] = [
     color: "#f06b66",
     category: "Email",
     auth: "api_key",
-    attach: "organization",
+    attach: "app",
     blurb: "Long-standing, with inbound routing.",
     capabilities: ["email.send"],
     fields: [
@@ -267,7 +270,7 @@ export const providers: Provider[] = [
     color: "#52525b",
     category: "Email",
     auth: "api_key",
-    attach: "organization",
+    attach: "app",
     blurb: "Any SMTP server: Amazon SES's SMTP credentials, your mail host, Mailpit in development.",
     capabilities: ["email.send"],
     fields: [
@@ -277,18 +280,6 @@ export const providers: Provider[] = [
       { key: "username", label: "Username", optional: true },
       { key: "password", label: "Password", secret: true, optional: true },
     ],
-  }),
-  p({
-    id: "slack",
-    name: "Slack",
-    mark: "#",
-    color: "#4a154b",
-    category: "Notifications",
-    auth: "api_key",
-    attach: "organization",
-    blurb: "Alerts and digests in a channel, through an incoming webhook.",
-    capabilities: ["notify.send"],
-    fields: [{ key: "webhookUrl", label: "Incoming webhook URL", secret: true, placeholder: "https://hooks.slack.com/services/…" }],
   }),
   p({
     id: "anthropic",
@@ -376,8 +367,20 @@ export const providers: Provider[] = [
     category: "Google",
     auth: "oauth",
     attach: "organization",
-    blurb: "Apply suggestions to your Google profile, publish posts, and see calls and clicks from Google.",
+    blurb: "Apply to-dos to your Google profile, publish posts, and see calls and clicks from Google.",
     capabilities: ["profile.manage"],
+  }),
+  p({
+    id: "google_search_console",
+    name: "Google Search Console",
+    vendor: "Google",
+    mark: "G",
+    color: "#458cf5",
+    category: "Google",
+    auth: "oauth",
+    attach: "organization",
+    blurb: "See which pages of your website get clicks from Google search, and for which searches. Read only.",
+    capabilities: ["site.searches"],
   }),
 ];
 export const providerOf = (id: ProviderId) => providers.find((x) => x.id === id);

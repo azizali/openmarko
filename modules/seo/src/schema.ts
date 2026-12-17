@@ -1,7 +1,7 @@
 // The SEO module's tables, in three layers (docs/features/seo/data-model.md):
 //   1. The public catalog: Google businesses, their ratings over time, keyword volumes. Shared by every
 //      Organization, with no organization_id: a row says nothing about who tracks it.
-//   2. What an Organization tracks: Locations, Websites, keywords, questions, competitor exceptions, suggestions.
+//   2. What an Organization tracks: Locations, Websites, keywords, questions, competitor exceptions, to-dos.
 //   3. Results: what each check found. Summaries (map_scans, map_standings, serp_results, ai_answers, site_audits,
 //      audit_issues) are written once when results arrive, so pages read small tables.
 // Rule for organization_id: a table routes query directly carries it; a pure child row cascades from its parent.
@@ -48,6 +48,8 @@ export const placeCategories = seo.table("place_categories", {
   name: text("name").primaryKey(),
   /** How many businesses Google lists under it: the order categories are offered in. */
   businesses: integer("businesses").notNull().default(0),
+  /** True when a stub provider made this row up: a list like that is fetched again as soon as a live provider is there. */
+  stub: boolean("stub").notNull().default(false),
   fetchedAt: at("fetched_at")
     .notNull()
     .default(sql`now()`),
@@ -68,6 +70,8 @@ export const placeCities = seo.table(
     /** The state or region the place is in (full name), for ranking places near the business first. */
     region: text("region"),
     type: text("type").notNull(),
+    /** True when a stub provider made this row up (see placeCategories). */
+    stub: boolean("stub").notNull().default(false),
     fetchedAt: at("fetched_at")
       .notNull()
       .default(sql`now()`),
@@ -93,6 +97,13 @@ export const places = seo.table(
     lng: doublePrecision("lng"),
     domain: text("domain"),
     phone: text("phone"),
+    /** What customers mention in its reviews, most mentioned first (places.details): services and qualities. */
+    topics: text("topics")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** When its full profile (every category, the topics) was last read; null: never. Read again after a month. */
+    detailsAt: at("details_at"),
     firstSeenAt: createdAt("first_seen_at"),
     updatedAt: at("updated_at")
       .notNull()
@@ -142,26 +153,37 @@ export const keywordMetrics = seo.table(
 
 // ==================== 2. What an Organization tracks ====================
 
-/** A domain. One or more Locations point at it; Google search positions are read for it. */
+/**
+ * A domain. One or more Locations point at it; Google search positions are read for it. Its Search Console property,
+ * when linked, is the site's own (`sc-domain:example.com` or `https://www.example.com/`), read through the Organization's
+ * Search Console Connection; `search_synced_at` is when its clicks were last brought in (ADR 0047).
+ */
 export const websites = seo.table(
   "websites",
   {
     id: uuid("id").primaryKey(),
     organizationId: org(),
     domain: text("domain").notNull(),
+    gscConnectionId: uuid("gsc_connection_id"), // integrations.connections
+    gscProperty: text("gsc_property"),
+    searchSyncedAt: at("search_synced_at"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("websites_domain").on(t.organizationId, t.domain)],
 );
 
-/** The business being tracked: where it is, how its checks run, and its Google profile. */
+/** The business being tracked: where it is and how its checks run. Its Google Business Profile is in profile_links. */
 export const locations = seo.table(
   "locations",
   {
     id: uuid("id").primaryKey(),
     organizationId: org(),
-    websiteId: uuid("website_id").references(() => websites.id, { onDelete: "set null" }),
-    placeId: uuid("place_id").references(() => places.id, { onDelete: "set null" }),
+    websiteId: uuid("website_id").references(() => websites.id, {
+      onDelete: "set null",
+    }),
+    placeId: uuid("place_id").references(() => places.id, {
+      onDelete: "set null",
+    }),
     name: text("name").notNull(),
     address: text("address"),
     city: text("city"),
@@ -187,6 +209,12 @@ export const locations = seo.table(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /**
+     * Whether the business takes emergency or same-day work, as its owner said at Setup (changeable in Settings). Null
+     * until answered. Only a yes lets the emergency play suggest anything; with no or unanswered, emergency searches
+     * and services are left out of every suggestion (lib/emergency.ts).
+     */
+    takesEmergencies: boolean("takes_emergencies"),
     status: text("status").notNull(), // 'draft' | 'active' | 'paused' | 'archived'
     gridSize: smallint("grid_size").notNull().default(7), // 5, 7 or 9 spots a side
     gridRadiusM: integer("grid_radius_m").notNull().default(3000),
@@ -196,8 +224,6 @@ export const locations = seo.table(
       .array()
       .notNull()
       .default(sql`'{chatgpt,google_ai,perplexity}'::text[]`),
-    gbpConnectionId: uuid("gbp_connection_id"), // integrations.connections, when its Google profile is linked
-    gbpLocationName: text("gbp_location_name"), // 'accounts/1/locations/2'
     createdBy: text("created_by"),
     createdAt: createdAt(),
     updatedAt: at("updated_at")
@@ -223,7 +249,9 @@ export const keywords = seo.table(
       .notNull()
       .references(() => locations.id, { onDelete: "cascade" }),
     term: text("term").notNull(),
-    metricId: uuid("metric_id").references(() => keywordMetrics.id, { onDelete: "set null" }),
+    metricId: uuid("metric_id").references(() => keywordMetrics.id, {
+      onDelete: "set null",
+    }),
     active: boolean("active").notNull().default(true),
     /**
      * Where it's searched: on Google Maps from every spot of the grid, and on Google search once. People search the two
@@ -231,7 +259,7 @@ export const keywords = seo.table(
      */
     maps: boolean("maps").notNull().default(true),
     organic: boolean("organic").notNull().default(true),
-    source: text("source").notNull(), // 'onboarding' | 'suggestion' | 'manual'
+    source: text("source").notNull(), // 'onboarding' | 'to-do' | 'manual'
     createdBy: text("created_by"),
     createdAt: createdAt(),
   },
@@ -281,7 +309,7 @@ export const questions = seo.table(
       .references(() => locations.id, { onDelete: "cascade" }),
     text: text("text").notNull(),
     active: boolean("active").notNull().default(true),
-    source: text("source").notNull(), // 'onboarding' | 'suggestion' | 'manual'
+    source: text("source").notNull(), // 'onboarding' | 'to-do' | 'manual'
     createdBy: text("created_by"),
     createdAt: createdAt(),
   },
@@ -474,7 +502,9 @@ export const serpItems = seo.table(
     url: text("url").notNull(),
     title: text("title").notNull(),
     itemType: text("item_type").notNull(), // 'business' (a known place's site) | 'directory' (anything else)
-    placeId: uuid("place_id").references(() => places.id, { onDelete: "set null" }),
+    placeId: uuid("place_id").references(() => places.id, {
+      onDelete: "set null",
+    }),
   },
   (t) => [primaryKey({ columns: [t.resultId, t.position] }), index("serp_items_domain").on(t.domain)],
 );
@@ -518,7 +548,9 @@ export const aiMentions = seo.table(
       .references(() => aiAnswers.id, { onDelete: "cascade" }),
     position: smallint("position").notNull(),
     name: text("name").notNull(),
-    placeId: uuid("place_id").references(() => places.id, { onDelete: "set null" }),
+    placeId: uuid("place_id").references(() => places.id, {
+      onDelete: "set null",
+    }),
   },
   (t) => [primaryKey({ columns: [t.answerId, t.position] })],
 );
@@ -744,41 +776,70 @@ export const backlinkBroken = seo.table(
   (t) => [primaryKey({ columns: [t.checkId, t.url] })],
 );
 
-// ---------- Suggestions ----------
+// ---------- To-dos ----------
 
 /** What to do next. Applying one goes through an automation Task, which keeps what Undo needs. */
-export const suggestions = seo.table(
-  "suggestions",
+export const todos = seo.table(
+  "todos",
   {
     id: uuid("id").primaryKey(),
     organizationId: org(),
     locationId: uuid("location_id")
       .notNull()
       .references(() => locations.id, { onDelete: "cascade" }),
-    kind: text("kind").notNull(), // 'track_keyword' | 'track_question' | 'profile_change' | 'post' | 'listing' | 'site_fix' | 'add_link' | 'get_link' | 'redirect'
+    kind: text("kind").notNull(), // 'track_keyword' | 'track_question' | 'profile_change' | 'post' | 'listing' | 'site_fix' | 'add_link' | 'review_replies' | 'get_link' | 'redirect'
     /** The check it should move most. A site fix may move others too (its payload's `helps`). */
     helps: text("helps").notNull(), // 'maps' | 'keywords' | 'ai'
     title: text("title").notNull(),
     why: text("why").notNull(),
     evidence: jsonb("evidence").$type<string[]>().notNull(),
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
-    /** Kind and subject: a dismissed or applied suggestion doesn't come back. */
+    /** Kind and subject: a dismissed or applied to-do doesn't come back. */
     fingerprint: text("fingerprint").notNull(),
     status: text("status").notNull(), // 'open' | 'applied' | 'dismissed' | 'expired'
     /** Higher first. */
     score: doublePrecision("score").notNull().default(0),
-    checkId: uuid("check_id").references(() => checks.id, { onDelete: "set null" }),
+    checkId: uuid("check_id").references(() => checks.id, {
+      onDelete: "set null",
+    }),
     taskId: uuid("task_id"), // automation.tasks
     decidedBy: text("decided_by"),
     decidedAt: at("decided_at"),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("suggestions_fingerprint").on(t.locationId, t.fingerprint), index("suggestions_open").on(t.locationId, t.status)],
+  (t) => [uniqueIndex("todos_fingerprint").on(t.locationId, t.fingerprint), index("todos_open").on(t.locationId, t.status)],
 );
 
 // ---------- From the Google Business Profile ----------
 
-/** Calls, clicks and views from Google, per day, for a Location with its profile linked. */
+/**
+ * A Location's link to its Google Business Profile, at most one. Its reviews and drafted replies hang off it, so
+ * unlinking, or linking another profile (the row is replaced), forgets them with no clean-up code; relinking the same
+ * profile keeps the row. Calls, clicks and searches stay on the Location as its history. Also holds when the reviews
+ * were last read from Google and the profile's own rating.
+ */
+export const profileLinks = seo.table(
+  "profile_links",
+  {
+    locationId: uuid("location_id")
+      .primaryKey()
+      .references(() => locations.id, { onDelete: "cascade" }),
+    organizationId: org(),
+    connectionId: uuid("connection_id").notNull(), // integrations.connections: the Google Connection that reaches it
+    name: text("name").notNull(), // Google's name for it: 'accounts/1/locations/2'
+    linkedAt: createdAt(),
+    /** When its reviews were last read from Google; null before the first read. */
+    reviewsSyncedAt: at("reviews_synced_at"),
+    /** The last time every review was read, to the end of Google's list. */
+    reviewsFullAt: at("reviews_full_at"),
+    /** The profile's average rating and review count, as Google reports them. */
+    average: doublePrecision("average"),
+    total: integer("total").notNull().default(0),
+  },
+  (t) => [index("profile_links_connection").on(t.connectionId), index("profile_links_name").on(t.name)],
+);
+
+/** Calls, clicks, messages, bookings and views from Google, per day, for a Location with its profile linked. */
 export const profileMetrics = seo.table(
   "profile_metrics",
   {
@@ -790,10 +851,59 @@ export const profileMetrics = seo.table(
     calls: integer("calls").notNull(),
     websiteClicks: integer("website_clicks").notNull(),
     directionRequests: integer("direction_requests").notNull(),
+    messages: integer("messages").notNull().default(0),
+    bookings: integer("bookings").notNull().default(0),
     impressionsMaps: integer("impressions_maps").notNull(),
     impressionsSearch: integer("impressions_search").notNull(),
+    /** The part of each seen on a phone. */
+    impressionsMapsMobile: integer("impressions_maps_mobile").notNull(),
+    impressionsSearchMobile: integer("impressions_search_mobile").notNull(),
   },
   (t) => [primaryKey({ columns: [t.locationId, t.day] })],
+);
+
+// ---------- From Search Console ----------
+
+/**
+ * What each page of a website got from Google search over the last 28 days Google has numbers for (`from` to `to`):
+ * clicks, views and average position. Replaced whole at each sync, so it's always one window. Pages with clicks are
+ * where the links play links from (ADR 0047).
+ */
+export const siteSearchPages = seo.table(
+  "site_search_pages",
+  {
+    websiteId: uuid("website_id")
+      .notNull()
+      .references(() => websites.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    organizationId: org(),
+    clicks: integer("clicks").notNull(),
+    impressions: integer("impressions").notNull(),
+    position: doublePrecision("position").notNull(),
+    from: date("from").notNull(),
+    to: date("to").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.websiteId, t.url] })],
+);
+
+/**
+ * The searches behind those clicks, by page, for the same window: the most clicked few thousand. Searches too rare
+ * for Google to name are left out, so a page's searches add up to less than its row in site_search_pages.
+ */
+export const siteSearchQueries = seo.table(
+  "site_search_queries",
+  {
+    websiteId: uuid("website_id")
+      .notNull()
+      .references(() => websites.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    query: text("query").notNull(),
+    organizationId: org(),
+    clicks: integer("clicks").notNull(),
+    impressions: integer("impressions").notNull(),
+    position: doublePrecision("position").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.websiteId, t.url, t.query] })],
 );
 
 /** The searches that showed the profile, per month. Real searches: a source of keyword suggestions. */
@@ -809,4 +919,58 @@ export const profileSearchTerms = seo.table(
     impressions: integer("impressions").notNull(),
   },
   (t) => [primaryKey({ columns: [t.locationId, t.month, t.term] })],
+);
+
+/**
+ * A drafted reply to a Google review, kept until it is sent or discarded, so replies drafted for many reviews survive
+ * a reload. `review_id` is Google's id for the review (the last part of its address). Nothing is sent from here.
+ */
+export const reviewDrafts = seo.table(
+  "review_drafts",
+  {
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => profileLinks.locationId, { onDelete: "cascade" }),
+    reviewId: text("review_id").notNull(),
+    organizationId: org(),
+    body: text("body").notNull(),
+    /** 'model' | 'template' */
+    by: text("by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.locationId, t.reviewId] })],
+);
+
+/**
+ * A Google review as last read from the linked profile, so the Reviews page pages, filters and searches in the
+ * database instead of asking Google each time (sync.ts keeps it current). `review_id` is Google's id for it (the last
+ * part of `name`, its full address).
+ */
+export const reviews = seo.table(
+  "reviews",
+  {
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => profileLinks.locationId, { onDelete: "cascade" }),
+    reviewId: text("review_id").notNull(),
+    organizationId: org(),
+    name: text("name").notNull(),
+    reviewer: text("reviewer").notNull(),
+    anonymous: boolean("anonymous").notNull(),
+    stars: smallint("stars").notNull(),
+    comment: text("comment"),
+    createdAt: at("created_at").notNull(),
+    updatedAt: at("updated_at").notNull(),
+    replyComment: text("reply_comment"),
+    replyUpdatedAt: at("reply_updated_at"),
+    /** The app posted the reply on its own (Auto-apply for `seo.reply`), not a person. Only read while there is a reply. */
+    replyAuto: boolean("reply_auto").notNull().default(false),
+    /** The sync that last saw it: one that reaches the end of Google's list drops what it didn't see. */
+    seenAt: at("seen_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.locationId, t.reviewId] }),
+    index("reviews_location_created").on(t.locationId, t.createdAt),
+    index("reviews_location_stars").on(t.locationId, t.stars),
+  ],
 );

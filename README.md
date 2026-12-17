@@ -1,3 +1,4 @@
+
 # Author Todo
 - [x] Project setup locally
 - [x] logo import 
@@ -10,7 +11,14 @@
 - [x] Website Audit
 - [ ] Connect with My Profile
 - [ ] Actions on profiles (What should be the actions)
-- [ ] 
+
+
+- [ ] Do the United States Pest Service client I am seeing that they are on rank #1 in their main spot and then on 20+ immediately after. why is that.
+
+- [ ] what kind of intelligence is needed so I can rank in more areas and keep on adding more and more keywords to get ranked in more area
+
+
+
 # App boilerplate
 
 A fork-and-go starting point for a SaaS product: sign-in, Organizations and Roles, feature switches, settings, Plans and billing, email, integrations with encrypted credentials, AI models and assistants, knowledge bases, a chat widget, automation with Tasks and schedules, and Partners with whitelabel. Each optional part is a switch in one file.

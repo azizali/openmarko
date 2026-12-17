@@ -1,9 +1,9 @@
-// SEO settings (/seo/settings): the Location's business, its checks, its Google profile, pausing and removing it, as
+// SEO settings (/seo/settings): the Location's business, its checks, its Google Business Profile, pausing and removing it, as
 // sections of one card (SettingsSection): what each is on the left with its one action, what's set on the right.
 // Change opens the side panel. Only people who manage SEO change anything; checks stay within the Plan's limits.
 // The fields for services and for checks are shared with setup (fields.tsx).
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   Badge,
   Button,
@@ -21,12 +21,16 @@ import {
   SettingsSections,
   cn,
 } from "../../components/ui";
+import { GoogleIcon } from "../../components/GoogleMarks";
 import { Feedback, LoadError, useFeedback, useToast } from "../../components/Feedback";
 import { messageOf } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, seoApi, type Engine, type Limits } from "./api";
+import { EmergencyField, emergencyLabel } from "./EmergencyField";
 import { EngineName, GridThumb } from "./parts";
-import { SeoHeader, useSeo } from "./Seo";
+import { SeoHeader, useSeo, useSeoHref } from "./Seo";
+import { AutoApplySetting } from "./autoApply";
+import { LinkedSearchConsole, SearchConsoleDrawer } from "./SearchConsole";
 import {
   CategoriesField,
   ChecksFields,
@@ -42,11 +46,39 @@ import {
 
 // ---------- The page ----------
 
+/** Which Google Business Profile the Location is linked to, by its title and address as Google has them. */
+function LinkedProfile() {
+  const { orgId, location } = useSeo();
+  const href = useSeoHref();
+  const profiles = useLoad(() => seoApi(orgId).profile.locations.get(), [orgId, location.profileName]);
+  const mine = profiles.data?.locations.find((p) => p.name === location.profileName);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Badge tone="good">Linked</Badge>
+      {mine ? (
+        <span className="text-[13.5px]">
+          {mine.title}
+          {mine.address && <span className="text-muted"> · {mine.address}</span>}
+        </span>
+      ) : null}
+      <Link to={href("/seo/profile")} className="text-[13px] underline underline-offset-2">
+        See what's missing
+      </Link>
+    </div>
+  );
+}
+
 export default function Settings() {
   const { orgId, location, locations, can, reload } = useSeo();
   const manage = can("manage");
   const limits = useLoad(() => seoApi(orgId).limits.get(), [orgId]);
-  const [open, setOpen] = useState<"business" | "checks" | "profile" | null>(null);
+  // `?link=profile` (the dashboard's Connect Google) opens the Google Business Profile straight away; `?link=search-console`
+  // (back from Google's sign-in) opens Search Console.
+  const [params] = useSearchParams();
+  const asked = params.get("link");
+  const [open, setOpen] = useState<"business" | "checks" | "profile" | "search-console" | null>(
+    manage && (asked === "profile" || asked === "search-console") ? asked : null,
+  );
   const toast = useToast();
   const navigate = useNavigate();
   const here = locationApi(orgId, location.id);
@@ -58,7 +90,7 @@ export default function Settings() {
     if (r.error) return toast.error(messageOf(r.error), "Could not change");
     toast.success(status === "active" ? "Checks resumed" : status === "paused" ? "Checks paused" : `${location.name} removed`);
     await reload();
-    if (status === "archived") navigate("/seo");
+    if (status === "archived") navigate("/");
   };
   const change = (section: typeof open, label = "Change") =>
     manage && (
@@ -103,6 +135,9 @@ export default function Settings() {
                 <Fact label="Services">{location.services.length ? location.services.join(", ") : <Unset>None yet</Unset>}</Fact>
                 <Fact label="Categories">{location.categories.length ? location.categories.join(", ") : <Unset>None picked</Unset>}</Fact>
                 <Fact label="Cities and towns">{location.cities.length ? location.cities.join("; ") : <Unset>None picked</Unset>}</Fact>
+                <Fact label="Emergency work">
+                  {emergencyLabel(location.takesEmergencies) ?? <Unset>Not answered: nothing about it is suggested</Unset>}
+                </Fact>
               </Facts>
             </SettingsSection>
             <SettingsSection title="Checks" sub="How often they run, and how wide the map grid reaches." action={change("checks")}>
@@ -133,15 +168,38 @@ export default function Settings() {
               </Facts>
             </SettingsSection>
             <SettingsSection
-              title="Google profile"
-              sub="Linking it lets suggestions be applied with one click, and shows calls and clicks from Google."
-              action={change("profile", location.profileLinked ? "Change" : "Link profile")}
+              title={
+                <span className="inline-flex items-center gap-2">
+                  <GoogleIcon product="business_profile" size={16} />
+                  Google Business Profile
+                </span>
+              }
+              sub="Linking it lets to-dos be applied with one click, and shows calls and clicks from Google."
+              action={change("profile", location.profileLinked ? "Change" : "Link Google Business Profile")}
             >
               {location.profileLinked ? (
-                <Badge tone="good">Linked</Badge>
+                <LinkedProfile />
               ) : (
                 <p className="text-[13.5px] text-muted">Not linked. Every check works without it.</p>
               )}
+            </SettingsSection>
+            <SettingsSection
+              title={
+                <span className="inline-flex items-center gap-2">
+                  <GoogleIcon product="search_console" size={16} />
+                  Google Search Console
+                </span>
+              }
+              sub="Shows which pages of your website get clicks from Google, so links are added from those pages. Read only."
+              action={location.website && change("search-console", location.searchConsole ? "Change" : "Link Search Console")}
+            >
+              <LinkedSearchConsole />
+            </SettingsSection>
+            <SettingsSection
+              title="Auto-apply"
+              sub="What Marko does on its own. Listings, website fixes and links always wait for you. Applies to every location."
+            >
+              <AutoApplySetting />
             </SettingsSection>
             <SettingsSection
               title="Status"
@@ -178,6 +236,7 @@ export default function Settings() {
       {open === "business" && <BusinessDrawer open onClose={() => setOpen(null)} />}
       {open === "checks" && <ChecksDrawer open onClose={() => setOpen(null)} limits={limits.data} />}
       {open === "profile" && <ProfileDrawer open onClose={() => setOpen(null)} />}
+      {open === "search-console" && <SearchConsoleDrawer open onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -330,6 +389,7 @@ function BusinessDrawer({ open, onClose }: { open: boolean; onClose: () => void 
     services: location.services,
     categories: location.categories,
     cities: location.cities,
+    emergency: location.takesEmergencies,
   });
   const [busy, setBusy] = useState(false);
   const fb = useFeedback(open);
@@ -337,6 +397,7 @@ function BusinessDrawer({ open, onClose }: { open: boolean; onClose: () => void 
     e.preventDefault();
     setBusy(true);
     const r = await locationApi(orgId, location.id).patch({
+      ...(form.emergency !== null && form.emergency !== location.takesEmergencies ? { takesEmergencies: form.emergency } : {}),
       name: form.name,
       website: form.website.trim() || null,
       services: form.services,
@@ -364,11 +425,12 @@ function BusinessDrawer({ open, onClose }: { open: boolean; onClose: () => void 
         <Field label="Website" hint="Google search positions are read for this site.">
           <Input value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="example.com" />
         </Field>
-        <CategoriesField orgId={orgId} value={form.categories} onChange={(categories) => setForm({ ...form, categories })} />
+        <CategoriesField orgId={orgId} max={10} value={form.categories} onChange={(categories) => setForm({ ...form, categories })} />
         <CitiesField orgId={orgId} locationId={location.id} value={form.cities} onChange={(cities) => setForm({ ...form, cities })} />
-        <Field label="Services" hint="Keyword and question ideas, and suggestions, come from these.">
+        <Field label="Services" hint="Keyword and question ideas, and to-dos, come from these.">
           <ServicesField value={form.services} onChange={(services) => setForm({ ...form, services })} />
         </Field>
+        <EmergencyField value={form.emergency} onChange={(emergency) => setForm({ ...form, emergency })} />
       </div>
     </Drawer>
   );
@@ -421,6 +483,7 @@ function ChecksDrawer({ open, onClose, limits }: { open: boolean; onClose: () =>
 
 function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { orgId, location, reload } = useSeo();
+  const toast = useToast();
   const profiles = useLoad(() => seoApi(orgId).profile.locations.get(), [orgId]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -435,9 +498,19 @@ function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }
   };
   const connect = async () => {
     setBusy(true);
-    const error = await connectGoogle(orgId, `/seo/settings?location=${location.id}`);
+    const error = await connectGoogle(orgId, `/seo/settings?location=${location.id}&link=profile`);
     setBusy(false);
     if (error) fb.fail(error, "Could not connect");
+  };
+  const disconnect = async () => {
+    if (!confirm("Disconnect your Google account? Every location is unlinked, and to-dos can no longer be applied to Google.")) return;
+    setBusy(true);
+    const r = await seoApi(orgId).profile.connection.delete();
+    setBusy(false);
+    if (r.error) return fb.fail(messageOf(r.error), "Could not disconnect");
+    toast.success("Google disconnected");
+    await reload();
+    onClose();
   };
   const list = profiles.data?.locations ?? [];
   const submit = (e: FormEvent) => {
@@ -445,21 +518,30 @@ function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }
     void link(name || list[0]?.name || "");
   };
   return (
-    <Drawer open={open} onClose={onClose} title="Google profile" onSubmit={submit} feedback={<Feedback {...fb.props} />}>
+    <Drawer open={open} onClose={onClose} title="Google Business Profile" onSubmit={submit} feedback={<Feedback {...fb.props} />}>
       {profiles.error ? (
-        <LoadError what="your Google profiles">{profiles.error}</LoadError>
+        <LoadError what="your Google Business Profiles">{profiles.error}</LoadError>
       ) : !profiles.data ? null : !profiles.data.connected ? (
         <div className="space-y-4">
           <p className="text-[13.5px] text-muted">
-            Every check works without it. Connect your Google Business Profile to apply suggestions to it and see calls and clicks.
+            Every check works without it. Connect your Google Business Profile to apply to-dos to it and see calls and clicks.
           </p>
           <Button type="button" variant="primary" disabled={busy} onClick={() => void connect()}>
-            Connect Google
+            Connect Google account
+          </Button>
+        </div>
+      ) : profiles.data.stub && !location.profileLinked ? (
+        <div className="space-y-4">
+          <p className="text-[13.5px] text-muted">
+            These are sample profiles, not your Google account. Connect your Google account to link your own business.
+          </p>
+          <Button type="button" variant="primary" disabled={busy} onClick={() => void connect()}>
+            Connect Google account
           </Button>
         </div>
       ) : location.profileLinked ? (
         <div className="space-y-4">
-          <p className="text-[13.5px]">{location.name} is linked to its Google profile.</p>
+          <p className="text-[13.5px]">{location.name} is linked to its Google Business Profile.</p>
           <Button type="button" variant="danger" disabled={busy} onClick={() => void link(null)}>
             Unlink
           </Button>
@@ -484,8 +566,15 @@ function ProfileDrawer({ open, onClose }: { open: boolean; onClose: () => void }
         </div>
       )}
       <p className={cn("mt-6 text-[12.5px] text-muted", !profiles.data && "hidden")}>
-        Changes and posts only go out when someone applies a suggestion.
+        Changes and posts only go out when someone applies a to-do.
       </p>
+      {profiles.data?.connected && (
+        <div className="mt-6 border-t border-line pt-4">
+          <Button type="button" size="sm" variant="danger" disabled={busy} onClick={() => void disconnect()}>
+            Disconnect Google account
+          </Button>
+        </div>
+      )}
     </Drawer>
   );
 }

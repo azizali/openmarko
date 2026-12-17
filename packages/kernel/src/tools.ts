@@ -17,7 +17,7 @@ export type ToolPage = { path: string; params: Record<string, string> };
 /** The turn a tool runs in. */
 export type ToolCall = { conversationId: string; page: ToolPage | null; signal?: AbortSignal };
 
-/** What a `propose` tool returns: the Task it proposed, and whether Autopilot applied it at once. */
+/** What a `propose` tool returns: the Task it proposed, and whether Auto-apply applied it at once. */
 export type ProposedTask = { taskId: string; applied: boolean; title: string };
 
 type Run<I, O> = (ctx: AppContext, caller: Caller, input: I, call: ToolCall) => Promise<O>;
@@ -36,7 +36,7 @@ type BaseTool<I> = {
 /**
  * - `read` answers from data the caller may see. It changes nothing and returns small, JSON-safe values: a summary
  *   the model can reason over, not a page's whole payload.
- * - `propose` never changes anything itself: it proposes an automation Task, so the Organization's Autopilot decides
+ * - `propose` never changes anything itself: it proposes an automation Task, so the Organization's Auto-apply decides
  *   whether it applies at once or waits for Apply, and Activity and Undo work as for any other Task.
  */
 export type AssistantTool<I = any> = BaseTool<I> &

@@ -9,6 +9,7 @@ How documentation is organised, and the rules for keeping it current. People and
 | [modules.md](modules.md) | How to add a module, a provider, a feature switch, a Task kind, an app setting. |
 | [deploy.md](deploy.md) | Production: Neon, the VPS with Kamal, Vercel for the web app and site. |
 | [GLOSSARY.md](GLOSSARY.md) | The words the code and docs use. |
+| [backlog.md](backlog.md) | Work that is agreed and not built yet, with what each item needs. |
 | [../apps/web/DESIGN.md](../apps/web/DESIGN.md) | The web app's design system: tokens, components and the rules for new screens. |
 | [decisions/](decisions/) | Architecture decision records (ADRs), one numbered log. |
 | [features/](features/) | One folder per product feature: what it does, its data model. [SEO](features/seo/README.md) is the first. |

@@ -8,6 +8,10 @@
 // say nothing about one page, so they're left out: a page is about a keyword when it names each of its other words. A
 // keyword with none left ("dentist austin") is the home page's to rank for: no key page is suggested for it, and it
 // finds no pages to link from.
+//
+// With Search Console linked, the clicks each page got from Google pick the pages to link from (the play: link from
+// pages that get clicks to the page that earns). A page with clicks that names some of the keyword's words counts too,
+// not only one that names them all, and the most clicked come first. Without it, the pages most linked to come first.
 
 export type CrawledPage = { url: string; statusCode: number; depth: number | null; title: string | null; h1: string | null };
 export type CrawledLink = { from: string; to: string };
@@ -31,8 +35,11 @@ export type KeyPageLinks = {
   /** The words to link with: its keyword with the most searches that has pages to link from. */
   keyword: string | null;
   monthlySearches: number | null;
-  /** Pages to link from, strongest first: each is about one of its keywords and doesn't link to it yet. */
-  from: { url: string; title: string | null }[];
+  /**
+   * Pages to link from, strongest first: each is about one of its keywords (or, with clicks, names some of it) and
+   * doesn't link to it yet. `clicks` is what it got from Google search in Search Console's last 28 days, when linked.
+   */
+  from: { url: string; title: string | null; clicks?: number }[];
 };
 
 /** A page worth making a key page, for the tracked keywords it should rank for. */
@@ -104,14 +111,20 @@ function readSite(pages: CrawledPage[], links: CrawledLink[], city: string | nul
   };
 }
 
-/** Each key page as the crawl found it, and up to three pages about its keywords that don't link to it yet. */
+/**
+ * Each key page as the crawl found it, and up to three pages about its keywords that don't link to it yet. `clicks`
+ * (by path, from Search Console) ranks them by the clicks they get, when the website is linked.
+ */
 export function keyPageLinks(input: {
   pages: CrawledPage[];
   links: CrawledLink[];
   keyPages: KeyPageInput[];
   city: string | null;
+  clicks?: Map<string, number>;
 }): KeyPageLinks[] {
   const s = readSite(input.pages, input.links, input.city);
+  const clicks = input.clicks?.size ? input.clicks : null;
+  const clicksOf = (url: string) => clicks?.get(pathOf(url)) ?? 0;
   return input.keyPages.map((k) => {
     const page = s.byPath.get(pathOf(k.path)) ?? null;
     const none = { id: k.id, path: pathOf(k.path), url: page?.url ?? null, title: page ? titleOf(page) : null };
@@ -121,19 +134,26 @@ export function keyPageLinks(input: {
     for (const kw of k.keywords.toSorted((a, b) => (b.monthlySearches ?? 0) - (a.monthlySearches ?? 0))) {
       const words = s.words(kw.term);
       if (!words.length) continue;
-      const found = s.live.filter((p) => p.url !== page.url && s.share(p.url, words) === 1 && !s.links(p.url, page.url));
+      const about = (url: string) => s.share(url, words) === 1 || (clicksOf(url) > 0 && s.share(url, words) > 0);
+      const found = s.live.filter((p) => p.url !== page.url && about(p.url) && !s.links(p.url, page.url));
       if (found.length && !keyword) keyword = kw;
       for (const p of found) from.set(p.url, p);
     }
     const best = [...from.values()]
-      .toSorted((a, b) => s.linksIn(b.url) - s.linksIn(a.url) || (a.depth ?? 9) - (b.depth ?? 9) || a.url.localeCompare(b.url))
+      .toSorted(
+        (a, b) =>
+          clicksOf(b.url) - clicksOf(a.url) ||
+          s.linksIn(b.url) - s.linksIn(a.url) ||
+          (a.depth ?? 9) - (b.depth ?? 9) ||
+          a.url.localeCompare(b.url),
+      )
       .slice(0, LINKS_PER_KEY_PAGE);
     return {
       ...none,
       linksIn: s.linksIn(page.url),
       keyword: keyword?.term ?? null,
       monthlySearches: keyword?.monthlySearches ?? null,
-      from: best.map((p) => ({ url: p.url, title: titleOf(p) })),
+      from: best.map((p) => ({ url: p.url, title: titleOf(p), ...(clicks ? { clicks: clicksOf(p.url) } : {}) })),
     };
   });
 }

@@ -4,7 +4,7 @@
 
 import type { IssueCode } from "./issues";
 
-/** The business as the fix needs it, from its Location and Google profile. */
+/** The business as the fix needs it, from its Location and Google Business Profile. */
 export type FixFacts = {
   name: string;
   /** The site's home page. */
@@ -61,7 +61,7 @@ export const schemaTypeFor = (category: string | null) => (category && schemaTyp
 
 const list = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
-/** Local business markup for the home page, from what the business's Location and Google profile say. */
+/** Local business markup for the home page, from what the business's Location and Google Business Profile say. */
 export function localBusinessMarkup(f: FixFacts): string {
   const data: Record<string, unknown> = {
     "@context": "https://schema.org",
@@ -107,9 +107,9 @@ export function fixFor(code: IssueCode, items: string[], f: FixFacts): Fix {
     case "phone_mismatch":
       return {
         steps: [
-          `Your Google profile says ${f.phone}. Your home page shows ${list(items)}.`,
+          `Your Google Business Profile says ${f.phone}. Your home page shows ${list(items)}.`,
           `Change your site to ${f.phone} everywhere it appears: header, footer and contact page.`,
-          "If the number on your site is the right one, change your Google profile instead.",
+          "If the number on your site is the right one, change your Google Business Profile instead.",
         ],
         snippet: null,
       };

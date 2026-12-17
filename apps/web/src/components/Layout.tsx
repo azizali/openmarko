@@ -1,21 +1,21 @@
 // The app shell: a sidebar with the Organization switcher and the pages the enabled modules add, a command palette
 // (⌘K), the assistant (⌘J), the theme toggle, and the page area. Pages a Role can't see, or a module that's off, never
 // show. On wide screens the sidebar narrows to icons (⌘\ or its button) and remembers it.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import {
-  BarChart3,
   BookOpen,
   Bot,
   Check,
-  ChevronRight,
   ChevronsUpDown,
   CornerDownLeft,
-  Gauge,
+  Globe,
   LayoutGrid,
+  Link2,
   ListChecks,
   ListTodo,
   LogOut,
+  MapPin,
   Menu,
   MessagesSquare,
   Moon,
@@ -23,10 +23,13 @@ import {
   PanelLeftOpen,
   Plus,
   Search,
-  SearchCheck,
   Settings,
+  SlidersHorizontal,
   Sparkles,
+  Star,
+  Store,
   Sun,
+  Swords,
 } from "lucide-react";
 import { Avatar, cn, ModalDialog, navRow } from "./ui";
 import { RailTips, railTip } from "./RailTips";
@@ -36,6 +39,7 @@ import { platformAdminLabel, roleName } from "@app/shared/access";
 import { useSession, type Membership } from "../lib/session";
 import { modules } from "../lib/modules";
 import { useBrand } from "../lib/brand";
+import { useSeoNavCounts } from "../pages/seo/navCounts";
 
 // The floating chat widget and what the sidebar's Sparkles button opens. Folds away with the ai module (vite.config.ts).
 const AppChat = __MODULE_AI__ ? lazy(() => import("./AppChat")) : null;
@@ -45,77 +49,41 @@ type Icon = ComponentType<{
   strokeWidth?: number;
   className?: string;
 }>;
-/**
- * Pages listed together. A group is an expandable parent row by default; a `section` is always open instead, its pages
- * under a small label, for a group that is most of what the app is.
- */
-type NavGroupInfo = { label: string; icon: Icon; section?: boolean };
-const aiGroup: NavGroupInfo = { label: "AI", icon: Bot };
-const seoGroup: NavGroupInfo = {
-  label: "Search",
-  icon: SearchCheck,
-  section: true,
-};
 export type NavItem = {
+  /** Listed under this small heading in the sidebar, with the entries that follow it that share it. */
+  section?: string;
   /** The feature switch (app.config.ts) that shows or hides this entry. */
   feature?: string;
   to: string;
   label: string;
   icon: Icon;
-  /** Listed under this expandable parent in the sidebar. */
-  group?: NavGroupInfo;
-  /**
-   * The pages this entry stands for, shown as tabs on them (Rankings: Google Maps, Google search…). The entry is the
-   * current one on any of them, and each is offered by name in the command palette.
-   */
-  within?: { to: string; label: string }[];
+  /** The number beside the entry: what waits there (`useNavCounts`), shown when it's more than none. */
+  badge?: string;
   /** Sits at the foot of the sidebar with the account, apart from the pages. */
   foot?: boolean;
   when?: (can: (r: string, a: string) => boolean) => boolean;
 };
 
-/** Every page in the app. Optional modules add theirs only when the build has them. */
+/** A SEO page's entry: shown with the module on and to those who may see it. */
+const seoEntry = (item: Omit<NavItem, "feature" | "when">): NavItem => ({
+  ...item,
+  feature: "seo",
+  when: (can) => can("seo", "view"),
+});
+
+/**
+ * Every page in the app, grouped by what people come to do (ADR 0041): first what needs someone (the Dashboard, To-do and
+ * Reviews, with how much waits), then the business's presence and its rankings, then AI, each one row per page.
+ * Optional modules add theirs only when the build has them.
+ */
 export const nav: NavItem[] = [
-  { to: "/", label: "Home", icon: LayoutGrid },
-  // Search (the SEO module), for the Location chosen on the page: the overview; Rankings, where you stand and who beats
-  // you; Actions, what to change to move them; and its settings. Rankings and Actions are one entry each, their pages
-  // tabs on the page (ADR 0037), so the sidebar stays four rows however many tools Actions grows.
+  { to: "/", label: "Dashboard", icon: LayoutGrid },
+  // The SEO module, for the Location chosen on the page (`?location=`, else the one last opened).
   ...(modules.seo
-    ? (
-        [
-          ["/seo/overview", "Overview", Gauge],
-          [
-            "/seo/maps",
-            "Rankings",
-            BarChart3,
-            [
-              ["/seo/maps", "Google Maps"],
-              ["/seo/keywords", "Google search"],
-              ["/seo/ai", "AI answers"],
-              ["/seo/competitors", "Competitors"],
-            ],
-          ],
-          [
-            "/seo/plan",
-            "Actions",
-            ListTodo,
-            [
-              ["/seo/plan", "Action plan"],
-              ["/seo/site-audit", "Site audit"],
-              ["/seo/backlinks", "Backlinks"],
-            ],
-          ],
-          ["/seo/settings", "Search settings", Settings],
-        ] as const
-      ).map(([to, label, icon, within]): NavItem => ({
-        to,
-        label,
-        icon,
-        group: seoGroup,
-        within: within?.map(([t, l]) => ({ to: t, label: l })),
-        feature: "seo",
-        when: (can) => can("seo", "view"),
-      }))
+    ? [
+        seoEntry({ to: "/seo/plan", label: "To-do", icon: ListTodo, badge: "todos" }),
+        seoEntry({ to: "/seo/reviews", label: "Reviews", icon: Star, badge: "reviews" }),
+      ]
     : []),
   ...(modules.automation
     ? [
@@ -128,14 +96,25 @@ export const nav: NavItem[] = [
         } satisfies NavItem,
       ]
     : []),
-  // One group: a Widget answers from the Knowledge bases attached to it.
+  ...(modules.seo
+    ? [
+        seoEntry({ to: "/seo/profile", label: "Google profile", icon: Store, section: "Presence" }),
+        seoEntry({ to: "/seo/site-audit", label: "Website", icon: Globe, section: "Presence" }),
+        seoEntry({ to: "/seo/backlinks", label: "Backlinks", icon: Link2, section: "Presence" }),
+        seoEntry({ to: "/seo/maps", label: "Google Maps", icon: MapPin, section: "Rankings" }),
+        seoEntry({ to: "/seo/keywords", label: "Google search", icon: Search, section: "Rankings" }),
+        seoEntry({ to: "/seo/ai", label: "AI answers", icon: Bot, section: "Rankings" }),
+        seoEntry({ to: "/seo/competitors", label: "Competitors", icon: Swords, section: "Rankings" }),
+      ]
+    : []),
+  // A Widget answers from the Knowledge bases attached to it.
   ...(modules.ai
     ? [
         {
           to: "/widgets",
           label: "Widgets",
           icon: MessagesSquare,
-          group: aiGroup,
+          section: "AI",
           feature: "assistant",
           when: (can) => can("ai", "configure"),
         } satisfies NavItem,
@@ -147,20 +126,24 @@ export const nav: NavItem[] = [
           to: "/knowledge",
           label: "Knowledge base",
           icon: BookOpen,
-          group: aiGroup,
+          section: "AI",
           feature: "knowledge",
           when: (can) => can("knowledge", "view"),
         } satisfies NavItem,
       ]
     : []),
+  ...(modules.seo ? [seoEntry({ to: "/seo/settings", label: "Search settings", icon: SlidersHorizontal, foot: true })] : []),
   { to: "/settings", label: "Settings", icon: Settings, foot: true },
 ];
+
+/** What waits behind each badge. Without SEO in the build the hook folds away and nothing is counted. */
+const useNavCounts: (orgId: string | undefined, on: boolean) => Record<string, number> = __MODULE_SEO__ ? useSeoNavCounts : () => ({});
 
 const iconBtn =
   "grid size-7 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-fg pointer-coarse:size-9";
 const onPath = (path: string, to: string) => (to === "/" ? path === "/" : path === to || path.startsWith(`${to}/`));
-/** Whether a sidebar entry is the current one: its own page, or one of the pages it stands for. */
-const isHere = (path: string, item: NavItem) => onPath(path, item.to) || !!item.within?.some((w) => onPath(path, w.to));
+/** Whether a sidebar entry is the current one: its page, or a page under it. */
+const isHere = (path: string, item: NavItem) => onPath(path, item.to);
 
 /** The keyboard shortcuts, written the way this computer's keyboard labels them. */
 const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -197,99 +180,38 @@ function useNarrowSidebar() {
   return [narrow, toggle] as const;
 }
 
-const groupKey = (label: string) => `nav-group-${label}`;
-function storedOpen(label: string) {
-  try {
-    return localStorage.getItem(groupKey(label)) !== "closed";
-  } catch {
-    return true; // storage blocked: expanded, the default
-  }
-}
-
 /** A row in the narrow sidebar: just the icon, its name in the tooltip (RailTips) and for screen readers. */
 const narrowRow = (active: boolean) => cn(navRow(active), "w-9 justify-center px-0 pointer-coarse:w-9");
 
-function SidebarLink({ item, path, narrow }: { item: NavItem; path: string; narrow?: boolean }) {
+/**
+ * A row in the sidebar: its icon and name, and how much waits there (`count`). The narrow sidebar shows the count as a
+ * dot on the icon and says it in the tooltip.
+ */
+function SidebarLink({ item, path, narrow, count = 0 }: { item: NavItem; path: string; narrow?: boolean; count?: number }) {
   const here = isHere(path, item);
+  const name = count > 0 ? `${item.label}, ${count} waiting` : item.label;
   return (
     <Link
       to={item.to}
       aria-current={here ? "page" : undefined}
-      {...(narrow ? railTip(item.label, { group: item.group?.label }) : {})}
-      className={narrow ? narrowRow(here) : navRow(here)}
+      aria-label={count > 0 ? name : undefined}
+      {...(narrow ? railTip(name) : {})}
+      className={cn(narrow ? narrowRow(here) : navRow(here), "relative")}
     >
       <item.icon size={15} strokeWidth={1.75} className="shrink-0" />
       <span className={narrow ? "sr-only" : "flex-1 truncate"}>{item.label}</span>
+      {count > 0 &&
+        (narrow ? (
+          <span aria-hidden className="absolute top-1 right-1.5 size-1.5 rounded-full bg-accent" />
+        ) : (
+          <span
+            aria-hidden
+            className="num min-w-4.5 shrink-0 rounded-full bg-accent px-1.5 text-center text-[11px] leading-4.5 font-semibold text-on-ink"
+          >
+            {count > 99 ? "99+" : count}
+          </span>
+        ))}
     </Link>
-  );
-}
-
-/** A group in the narrow sidebar: its pages as icons, set apart by a rule instead of a label; their tooltips name it. */
-function NarrowGroup({ info, items, path }: { info: NavGroupInfo; items: NavItem[]; path: string }) {
-  return (
-    <div role="group" aria-label={info.label} className="my-1 flex flex-col items-center gap-px border-y border-line py-1">
-      {items.map((n) => (
-        <SidebarLink key={n.to} item={n} path={path} narrow />
-      ))}
-    </div>
-  );
-}
-
-/** A parent row that expands to its pages. It remembers being collapsed, and opens when you arrive on one of its pages. */
-function NavGroup({ info, items, path }: { info: NavGroupInfo; items: NavItem[]; path: string }) {
-  const [open, setOpen] = useState(() => storedOpen(info.label));
-  const here = items.some((n) => onPath(path, n.to));
-  useEffect(() => {
-    if (here) setOpen(true);
-  }, [here]);
-  const toggle = () => {
-    setOpen(!open);
-    try {
-      localStorage.setItem(groupKey(info.label), open ? "closed" : "open");
-    } catch {
-      // storage blocked: it just won't be remembered
-    }
-  };
-  return (
-    <div>
-      {/* While collapsed, the parent stands in for the page you're on. */}
-      <button type="button" onClick={toggle} aria-expanded={open} className={cn(navRow(here && !open), "w-full text-left")}>
-        <info.icon size={15} strokeWidth={1.75} className="shrink-0" />
-        <span className="flex-1 truncate">{info.label}</span>
-        <ChevronRight size={13} className={cn("shrink-0 text-subtle transition-transform duration-200", open && "rotate-90")} />
-      </button>
-      <div className={cn("grid transition-[grid-template-rows] duration-200 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
-        <div className="min-h-0 overflow-hidden" inert={!open}>
-          <div className="mt-px ml-[15px] flex flex-col gap-px border-l border-line pl-2">
-            {items.map((n) => (
-              <Link
-                key={n.to}
-                to={n.to}
-                aria-current={onPath(path, n.to) ? "page" : undefined}
-                className={cn(navRow(onPath(path, n.to)), "focus-visible:-outline-offset-2")}
-              >
-                <span className="flex-1 truncate">{n.label}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** An always-open group: a small label, then its pages with their icons. */
-function NavSection({ info, items, path }: { info: NavGroupInfo; items: NavItem[]; path: string }) {
-  const id = `nav-section-${info.label.replace(/\W+/g, "-").toLowerCase()}`;
-  return (
-    <div role="group" aria-labelledby={id} className="my-3 flex flex-col gap-px first:mt-0 last:mb-0">
-      <div id={id} className="px-2 pb-1 text-[11px] font-medium tracking-[0.06em] text-subtle uppercase">
-        {info.label}
-      </div>
-      {items.map((n) => (
-        <SidebarLink key={n.to} item={n} path={path} />
-      ))}
-    </div>
   );
 }
 
@@ -413,15 +335,11 @@ function CommandPalette({ onClose, items, actions }: { onClose: () => void; item
   const found = useMemo(() => {
     const pages: { label: string; hint: string; to?: string; key?: string; run?: () => void }[] = [
       ...actions.map((a) => ({ label: a.label, hint: "", key: a.key, run: a.run })),
-      ...items.flatMap((i) =>
-        i.within
-          ? i.within.map((w) => ({ label: `${i.label} · ${w.label}`, hint: "Page", to: w.to }))
-          : [{ label: i.label, hint: "Page", to: i.to }],
-      ),
+      ...items.map((i) => ({ label: i.label, hint: "Page", to: i.to })),
       ...[
         "general",
         "features",
-        "integrations",
+        "connections",
         "team",
         ...(modules.billing ? ["billing"] : []),
         ...(partner ? ["clients", "whitelabel"] : []),
@@ -511,6 +429,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const { loading, me, org, organizations, can, signOut, features, admin } = useSession();
   const brand = useBrand();
+  const counts = useNavCounts(org?.id, modules.seo && features.seo?.on !== false && can("seo", "view"));
 
   // Everyone who may chat has the widget, as long as the Organization has the assistant switched on.
   const hasChat = modules.ai && can("ai", "chat") && features.assistant?.on !== false;
@@ -603,7 +522,7 @@ export default function Layout() {
   const sidebar = (
     <div className="flex h-full flex-col gap-1 px-2.5 py-2.5">
       <div className="flex h-8 items-center gap-0.5">
-        <NavLink to="/" aria-label={`${brand.name} home`} className="mr-auto flex h-7 items-center rounded-md px-2 hover:bg-hover">
+        <NavLink to="/" aria-label={`${brand.name} dashboard`} className="mr-auto flex h-7 items-center rounded-md px-2 hover:bg-hover">
           <Logo size={17} />
         </NavLink>
         {hasChat && (
@@ -624,14 +543,14 @@ export default function Layout() {
       </div>
       <OrgSwitcher />
       <nav className="mt-1 flex flex-1 flex-col gap-px overflow-y-auto" aria-label="Main">
-        {pages.map((n, i) => {
-          if (n.group && pages[i - 1]?.group === n.group) return null; // listed with the first of its group
-          if (n.group?.section)
-            return <NavSection key={n.group.label} info={n.group} items={pages.filter((p) => p.group === n.group)} path={loc.pathname} />;
-          if (n.group)
-            return <NavGroup key={n.group.label} info={n.group} items={pages.filter((p) => p.group === n.group)} path={loc.pathname} />;
-          return <SidebarLink key={n.to} item={n} path={loc.pathname} />;
-        })}
+        {pages.map((n, i) => (
+          <Fragment key={n.to}>
+            {n.section && pages[i - 1]?.section !== n.section && (
+              <div className="mt-3 px-2 pb-1 text-[11px] font-medium tracking-[0.06em] text-subtle uppercase">{n.section}</div>
+            )}
+            <SidebarLink item={n} path={loc.pathname} count={n.badge ? counts[n.badge] : 0} />
+          </Fragment>
+        ))}
       </nav>
       <div className="flex flex-col gap-1 border-t border-line pt-2">
         {foot.map((n) => (
@@ -662,7 +581,7 @@ export default function Layout() {
     <RailTips className="flex h-full flex-col items-center gap-1 px-2 py-2.5">
       <NavLink
         to="/"
-        aria-label={`${brand.name} home`}
+        aria-label={`${brand.name} dashboard`}
         {...named(true, brand.name)}
         className="grid h-8 w-9 place-items-center rounded-md hover:bg-hover"
       >
@@ -685,12 +604,12 @@ export default function Layout() {
         </button>
       )}
       <nav className="mt-1 flex w-full flex-1 flex-col items-center gap-px overflow-y-auto border-t border-line pt-2" aria-label="Main">
-        {pages.map((n, i) => {
-          if (n.group && pages[i - 1]?.group === n.group) return null;
-          if (n.group)
-            return <NarrowGroup key={n.group.label} info={n.group} items={pages.filter((p) => p.group === n.group)} path={loc.pathname} />;
-          return <SidebarLink key={n.to} item={n} path={loc.pathname} narrow />;
-        })}
+        {pages.map((n, i) => (
+          <Fragment key={n.to}>
+            {n.section && pages[i - 1]?.section !== n.section && <div role="separator" className="my-1 w-5 border-t border-line" />}
+            <SidebarLink item={n} path={loc.pathname} narrow count={n.badge ? counts[n.badge] : 0} />
+          </Fragment>
+        ))}
       </nav>
       <div className="flex w-full flex-col items-center gap-1 border-t border-line pt-2">
         {foot.map((n) => (
@@ -734,7 +653,6 @@ export default function Layout() {
         </ModalDialog>
       )}
       <div className="relative min-w-0 flex-1">
-        <div aria-hidden className="grid-backdrop pointer-events-none absolute inset-x-0 top-0 h-[520px] print:hidden" />
         <div className="sticky top-0 z-20 flex h-12 items-center gap-3 border-b border-line bg-bg/90 px-4 backdrop-blur lg:hidden print:hidden">
           <button
             onClick={() => setMobileNav(true)}
@@ -753,7 +671,7 @@ export default function Layout() {
           </button>
         </div>
         {/* Room at the bottom so the floating chat button never covers the last row. */}
-        <main className={cn("relative mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-8 lg:px-12 lg:py-10", chatButton && "pb-24 lg:pb-24")}>
+        <main className={cn("relative mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6 lg:px-8 lg:py-7", chatButton && "pb-24 lg:pb-24")}>
           {organizations.length === 0 ? (
             <Navigate to="/onboarding" replace />
           ) : offHere ? (

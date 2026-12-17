@@ -3,14 +3,14 @@ import { integrationRoutes } from "./routes";
 import { pruneOriginals } from "./originals";
 
 // Integrations: Connections, encrypted credentials and invoke(), which every module calls to reach a provider.
-// Routes: Settings → Integrations (list, connect, disconnect), the app's own Connections (Platform admin → Connections),
+// Routes: Settings → Connections (list, connect, disconnect), the app's own Connections (Platform admin → Integrations),
 // and signed provider webhooks. Job: integrations.prune-originals (daily) drops kept provider responses past their
 // time (PROVIDER_ORIGINALS_DAYS).
 export const integrationsModule = defineModule({
   id: "integrations",
   apiGroup: {
     name: "Integrations",
-    description: "Connections to providers (Settings → Integrations), the app's own accounts, and signed provider webhooks.",
+    description: "Connections to providers (Settings → Connections), the app's own accounts, and signed provider webhooks.",
   },
   dependsOn: ["organizations"],
   events: [

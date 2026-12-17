@@ -2,7 +2,7 @@ import { authOrganization, defineModule, logActivity, type AppContext, type JobD
 import { eq } from "drizzle-orm";
 import { automationRoutes } from "./routes";
 import { recentActivity, renameOrganization } from "./tools";
-import { autopilotSchema, dueSchedules, advanceSchedule, startRun, registerExecutor } from "./service";
+import { autoApplySchema, dueSchedules, advanceSchedule, startRun, registerExecutor } from "./service";
 
 /**
  * Every minute: starts a Run for each due schedule and queues its job. Jobs read their target from the schedule
@@ -35,7 +35,7 @@ export const scheduleTick = (ctx: AppContext): JobDefinition => ({
 
 /**
  * The one Task kind the boilerplate ships: renaming the Organization, with Undo. It shows the whole loop (propose,
- * Autopilot, Apply, Undo, Activity) end to end; a real feature registers its own kinds the same way.
+ * Auto-apply, Apply, Undo, Activity) end to end; a real feature registers its own kinds the same way.
  */
 function registerExamples(ctx: AppContext) {
   registerExecutor("organization.rename", {
@@ -63,19 +63,19 @@ export const automationModule = defineModule({
   apiGroup: { name: "Automation", description: "Activity, runs, schedules and tasks (apply, undo, dismiss)." },
   dependsOn: ["organizations", "settings"],
   assistantBrief:
-    "Automation (in the sidebar) lists Tasks: changes proposed by the app, its suggestions or this chat, applied with one click and undone with another. Autopilot applies the kinds an organization allows on its own. Its other tabs are Schedules, Runs (each job that ran, with its cost) and Activity (who changed what).",
+    "Automation (in the sidebar) lists Tasks: changes proposed by the app, its to-dos or this chat, applied with one click and undone with another. Auto-apply applies the kinds an organization allows on its own. Its other tabs are Schedules, Runs (each job that ran, with its cost) and Activity (who changed what).",
   events: [{ id: "task.applied", label: "A task's change was applied" }],
   settings: [
-    { id: "autopilot", label: "Per action, what the assistant may do on its own", schema: autopilotSchema, scopes: ["organization"] },
+    { id: "autopilot", label: "Per action, what the assistant may do on its own", schema: autoApplySchema, scopes: ["organization"] },
   ],
   roleGroups: [{ id: "automation", label: "Automation" }],
   permissions: [
     {
       id: "autopilot",
-      label: "Autopilot & schedules",
+      label: "Auto-apply & schedules",
       group: "automation",
       actions: [
-        { id: "view", label: "See autopilot and schedules", tier: "view" },
+        { id: "view", label: "See auto-apply and schedules", tier: "view" },
         { id: "edit", label: "Change what runs on its own", tier: "manage" },
       ],
     },

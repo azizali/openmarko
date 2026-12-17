@@ -26,8 +26,6 @@
   --warn-soft: #fef6e4;
   --info: #1d4ed8;
   --info-soft: #eff4ff;
-  --grid-line: rgba(0, 0, 0, 0.045);
-  --glow: rgba(254, 123, 205, 0.1);
   --sheen-a: #d23f92;
   --sheen-b: #fe7bcd;
   --sheen-c: #c7b4f3;
@@ -77,8 +75,6 @@
   --warn-soft: #2a2112;
   --info: #93b4fb;
   --info-soft: #161f33;
-  --grid-line: rgba(255, 255, 255, 0.04);
-  --glow: rgba(254, 123, 205, 0.08);
   --map-land: #18181b;
   --map-road: #27272a;
   --map-water: #172029;
@@ -211,17 +207,6 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Faint 80px graph-paper grid over a soft brand glow, fading out down the page. */
-.grid-backdrop {
-  background-image:
-    linear-gradient(var(--grid-line) 1px, transparent 0), linear-gradient(90deg, var(--grid-line) 1px, transparent 0),
-    radial-gradient(ellipse 70% 90% at 30% 0%, var(--glow), transparent 70%);
-  background-size:
-    80px 80px,
-    80px 80px,
-    100% 100%;
-  mask-image: linear-gradient(black, transparent 520px);
-}
 /* The sign-up panel (AuthAside): the marketing site's dark band, its faint grid, and folded paper pins rising. */
 .auth-band {
   background-color: #0c0c0e;

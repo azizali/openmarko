@@ -1,8 +1,8 @@
 // Backlinks (/seo/backlinks): who links to the Location's website, beside the competitors a member picks. One table
 // of you and each competitor (how many websites link to each, its authority, and whether its links were read); pick a
 // row and its websites are listed under it, every one opening to its exact pages that link. A competitor's links are
-// read only when someone asks (Read links): credits go on the competitors someone chose. Then the backlinks actions
-// from the Action plan. The selected business is in the address (?of=domain), so a list can be linked to and Back
+// read only when someone asks (Read links): credits go on the competitors someone chose. Then the backlinks to-dos
+// from the To-do list. The selected business is in the address (?of=domain), so a list can be linked to and Back
 // returns to it. The header's line is your count; Check now reads yours.
 import { Link, useSearchParams } from "react-router";
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
@@ -432,7 +432,7 @@ function Websites({ row }: { row: Row }) {
                   <th className={cn(th, "pl-4")}>Website</th>
                   <th className={cn(th, "text-right")}>Authority</th>
                   <th className={th}>{row.you ? "Links" : "Also links to"}</th>
-                  <th className={cn(th, "pr-4")}>{row.you ? "Since" : "Action plan"}</th>
+                  <th className={cn(th, "pr-4")}>{row.you ? "Since" : "To-do list"}</th>
                 </tr>
               </thead>
               <tbody role="rowgroup" className={stack.body}>
@@ -459,7 +459,7 @@ function Websites({ row }: { row: Row }) {
                       <td role="cell" data-label={row.you ? "Links" : "Also links to"} className={cn(th, "text-[13px]", stack.cell)}>
                         {row.you ? (s.backlinks === null ? "—" : fmt(s.backlinks)) : list(s.alsoLinksTo) || "—"}
                       </td>
-                      <td role="cell" data-label={row.you ? "Since" : "Action plan"} className={cn(th, "pr-4", stack.cell)}>
+                      <td role="cell" data-label={row.you ? "Since" : "To-do list"} className={cn(th, "pr-4", stack.cell)}>
                         {row.you ? (
                           <span className="text-muted">{s.firstSeen ? fmtDate(s.firstSeen) : "—"}</span>
                         ) : (

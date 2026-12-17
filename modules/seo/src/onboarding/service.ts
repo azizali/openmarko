@@ -1,10 +1,11 @@
 // Setting up SEO for a business, in the steps the onboarding screens follow:
 //   find     look the business up on Google by name or website (places.find)
 //   create   a draft Location from the one picked (locations/service.ts)
-//   details  the business's full Google profile (every category, what customers mention, nearby places), so the
+//   nearby   the businesses closest to it in its main category, to keep or remove as competitors (places.find)
+//   details  the business's full Google Business Profile (every category, what customers mention, nearby places), so the
 //            person can pick the categories and cities to track (places.details)
 //   ideas    what to track, suggested from the business: services, keywords with their searches a month, questions
-//            for the AI assistants, and whether its Google profile can be linked
+//            for the AI assistants, and whether its Google Business Profile can be linked
 //   launch   the Location becomes active, its profile is linked when it matches, and the first check runs on the
 //            priority queue so the first look arrives in minutes
 //   progress what the first check has done so far, for the Launch screen
@@ -20,7 +21,8 @@ import { linkLocationProfile, profileConnection } from "../profile/service";
 import { normalizeTerm } from "../lib/text";
 import { categoryCatalog, exactCategory, matchCategories, relatedCategories } from "../catalog/categories";
 import { cityCatalog, matchCities, resolveCity, searchName, type City } from "../catalog/cities";
-import { isRelevant, keywordSeeds, mapsTerms, meaningless, organicTerms, questionsFor, withoutPlace } from "./ideas";
+import { EMERGENCY, takesEmergencies } from "../lib/emergency";
+import { brandWords, isBranded, isRelevant, keywordSeeds, mapsTerms, meaningless, organicTerms, questionsFor, withoutPlace } from "./ideas";
 import { metricsFor, type Metric } from "../catalog/keywords";
 import { regionOfAddress } from "../catalog/regions";
 
@@ -30,8 +32,22 @@ export async function findBusiness(ctx: AppContext, orgId: string, query: string
   return out.output.places;
 }
 
+/**
+ * The businesses nearest to this one in its main category: who it competes with on Maps before any check has run, for
+ * the person to keep or remove at setup. One request; its own listing is left out.
+ */
+export async function nearbyCompetitors(ctx: AppContext, orgId: string, locationId: string): Promise<PlaceCandidate[]> {
+  const l = await getLocation(ctx, orgId, locationId);
+  const [own] = l.placeId ? await ctx.db.select().from(places).where(eq(places.id, l.placeId)) : [];
+  const category = l.categories[0] ?? own?.primaryCategory ?? own?.categories[0] ?? null;
+  if (!category || l.lat === null || l.lng === null) return [];
+  const found = await findBusiness(ctx, orgId, category, { lat: l.lat, lng: l.lng });
+  const ownName = l.name.trim().toLowerCase();
+  return found.filter((p) => p.placeId !== own?.googlePlaceId && p.name.trim().toLowerCase() !== ownName).slice(0, 5);
+}
+
 /** Review topics that praise the people or the price rather than name something the business does ("courteous staff"). */
-const praise =
+export const praise =
   /\b(staff|team|price|prices|pricing|communication|customer|friendly|professional|courteous|knowledgeable|helpful|attitude|experience|quality|value)\b/i;
 
 export type Details = {
@@ -53,7 +69,7 @@ export type Details = {
 
 /**
  * The business's full profile, and what to offer from it. Costs one request, so the screen asks once per draft. The
- * categories found are kept on the business, so later suggestions compare against the whole list. Without a
+ * categories found are kept on the business, so later to-dos compare against the whole list. Without a
  * details provider the setup still works, from the one category Google Places gave.
  */
 export async function detailsFor(ctx: AppContext, orgId: string, locationId: string): Promise<Details> {
@@ -75,7 +91,7 @@ export async function detailsFor(ctx: AppContext, orgId: string, locationId: str
         languageCode: l.languageCode,
       })
         .then((r) => r.output.details)
-        .catch(said("The Google profile couldn't be read"))
+        .catch(said("The Google Business Profile couldn't be read"))
     : null;
   if (place && !problems.length && !found?.categories.length) problems.push("The details provider had no categories for this business.");
   if (place && found?.categories.length)
@@ -176,7 +192,8 @@ export async function ideasFor(ctx: AppContext, orgId: string, locationId: strin
     // None picked: the business's own Google category when the list knows it, else a generic search.
     const catalog = await categoryCatalog(ctx, orgId).catch(() => []);
     const own = [place?.primaryCategory, ...(place?.categories ?? [])].map((c) => (c ? exactCategory(catalog, c) : null)).find(Boolean);
-    categories.push((own ?? "business").toLowerCase());
+    // Google's own wording for the business, even when the list lacks it, before a bare "business".
+    categories.push((own ?? place?.primaryCategory ?? place?.categories?.[0] ?? "business").toLowerCase());
   }
   if (!cities.length && l.city) cities.push(l.city.toLowerCase());
   const city = cities[0] ?? "";
@@ -185,7 +202,7 @@ export async function ideasFor(ctx: AppContext, orgId: string, locationId: strin
   const asked = await invoke<{ ideas: KeywordIdea[] }>(ctx, orgId, "search.keywords", {
     op: "ideas",
     domain: site?.domain ?? null,
-    seeds: keywordSeeds(picked),
+    seeds: keywordSeeds(picked, 16, takesEmergencies(l)),
     countryCode: l.countryCode,
     languageCode: l.languageCode,
     limit: 60,
@@ -194,9 +211,13 @@ export async function ideasFor(ctx: AppContext, orgId: string, locationId: strin
     return null;
   });
   const fromProvider = new Map<string, KeywordIdea>();
+  // The site ranks for its own name ("jj fish", "jnj"): those are searches for the business, not keywords to win.
+  const brand = brandWords([l.name, place?.name ?? "", site?.domain ?? ""], picked);
   for (const i of asked?.output.ideas ?? []) {
     const term = normalizeTerm(i.term);
-    if (term && isRelevant(term, picked)) fromProvider.set(term, { ...i, term });
+    // Emergency searches are offered to a business that said it takes that work, and to no other.
+    if (term && isRelevant(term, picked) && !isBranded(term, brand) && (takesEmergencies(l) || !EMERGENCY.test(term)))
+      fromProvider.set(term, { ...i, term });
   }
 
   // The places to take out of a term to say what it's about: the chosen cities, and the business's own town, state
@@ -251,7 +272,7 @@ export async function launch(ctx: AppContext, orgId: string, by: string | null, 
   const l = await getLocation(ctx, orgId, locationId);
   if (l.status === "archived") throw invalid("This location was removed.");
   await setStatus(ctx, orgId, by, l.id, "active");
-  if (!l.gbpLocationName && (await profileConnection(ctx, orgId))) await linkLocationProfile(ctx, orgId, by, l.id).catch(() => null);
+  if (!l.profile && (await profileConnection(ctx, orgId))) await linkLocationProfile(ctx, orgId, by, l.id).catch(() => null);
   const { runId } = await startCycle(ctx, orgId, l.id, { queue: "priority", trigger: "manual", by });
   return { runId };
 }
@@ -261,7 +282,7 @@ export type Progress = {
   checks: { kind: string; status: string; calls: number; received: number }[];
 };
 
-/** How far a Run's checks have got, and whether it's done (suggestions included): for the Launch screen. */
+/** How far a Run's checks have got, and whether it's done (to-dos included): for the Launch screen. */
 export async function progressOf(ctx: AppContext, orgId: string, locationId: string, runId: string): Promise<Progress> {
   await getLocation(ctx, orgId, locationId);
   const rows = await ctx.db
@@ -273,7 +294,7 @@ export async function progressOf(ctx: AppContext, orgId: string, locationId: str
     })
     .from(checks)
     .where(and(eq(checks.runId, runId), eq(checks.locationId, locationId)));
-  // Finished when the Run is: that's after the last check is filed and the suggestions are written.
+  // Finished when the Run is: that's after the last check is filed and the to-dos are written.
   const [run] = await ctx.db
     .select({ finishedAt: automationSchema.runs.finishedAt })
     .from(automationSchema.runs)

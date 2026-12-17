@@ -1,18 +1,22 @@
-// Competitors (/seo/competitors): who beats the business. One table per channel (Google Maps, Google search, AI
-// answers, picked above it), a row per competitor with how often they're ahead. A competitor opens its own page
-// (/seo/competitors/<id>): every channel at once, their result beside yours for every keyword or question, each one
-// linking to that keyword's page. Found for you; one can be added by hand or hidden.
+// Competitors (/seo/competitors): who beats the business. It opens on the few that matter: the businesses ahead of you
+// most across every channel (and any added by hand), each with how often it's ahead per channel and how many gaps it
+// has on you. Everyone else is on the full list (/seo/competitors?channel=maps): one table per channel, a row per
+// competitor with how often they're ahead. A competitor opens its own page (/seo/competitors/<id>): what their Google
+// Business Profile has that yours doesn't, each gap with what to do, where you're ahead, then every channel at once,
+// their result beside yours for every keyword or question. Found for you; one can be added by hand or hidden.
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowUp, ChevronRight } from "lucide-react";
-import { Badge, Button, Card, NewButton, Segmented, cn } from "../../components/ui";
+import { ArrowUp, Check, ChevronRight, Star } from "lucide-react";
+import { Badge, Button, Card, NewButton, Segmented, StatusMark, cn } from "../../components/ui";
 import { LoadError, useToast } from "../../components/Feedback";
 import { messageOf } from "../../lib/api";
 import { useLoad } from "../../lib/useLoad";
 import { locationApi, type Channel, type CompetitorsPage } from "./api";
 import { AddCompetitor } from "./AddDrawers";
-import { Source, stack } from "./parts";
+import { CheckIcon, Source, Units, stack, type CheckId } from "./parts";
 import { kindsOf, useAfterCheck } from "./checks";
+import { FromCompetitor } from "./FromCompetitor";
+import { FactIcon, Pair, fixFor, howTo, type Fact } from "./gaps";
 import { SeoHeader, useSeo, useSeoHref } from "./Seo";
 
 type Row = CompetitorsPage["rows"][number];
@@ -22,7 +26,6 @@ const channels = ["maps", "google", "ai"] as const;
 const channelNames: Record<Channel, string> = { maps: "Google Maps", google: "Google search", ai: "AI answers" };
 const isChannel = (v: string | null): v is Channel => v === "maps" || v === "google" || v === "ai";
 const nounOf = (channel: Channel) => (channel === "ai" ? "questions" : "keywords");
-const listOf = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`);
 
 /** What a channel's numbers count, as its table says under the name. */
 const unitOf = (channel: Channel, spots: number, engines: number) =>
@@ -50,8 +53,277 @@ const source = (
 
 export default function Competitors() {
   const id = useParams()["*"];
-  // The router hands the rest of the path back already decoded.
-  return id ? <CompetitorPage key={id} id={id} /> : <CompetitorList />;
+  const [params] = useSearchParams();
+  // The router hands the rest of the path back already decoded. A channel asked for means the full list.
+  if (id) return <CompetitorPage key={id} id={id} />;
+  return params.has("channel") ? <CompetitorList /> : <TopList />;
+}
+
+/** Each channel's mark, as the checks draw it. */
+const checkOf: Record<Channel, CheckId> = { maps: "maps", google: "keywords", ai: "ai" };
+
+/** A section's heading with how many rows it has, in the section's tone. */
+function Heading({ children, count, tone, className }: { children: ReactNode; count: number; tone: "bad" | "good"; className?: string }) {
+  return (
+    <h2 className={cn("mb-2 flex items-center gap-2 text-[15px] font-medium", className)}>
+      {children}
+      {count > 0 && <Badge tone={tone}>{count}</Badge>}
+    </h2>
+  );
+}
+
+/** What a channel's tile says when the competitor never turns up in its results, naming them so it can't read as you. */
+const absent = (name: string): Record<Channel, string> => ({
+  maps: `${name} doesn't show up on the map for any of your keywords.`,
+  google: `${name} isn't on page one for any of your keywords.`,
+  ai: `No assistant names ${name} for any of your questions.`,
+});
+
+/** How often they're ahead on each channel, a tile per channel in its own colour. */
+function ChannelTiles({
+  name,
+  found,
+  checked,
+}: {
+  name: string;
+  found: { channel: Channel; row: Row }[];
+  checked: Record<Channel, number>;
+}) {
+  return (
+    <div className="mb-6 grid gap-2 sm:grid-cols-3">
+      {channels.map((ch) => {
+        const f = found.find((x) => x.channel === ch);
+        // How many keywords or questions the channel has results for: none means it hasn't been checked yet.
+        const of = checked[ch];
+        return (
+          <Card key={ch} className="flex flex-col gap-2">
+            <span className="flex items-center gap-2 text-[12.5px] text-muted">
+              <CheckIcon check={checkOf[ch]} look="solid" size={13} />
+              {channelNames[ch]}
+            </span>
+            {f && of > 0 ? (
+              <>
+                <span className="flex items-baseline gap-1.5">
+                  <span className={cn("num font-serif text-[30px] leading-none tracking-tight", f.row.ahead ? "text-fg" : "text-muted")}>
+                    {f.row.ahead}
+                  </span>
+                  <span className="text-[12.5px] text-muted">
+                    of your {of} {nounOf(ch)} they beat you on
+                  </span>
+                </span>
+                <Units check={checkOf[ch]} count={f.row.ahead} total={of} label={`Ahead of you on ${f.row.ahead} of ${of} ${nounOf(ch)}`} />
+              </>
+            ) : (
+              <span className="text-[13px] text-muted">{of > 0 ? absent(name)[ch] : "Not checked yet."}</span>
+            )}
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------- The few that matter ----------
+
+function TopList() {
+  const { orgId, location, can } = useSeo();
+  const page = useLoad(() => locationApi(orgId, location.id).results.competitors.top.get(), [orgId, location.id]);
+  useAfterCheck(kindsOf.competitors, page.reload);
+  const [adding, setAdding] = useState(false);
+  const href = useSeoHref();
+  const data = page.data;
+  const list = data?.competitors ?? [];
+  const checked = !!data && (data.of.maps > 0 || data.of.google > 0 || data.of.ai > 0);
+  const all = list.length + (data?.others ?? 0);
+
+  return (
+    <>
+      <SeoHeader
+        tab="competitors"
+        sub={
+          !checked
+            ? "Who beats you, and what they have that you don't."
+            : list.length
+              ? "The businesses ahead of you most, and what they have that you don't."
+              : "No business is ahead of you anywhere."
+        }
+        actions={can("track") && <NewButton onClick={() => setAdding(true)}>Add competitor</NewButton>}
+      />
+      <LoadError what="competitors">{page.error}</LoadError>
+      {data && !checked && (
+        <Card className="text-center">
+          <p className="text-[14px] font-medium">Competitors appear after the first check.</p>
+          <p className="mt-1 text-[13px] text-muted">Everyone who shows up for your keywords and questions is compared with you.</p>
+        </Card>
+      )}
+      {data && checked && (
+        <>
+          {list.length > 0 && (
+            <Card pad={false} className="divide-y divide-line">
+              {list.map((c) => {
+                const gaps = c.facts.filter((f) => f.behind).length;
+                return (
+                  <Link
+                    key={c.id}
+                    to={href(`/seo/competitors/${encodeURIComponent(c.id)}`)}
+                    className="flex items-center gap-3 px-4 py-3.5 first:rounded-t-xl last:rounded-b-xl hover:bg-hover"
+                  >
+                    <span
+                      className="grid size-9 shrink-0 place-items-center rounded-lg bg-check-rivals/15 text-[14px] font-semibold text-check-rivals"
+                      aria-hidden
+                    >
+                      {c.name.trim().charAt(0).toUpperCase()}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate font-medium">{c.name}</span>
+                        {c.rating != null && (
+                          <span className="num inline-flex items-center gap-0.5 text-[12.5px] text-muted">
+                            <Star size={12} className="fill-current text-warn" aria-hidden />
+                            {c.rating.toFixed(1)}
+                            {c.reviewCount != null && <span>({c.reviewCount.toLocaleString("en-US")})</span>}
+                          </span>
+                        )}
+                        {c.addedByYou && <Badge>Added by you</Badge>}
+                      </span>
+                      <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[12.5px] text-muted">
+                        {channels.map((ch) => (
+                          <span key={ch} className="num inline-flex items-center gap-1">
+                            <CheckIcon check={checkOf[ch]} size={12} />
+                            <span className="sr-only">{channelNames[ch]}:</span>
+                            {c.ahead[ch] ? (
+                              <>
+                                Ahead on <span className="font-medium text-fg">{c.ahead[ch]}</span> of {data.of[ch]}
+                              </>
+                            ) : (
+                              "Not ahead"
+                            )}
+                          </span>
+                        ))}
+                      </span>
+                    </span>
+                    {data.compared && (
+                      <Badge tone={gaps ? "bad" : "good"} className="num shrink-0">
+                        {gaps ? `${gaps} ${gaps === 1 ? "gap" : "gaps"}` : "No gaps"}
+                      </Badge>
+                    )}
+                    <ChevronRight size={16} className="shrink-0 text-subtle" aria-hidden />
+                  </Link>
+                );
+              })}
+            </Card>
+          )}
+          {!data.compared && list.length > 0 && (
+            <p className="mt-3 text-[13px] text-muted">
+              Pick your business on Google in{" "}
+              <Link to={href("/seo/settings")} className="underline underline-offset-2">
+                Search settings
+              </Link>{" "}
+              to see what they have that you don't.
+            </p>
+          )}
+          {all > list.length && (
+            <Link
+              to={href("/seo/competitors?channel=maps")}
+              className="mt-3 inline-flex items-center gap-0.5 text-[13px] text-muted underline-offset-2 hover:text-fg hover:underline"
+            >
+              All {all} competitors, keyword by keyword
+              <ChevronRight size={13} aria-hidden />
+            </Link>
+          )}
+        </>
+      )}
+      {source}
+      <AddCompetitor open={adding} onClose={() => setAdding(false)} known={list.map((c) => c.name)} onAdded={() => void page.reload()} />
+    </>
+  );
+}
+
+/** What their profile has that yours doesn't, each with what to do; then where you're ahead. */
+function Gaps({ facts }: { facts: Fact[] }) {
+  const { orgId, location } = useSeo();
+  const href = useSeoHref();
+  const plan = useLoad(() => locationApi(orgId, location.id).todos.get(), [orgId, location.id]);
+  const behind = facts.filter((f) => f.behind);
+  // Only where you're actually ahead: an equal number isn't worth a line.
+  const leads = facts.filter((f) => !f.behind && f.them !== f.you);
+  return (
+    <>
+      <Heading count={behind.length} tone="bad">
+        They have, you don't
+      </Heading>
+      {behind.length === 0 ? (
+        <Card className="flex items-center gap-3">
+          <StatusMark tone="good" kind="check" size={28} />
+          <p className="text-[13.5px]">Nothing on their Google Business Profile beats yours.</p>
+        </Card>
+      ) : (
+        <Card pad={false} className="divide-y divide-line">
+          {behind.map((f) => {
+            const open = fixFor(f, plan.data?.open ?? []);
+            const done = fixFor(f, plan.data?.done ?? []);
+            return (
+              <div key={f.key} className="flex items-start gap-3 px-4 py-4">
+                <FactIcon fact={f} whose="them" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <span className="text-[14px] font-medium">{f.label}</span>
+                    {open ? (
+                      <Link
+                        to={href("/seo/plan?from=profile")}
+                        className="inline-flex h-8 shrink-0 items-center rounded-lg bg-accent px-3 text-[13px] font-medium text-white hover:opacity-90"
+                      >
+                        See the fix
+                      </Link>
+                    ) : done ? (
+                      <Badge tone="good">
+                        <Check size={12} aria-hidden /> Fixed
+                      </Badge>
+                    ) : null}
+                  </span>
+                  {f.scale ? (
+                    <Pair fact={f} />
+                  ) : (
+                    <span className="num mt-1 block text-[13px] text-muted">
+                      Them <span className="font-medium text-fg">{f.them}</span>, you {f.you}
+                    </span>
+                  )}
+                  {f.missing.length > 0 && (
+                    <span className="mt-2.5 flex flex-wrap gap-1.5">
+                      {f.missing.map((c) => (
+                        <Badge key={c} tone="accent">
+                          {c}
+                        </Badge>
+                      ))}
+                    </span>
+                  )}
+                  <span className="mt-2 block text-[13px] text-muted">{howTo(f)}</span>
+                </span>
+              </div>
+            );
+          })}
+        </Card>
+      )}
+      {leads.length > 0 && (
+        <>
+          <Heading count={leads.length} tone="good" className="mt-8">
+            Where you're ahead
+          </Heading>
+          <Card pad={false} className="divide-y divide-line">
+            {leads.map((f) => (
+              <div key={f.key} className="flex items-center gap-3 px-4 py-3 text-[14px]">
+                <FactIcon fact={f} whose="you" />
+                <span className="flex-1">{f.label}</span>
+                <span className="num text-[13px] text-muted">
+                  You <span className="font-medium text-accent">{f.you}</span>, them {f.them}
+                </span>
+              </div>
+            ))}
+          </Card>
+        </>
+      )}
+    </>
+  );
 }
 
 function useCompetitors(channel: Channel) {
@@ -107,6 +379,8 @@ function CompetitorList() {
     <>
       <SeoHeader
         tab="competitors"
+        title="All competitors"
+        trail={[{ label: "All competitors" }]}
         sub={
           !data || !total
             ? "Who beats you, keyword by keyword."
@@ -289,6 +563,18 @@ function Exceptions({
 
 // ---------- One competitor ----------
 
+/** What you can take from this business (FromCompetitor.tsx), from its full profile. */
+function TakeFrom({ placeId }: { placeId: string }) {
+  const { orgId, location } = useSeo();
+  const page = useLoad(() => locationApi(orgId, location.id).places({ placeId }).get(), [orgId, location.id, placeId]);
+  if (!page.data) return null;
+  return (
+    <div className="mt-8">
+      <FromCompetitor p={page.data} onChanged={async () => void (await page.reload())} />
+    </div>
+  );
+}
+
 function CompetitorPage({ id }: { id: string }) {
   const { orgId, location, can } = useSeo();
   const toast = useToast();
@@ -301,6 +587,15 @@ function CompetitorPage({ id }: { id: string }) {
   const google = useCompetitors("google");
   const ai = useCompetitors("ai");
   const pages = { maps, google, ai };
+  const isPlace = !id.startsWith("domain:") && !id.startsWith("name:");
+  // Only a place has a profile to compare; a site or a name skips it.
+  const gaps = useLoad(
+    () =>
+      isPlace
+        ? locationApi(orgId, location.id).results.competitors({ placeId: id }).gaps.get()
+        : Promise.resolve({ data: null, error: null }),
+    [orgId, location.id, id],
+  );
 
   const error = maps.error ?? google.error ?? ai.error;
   if (error) return <LoadError what="this competitor">{error}</LoadError>;
@@ -311,7 +606,6 @@ function CompetitorPage({ id }: { id: string }) {
     .filter((x): x is { channel: Channel; data: CompetitorsPage; row: Row } => !!x.row);
   const any = found[0]?.row;
   const added = maps.data.added.find((a) => a.placeId === id);
-  const isPlace = !id.startsWith("domain:") && !id.startsWith("name:");
 
   if (!any)
     return (
@@ -340,7 +634,6 @@ function CompetitorPage({ id }: { id: string }) {
   };
 
   const spots = location.gridSize * location.gridSize;
-  const missing = channels.filter((c) => !found.some((f) => f.channel === c));
   // Only where they lead: "Ahead of you on 3 of 6 AI answers questions."
   const leads = found
     .filter((f) => f.row.ahead > 0)
@@ -351,7 +644,7 @@ function CompetitorPage({ id }: { id: string }) {
       <SeoHeader
         tab="competitors"
         title={any.name}
-        trail={[{ label: any.name }]}
+        trail={[...(isChannel(from) ? [{ label: "All competitors", to: back }] : []), { label: any.name }]}
         switcher={false}
         sub={sub}
         actions={
@@ -369,7 +662,14 @@ function CompetitorPage({ id }: { id: string }) {
           </>
         }
       />
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-[13px]">
+      <div className="mb-5 flex flex-wrap items-center gap-2 text-[13px]">
+        {gaps.data?.rating != null && (
+          <span className="num inline-flex items-center gap-1 text-muted">
+            <Star size={13} className="fill-current text-warn" aria-hidden />
+            {gaps.data.rating.toFixed(1)} stars
+            {gaps.data.reviewCount != null && `, ${gaps.data.reviewCount.toLocaleString("en-US")} reviews`}
+          </span>
+        )}
         {any.kind === "directory" && <Badge>Directory</Badge>}
         {any.addedByYou && <Badge>Added by you</Badge>}
         {any.domain && any.domain !== any.name && <span className="text-muted">{any.domain}</span>}
@@ -378,11 +678,19 @@ function CompetitorPage({ id }: { id: string }) {
             to={href(`/seo/maps/places/${id}`)}
             className="inline-flex items-center gap-0.5 text-muted underline-offset-2 hover:text-fg hover:underline"
           >
-            Their Google profile
+            Their Google Business Profile
             <ChevronRight size={13} aria-hidden />
           </Link>
         )}
       </div>
+      <ChannelTiles
+        name={any.name}
+        found={found}
+        checked={{ maps: maps.data.columns.length, google: google.data.columns.length, ai: ai.data.columns.length }}
+      />
+      {gaps.data?.compared && <Gaps facts={gaps.data.facts} />}
+      {isPlace && any.kind === "business" && <TakeFrom placeId={id} />}
+      {gaps.data?.compared && <h2 className="mt-8 mb-2 text-[15px] font-medium">Keyword by keyword</h2>}
       {/* One card, a section per channel they show up in, as the overview's breakdown reads. */}
       <Card pad={false} className="divide-y divide-line">
         {found.map((f) => (
@@ -400,9 +708,6 @@ function CompetitorPage({ id }: { id: string }) {
           </section>
         ))}
       </Card>
-      {missing.length > 0 && (
-        <p className="mt-3 text-[13px] text-muted">Doesn't show up for you on {listOf(missing.map((c) => channelNames[c]))}.</p>
-      )}
       {source}
     </>
   );

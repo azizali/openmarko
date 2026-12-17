@@ -46,7 +46,7 @@ export default function Email() {
               {s.connection ? (
                 `${s.connection.providerId} (${s.connection.mode})`
               ) : (
-                <Link to="/settings/admin-connections" className="underline-offset-2 hover:underline">
+                <Link to="/settings/admin-integrations" className="underline-offset-2 hover:underline">
                   Connect an email provider
                 </Link>
               )}

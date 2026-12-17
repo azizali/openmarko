@@ -25,7 +25,7 @@ export default function Automation() {
       <div className="mb-5">
         <Tabs
           tabs={[
-            { id: "tasks", label: "Tasks", count: open || undefined },
+            { id: "tasks", label: "Changes", count: open || undefined },
             ...(can("autopilot", "view") ? [{ id: "schedules" as Tab, label: "Schedules" }] : []),
             { id: "runs", label: "Runs" },
             { id: "activity", label: "Activity" },
@@ -53,8 +53,8 @@ type Task = {
   preview: { label: string; before?: string; after: string } | null;
   createdAt: string | Date;
   createdByType: string;
-  /** Applied by Autopilot, not by a person. */
-  autopilot: boolean;
+  /** Applied by Auto-apply, not by a person. */
+  autoApply: boolean;
   /** Where it came from: `conversation` when the chat's tools proposed it (ADR 0036). */
   sourceType: string | null;
 };
@@ -95,12 +95,12 @@ function TasksView({ tasks, reload }: { tasks: Task[]; reload: () => void }) {
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        {can("organization", "update") && <Button onClick={() => setProposing(true)}>Propose an example task</Button>}
+        {can("organization", "update") && <Button onClick={() => setProposing(true)}>Propose an example change</Button>}
       </div>
       {tasks.length === 0 && (
         <Card>
           <p className="text-[13.5px] text-muted">
-            No tasks. A Task is a change the app (or a person) proposes, applied with one click and undone with another.
+            No changes yet. The app (or a person) proposes a change, you apply it with one click, and you can undo it with another.
           </p>
         </Card>
       )}
@@ -111,7 +111,7 @@ function TasksView({ tasks, reload }: { tasks: Task[]; reload: () => void }) {
               <div className="flex items-center gap-2">
                 <span className="text-[14px] font-medium">{t.title}</span>
                 <Badge tone={tone(t.status)}>{t.status}</Badge>
-                {t.autopilot && <Badge tone="accent">autopilot</Badge>}
+                {t.autoApply && <Badge tone="accent">Auto-applied</Badge>}
                 {t.sourceType === "conversation" && <Badge tone="neutral">from chat</Badge>}
               </div>
               {t.why && <p className="mt-1 text-[13px] text-muted">{t.why}</p>}
@@ -169,7 +169,7 @@ function TasksView({ tasks, reload }: { tasks: Task[]; reload: () => void }) {
       >
         <div className="space-y-4">
           <p className="text-[13px] text-muted">
-            The one example kind the boilerplate ships: renaming the organization. It waits for Apply (or runs at once when Autopilot is On
+            The one example kind the boilerplate ships: renaming the organization. It waits for Apply (or runs at once when Auto-apply is On
             for organization.update), and can be undone.
           </p>
           <Field label="New name">

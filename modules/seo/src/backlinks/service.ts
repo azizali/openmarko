@@ -1,5 +1,5 @@
 // Backlinks: what the Backlinks page reads, the competitors picked to compare with, and the facts its rules make
-// suggestions from (suggestions/generate.ts). A read is per business (checks/file-backlinks.ts files it): yours in full
+// to-dos from (plays/backlink-gap.ts, plays/broken-backlinks.ts). A read is per business (checks/file-backlinks.ts files it): yours in full
 // with each picked competitor's totals, monthly; a picked competitor's linking websites when someone asks. So the page
 // takes, for each business, its latest totals and its latest full read, and works out which websites link to
 // competitors and not to you from their lists. Kept as a service so the assistant's tools read the same thing.
@@ -16,17 +16,17 @@ import {
   backlinkSites,
   keyPages,
   places,
-  suggestions,
+  todos,
   websites,
 } from "../schema";
 import { latestAudits } from "../audit/results";
-import { listSuggestions } from "../suggestions/service";
+import { listTodos } from "../todos/service";
 import { pathOf } from "../key-pages/logic";
 import { competitorsPage } from "../results/competitors";
 import { BACKLINK_RIVALS_MAX, bareDomain } from "../checks/cycle";
 import { asksFrom, isDirectory, isSpam, redirectTo } from "./logic";
 
-/** The kinds of suggestion backlinks make. */
+/** The kinds of to-do backlinks make. */
 export const backlinkKinds = ["get_link", "redirect"] as const;
 
 export const askFingerprint = (domain: string) => `get_link:${domain}`;
@@ -193,12 +193,12 @@ export async function backlinkFacts(db: Db, l: LocationRow, skip: Set<string> = 
   };
 }
 
-/** Where asking each website stands in the Action plan: open, done, dismissed or expired. */
+/** Where asking each website stands on the To-do list: open, done, dismissed or expired. */
 async function planStates(db: Db, locationId: string) {
   const asked = await db
-    .select({ fingerprint: suggestions.fingerprint, status: suggestions.status })
-    .from(suggestions)
-    .where(and(eq(suggestions.locationId, locationId), inArray(suggestions.kind, ["get_link", "listing"])));
+    .select({ fingerprint: todos.fingerprint, status: todos.status })
+    .from(todos)
+    .where(and(eq(todos.locationId, locationId), inArray(todos.kind, ["get_link", "listing"])));
   return new Map(
     asked.map((s) => [s.fingerprint.replace(/^(get_link|listing):/, ""), s.status === "applied" ? "done" : s.status] as const),
   );
@@ -230,7 +230,7 @@ async function candidates(ctx: AppContext, orgId: string, l: LocationRow, skip: 
 
 /**
  * The Backlinks page: you and each picked competitor (totals, and whether and when its links were read), competitors
- * from the rankings to pick, and the backlinks actions (open and done) from the Action plan.
+ * from the rankings to pick, and the backlinks to-dos (open and done) from the To-do list.
  */
 export async function backlinksView(ctx: AppContext, orgId: string, locationId: string) {
   const l = await getLocation(ctx, orgId, locationId);
@@ -238,7 +238,7 @@ export async function backlinksView(ctx: AppContext, orgId: string, locationId: 
   const f = await backlinkFacts(ctx.db, l);
   const rivals = f?.rivals ?? (await pickedRivals(ctx.db, l.id));
   const reads = f ?? (await latestReads(ctx.db, l.id));
-  const plan = await listSuggestions(ctx, orgId, l.id);
+  const plan = await listTodos(ctx, orgId, l.id);
   const mine = (s: { kind: string }) => (backlinkKinds as readonly string[]).includes(s.kind);
   return {
     website,
@@ -295,7 +295,7 @@ export async function backlinksView(ctx: AppContext, orgId: string, locationId: 
 /**
  * One business's list (yours, or a picked competitor's) from its latest read in full: every website linking to it,
  * strongest first, each with its pages that link and, for a competitor's, whether it links to you too, which other
- * competitors it links to, and where asking it stands in the Action plan.
+ * competitors it links to, and where asking it stands on the To-do list.
  */
 export async function backlinkSitesView(ctx: AppContext, orgId: string, locationId: string, target: string) {
   const l = await getLocation(ctx, orgId, locationId);
@@ -358,22 +358,21 @@ export async function addRival(ctx: AppContext, orgId: string, locationId: strin
   return { domain };
 }
 
-/** Stops comparing with a competitor. Its reads stay, unseen; its asks leave the plan with the next suggestions. */
+/** Stops comparing with a competitor. Its reads stay, unseen; its asks leave the list with the next to-dos. */
 export async function removeRival(ctx: AppContext, orgId: string, locationId: string, domain: string) {
   const l = await getLocation(ctx, orgId, locationId);
   await ctx.db.delete(backlinkRivals).where(and(eq(backlinkRivals.locationId, l.id), eq(backlinkRivals.domain, bareDomain(domain))));
 }
 
-/** Open asks for websites that now link to you (or no longer to competitors), and redirects that took: they leave the plan. */
-export async function expireBacklinkActions(db: Db, locationId: string, still: { gap: string[]; broken: string[] }) {
-  const gone = async (kind: "get_link" | "redirect", fingerprints: string[]) => {
-    const open = await db
-      .select({ id: suggestions.id, fingerprint: suggestions.fingerprint })
-      .from(suggestions)
-      .where(and(eq(suggestions.locationId, locationId), eq(suggestions.kind, kind), eq(suggestions.status, "open")));
-    const ids = open.filter((s) => !fingerprints.includes(s.fingerprint)).map((s) => s.id);
-    if (ids.length) await db.update(suggestions).set({ status: "expired", decidedAt: new Date() }).where(inArray(suggestions.id, ids));
-  };
-  await gone("get_link", still.gap.map(askFingerprint));
-  await gone("redirect", still.broken.map(redirectFingerprint));
+/**
+ * Open to-dos of one backlinks kind the latest read no longer finds (an ask for a website that now links to you or no
+ * longer to competitors, a redirect that took): they leave the list.
+ */
+export async function expireBacklinkActions(db: Db, locationId: string, kind: (typeof backlinkKinds)[number], still: string[]) {
+  const open = await db
+    .select({ id: todos.id, fingerprint: todos.fingerprint })
+    .from(todos)
+    .where(and(eq(todos.locationId, locationId), eq(todos.kind, kind), eq(todos.status, "open")));
+  const ids = open.filter((s) => !still.includes(s.fingerprint)).map((s) => s.id);
+  if (ids.length) await db.update(todos).set({ status: "expired", decidedAt: new Date() }).where(inArray(todos.id, ids));
 }

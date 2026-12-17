@@ -15,7 +15,10 @@ let current: ThemeMode = (() => {
 })();
 const listeners = new Set<() => void>();
 
-const isDark = (m: ThemeMode) => (m === "system" ? window.matchMedia("(prefers-color-scheme: dark)").matches : m === "dark");
+const isDark = (m: ThemeMode) =>
+  m === "system"
+    ? window.matchMedia("(prefers-color-scheme: dark)").matches
+    : m === "dark";
 
 /** Call once before the first render so the page doesn't flash the wrong theme. */
 export function applyTheme() {
@@ -45,5 +48,8 @@ export function useThemeMode() {
 
 export function useTheme() {
   const mode = useThemeMode();
-  return [isDark(mode), (dark: boolean) => setThemeMode(dark ? "dark" : "light")] as const;
+  return [
+    isDark(mode),
+    (dark: boolean) => setThemeMode(dark ? "dark" : "light"),
+  ] as const;
 }

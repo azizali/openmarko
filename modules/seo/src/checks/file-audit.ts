@@ -17,7 +17,7 @@ export async function fileAudit(tx: Tx, f: Filing, received: AuditTask[]): Promi
   if (!done?.result) return;
   const result = done.result;
   const l = f.location;
-  // The phone the site should show is the one on the business's Google profile.
+  // The phone the site should show is the one on the business's Google Business Profile.
   const [own] = l.placeId ? await tx.select({ phone: places.phone }).from(places).where(eq(places.id, l.placeId)) : [];
   const found = findIssues(result, { phone: own?.phone ?? null, services: l.services });
 

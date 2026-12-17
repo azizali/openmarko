@@ -22,5 +22,5 @@ The API and worker need one production server early, so every later piece can be
 
 - Deploying from a laptop works the same way: export the same variables and run `kamal deploy` from the repository root.
 - A second server or a staging destination is a `deploy.yml` change, not a pipeline change.
-- After the first deploy, migrations are frozen: every schema change is a new migration.
+- After the first deploy, migrations are frozen: every schema change is a new migration. (They were squashed into one once, while production held only test data: [0048](0048-one-migration-and-profile-links.md).)
 - [0032](0032-setup-and-deploy-commands.md) fills in the per-fork values (hosts, image) with `bun run deploy:setup`.

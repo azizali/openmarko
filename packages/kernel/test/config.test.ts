@@ -59,6 +59,14 @@ describe("config", () => {
       clientSecret: "s",
     });
     expect(problemsOf({ ...base, GOOGLE_CLIENT_ID: "id" })).toEqual(["GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together"]);
+    const google = { ...base, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s" };
+    const notices = { GOOGLE_PUBSUB_TOPIC: "projects/p/topics/reviews", GOOGLE_PUBSUB_TOKEN: "x".repeat(24) };
+    expect(loadConfig(google).googleNotices).toBeNull();
+    expect(loadConfig({ ...google, ...notices }).googleNotices).toEqual({ topic: "projects/p/topics/reviews", token: "x".repeat(24) });
+    expect(problemsOf({ ...google, GOOGLE_PUBSUB_TOPIC: notices.GOOGLE_PUBSUB_TOPIC })).toEqual([
+      "GOOGLE_PUBSUB_TOPIC and GOOGLE_PUBSUB_TOKEN go together",
+    ]);
+    expect(problemsOf({ ...base, ...notices })).toEqual(["GOOGLE_PUBSUB_TOPIC needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET"]);
     expect(loadConfig({ ...base, STRIPE_SECRET_KEY: "sk_test_1" }).stripe).toEqual({ secretKey: "sk_test_1", webhookSecret: null });
     expect(problemsOf({ ...base, STRIPE_SECRET_KEY: "pk_test_1" })[0]).toContain("Stripe secret key");
     expect(problemsOf({ ...base, STRIPE_WEBHOOK_SECRET: "whsec_1" })).toEqual(["STRIPE_WEBHOOK_SECRET needs STRIPE_SECRET_KEY"]);

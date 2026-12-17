@@ -8,6 +8,7 @@ import { eq } from "drizzle-orm";
 import {
   adapterFor,
   connect,
+  disconnect,
   searchPriceUsd,
   finishOAuth,
   invoke,
@@ -21,6 +22,7 @@ import {
   type PostOutput,
 } from "../src";
 import type { CallContext } from "../src/adapters/types";
+import { retryDelay } from "../src/adapters/google/business-profile";
 
 let t: TestDb;
 let owner: Session;
@@ -587,7 +589,11 @@ describe("Google Business Profile", () => {
       title: "Maple & Main Dental",
       categories: { primaryCategory: { displayName: "Dentist" }, additionalCategories: [{ displayName: "Cosmetic dentist" }] },
       profile: { description: "A family practice." },
-      regularHours: { periods: [{}] },
+      regularHours: { periods: [{ openDay: "MONDAY", openTime: { hours: 9 }, closeDay: "MONDAY", closeTime: { hours: 17 } }] },
+      serviceItems: [
+        { structuredServiceItem: { serviceTypeId: "job_type_id:cleaning" } },
+        { freeFormServiceItem: { category: "categories/gcid:dentist", label: { displayName: "Whitening", description: "In one visit." } } },
+      ],
     });
     const out = await adapterFor("google_business")!.call(
       "profile.manage",
@@ -600,16 +606,37 @@ describe("Google Business Profile", () => {
         primaryCategory: "Dentist",
         additionalCategories: ["Cosmetic dentist"],
         description: "A family practice.",
+        services: [{ label: "Whitening", description: "In one visit." }],
         website: null,
         phone: null,
-        hasHours: true,
+        hours: [{ day: "MONDAY", open: "09:00", close: "17:00", closeDay: "MONDAY" }],
+        specialHours: [],
+        pendingEdits: false,
       },
     });
     expect(seen[0]!.url).toStartWith("https://mybusinessbusinessinformation.googleapis.com/v1/locations/2?readMask=");
     expect((seen[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer token-1");
   });
 
-  test("live: daily performance adds mobile and desktop impressions together", async () => {
+  test("live: a services change keeps Google's own service types and writes ours under the main category", async () => {
+    fakeFetch({
+      categories: { primaryCategory: { name: "categories/gcid:dentist" } },
+      serviceItems: [{ structuredServiceItem: { serviceTypeId: "job_type_id:cleaning" } }],
+    });
+    await adapterFor("google_business")!.call(
+      "profile.manage",
+      { op: "update", location: "accounts/1/locations/2", change: { services: [{ label: "Whitening", description: "In one visit." }] } },
+      liveCtx("google_business", {}),
+    );
+    const patch = seen.find((x) => x.init.method === "PATCH")!;
+    expect(patch.url).toContain("updateMask=serviceItems");
+    expect(JSON.parse(patch.init.body as string).serviceItems).toEqual([
+      { structuredServiceItem: { serviceTypeId: "job_type_id:cleaning" } },
+      { freeFormServiceItem: { category: "categories/gcid:dentist", label: { displayName: "Whitening", description: "In one visit." } } },
+    ]);
+  });
+
+  test("live: daily performance adds mobile and desktop impressions together, and keeps the mobile part", async () => {
     const v = (value: string) => ({ date: { year: 2026, month: 11, day: 1 }, value });
     fakeFetch({
       multiDailyMetricTimeSeries: [
@@ -618,6 +645,8 @@ describe("Google Business Profile", () => {
             { dailyMetric: "CALL_CLICKS", timeSeries: { datedValues: [v("3")] } },
             { dailyMetric: "BUSINESS_IMPRESSIONS_MOBILE_MAPS", timeSeries: { datedValues: [v("40")] } },
             { dailyMetric: "BUSINESS_IMPRESSIONS_DESKTOP_MAPS", timeSeries: { datedValues: [v("10")] } },
+            { dailyMetric: "BUSINESS_CONVERSATIONS", timeSeries: { datedValues: [v("2")] } },
+            { dailyMetric: "BUSINESS_BOOKINGS", timeSeries: { datedValues: [v("1")] } },
           ],
         },
       ],
@@ -628,8 +657,389 @@ describe("Google Business Profile", () => {
       liveCtx("google_business", {}),
     );
     expect(out.output).toEqual({
-      days: [{ day: "2026-11-01", calls: 3, websiteClicks: 0, directionRequests: 0, impressionsMaps: 50, impressionsSearch: 0 }],
+      days: [
+        {
+          day: "2026-11-01",
+          calls: 3,
+          websiteClicks: 0,
+          directionRequests: 0,
+          messages: 2,
+          bookings: 1,
+          impressionsMaps: 50,
+          impressionsSearch: 0,
+          impressionsMapsMobile: 40,
+          impressionsSearchMobile: 0,
+        },
+      ],
     });
+  });
+});
+
+describe("Google Search Console", () => {
+  test("live: lists the sites the account can read, leaving out unverified ones", async () => {
+    fakeFetch({
+      siteEntry: [
+        { siteUrl: "sc-domain:maple.test", permissionLevel: "siteOwner" },
+        { siteUrl: "https://www.other.test/", permissionLevel: "siteFullUser" },
+        { siteUrl: "https://pending.test/", permissionLevel: "siteUnverifiedUser" },
+      ],
+    });
+    const out = await adapterFor("google_search_console")!.call("site.searches", { op: "sites" }, liveCtx("google_search_console", {}));
+    expect(out.output).toEqual({
+      sites: [
+        { site: "sc-domain:maple.test", domain: "maple.test", kind: "domain", access: "owner" },
+        { site: "https://www.other.test/", domain: "other.test", kind: "prefix", access: "full" },
+      ],
+    });
+    expect(seen[0]!.url).toBe("https://www.googleapis.com/webmasters/v3/sites");
+    expect((seen[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer token-1");
+  });
+
+  test("live: reads clicks by page and by page and search for the range, with the site's name escaped", async () => {
+    fakeFetch(
+      { rows: [{ keys: ["https://maple.test/blog/a"], clicks: 12, impressions: 340, ctr: 0.035, position: 7.46 }] },
+      { rows: [{ keys: ["https://maple.test/blog/a", "teeth whitening"], clicks: 9, impressions: 200, ctr: 0.045, position: 6.04 }] },
+    );
+    const range = { site: "sc-domain:maple.test", from: "2026-11-03", to: "2026-11-30" };
+    const ctx = liveCtx("google_search_console", {});
+    const pages = await adapterFor("google_search_console")!.call("site.searches", { op: "pages", ...range }, ctx);
+    const queries = await adapterFor("google_search_console")!.call("site.searches", { op: "queries", ...range, limit: 5000 }, ctx);
+    expect(pages.output).toEqual({ pages: [{ url: "https://maple.test/blog/a", clicks: 12, impressions: 340, position: 7.5 }] });
+    expect(queries.output).toEqual({
+      queries: [{ url: "https://maple.test/blog/a", query: "teeth whitening", clicks: 9, impressions: 200, position: 6 }],
+    });
+    expect(seen[0]!.url).toBe("https://www.googleapis.com/webmasters/v3/sites/sc-domain%3Amaple.test/searchAnalytics/query");
+    expect(JSON.parse(seen[0]!.init.body as string)).toEqual({
+      startDate: "2026-11-03",
+      endDate: "2026-11-30",
+      dimensions: ["page"],
+      type: "web",
+      rowLimit: 25000,
+      startRow: 0,
+    });
+    expect(JSON.parse(seen[1]!.init.body as string)).toMatchObject({ dimensions: ["page", "query"], rowLimit: 5000 });
+  });
+
+  test("live: a refusal says what to do: connect again, or an account that can read the site", async () => {
+    const refuse = (status: number) =>
+      (globalThis.fetch = (async () => Response.json({ error: { message: "no" } }, { status })) as unknown as typeof fetch);
+    const call = () => adapterFor("google_search_console")!.call("site.searches", { op: "sites" }, liveCtx("google_search_console", {}));
+    refuse(401);
+    await expect(call()).rejects.toThrow("connect Search Console again");
+    refuse(403);
+    await expect(call()).rejects.toThrow("can't read that site");
+  });
+});
+
+describe("Google Business Profile opening hours", () => {
+  test("live: reads the week and one-off dates, a period over several dates one date at a time, and drops dates gone by", async () => {
+    const day = (y: number, m: number, d: number) => ({ year: y, month: m, day: d });
+    fakeFetch({
+      title: "A",
+      regularHours: {
+        periods: [
+          { openDay: "FRIDAY", openTime: { hours: 18 }, closeDay: "SATURDAY", closeTime: { hours: 2, minutes: 30 } },
+          { openDay: "NOPE", closeDay: "MONDAY" },
+        ],
+      },
+      specialHours: {
+        specialHourPeriods: [
+          { startDate: day(2020, 1, 1), closed: true },
+          { startDate: day(2999, 12, 24), endDate: day(2999, 12, 25), closed: true },
+          { startDate: day(2999, 12, 31), openTime: { hours: 9 }, closeTime: { hours: 13, minutes: 30 } },
+        ],
+      },
+    });
+    const out = await adapterFor("google_business")!.call(
+      "profile.manage",
+      { op: "read", location: "accounts/1/locations/2" },
+      liveCtx("google_business", {}),
+    );
+    const { hours, specialHours } = (out.output as { profile: { hours: unknown; specialHours: unknown } }).profile;
+    expect(hours).toEqual([{ day: "FRIDAY", open: "18:00", close: "02:30", closeDay: "SATURDAY" }]);
+    expect(specialHours).toEqual([
+      { date: "2999-12-24", closed: true, open: null, close: null },
+      { date: "2999-12-25", closed: true, open: null, close: null },
+      { date: "2999-12-31", closed: false, open: "09:00", close: "13:30" },
+    ]);
+  });
+
+  test("live: a change sends the whole week and the dates, each with its mask", async () => {
+    fakeFetch({});
+    await adapterFor("google_business")!.call(
+      "profile.manage",
+      {
+        op: "update",
+        location: "accounts/1/locations/2",
+        change: {
+          hours: [{ day: "MONDAY", open: "09:00", close: "24:00", closeDay: "MONDAY" }],
+          specialHours: [
+            { date: "2026-12-25", closed: true, open: null, close: null },
+            { date: "2026-12-24", closed: false, open: "09:00", close: "13:30" },
+          ],
+        },
+      },
+      liveCtx("google_business", {}),
+    );
+    const patch = seen.find((x) => x.init.method === "PATCH")!;
+    expect(patch.url).toContain("updateMask=regularHours,specialHours");
+    const body = JSON.parse(patch.init.body as string);
+    expect(body.regularHours.periods).toEqual([
+      { openDay: "MONDAY", openTime: { hours: 9, minutes: 0 }, closeDay: "MONDAY", closeTime: { hours: 24, minutes: 0 } },
+    ]);
+    expect(body.specialHours.specialHourPeriods).toEqual([
+      { startDate: { year: 2026, month: 12, day: 25 }, endDate: { year: 2026, month: 12, day: 25 }, closed: true },
+      {
+        startDate: { year: 2026, month: 12, day: 24 },
+        endDate: { year: 2026, month: 12, day: 24 },
+        closed: false,
+        openTime: { hours: 9, minutes: 0 },
+        closeTime: { hours: 13, minutes: 30 },
+      },
+    ]);
+  });
+
+  test("the stub reads back the hours it was given", async () => {
+    const a = adapterFor("google_business")!;
+    const ctx = { ...stubCtx(), provider: "google_business" as const };
+    const { locations } = (await a.call("profile.manage", { op: "locations" }, ctx)).output as { locations: { name: string }[] };
+    const location = locations[0]!.name;
+    const hours = [{ day: "SUNDAY" as const, open: "10:00", close: "14:00", closeDay: "SUNDAY" as const }];
+    await a.call("profile.manage", { op: "update", location, change: { hours } }, ctx);
+    const read = (await a.call("profile.manage", { op: "read", location }, ctx)).output as { profile: { hours: unknown } };
+    expect(read.profile.hours).toEqual(hours);
+  });
+});
+
+describe("Google Business Profile details", () => {
+  test("live: more categories are sent by id only, without repeating the main category", async () => {
+    fakeFetch(
+      {
+        categories: {
+          primaryCategory: { name: "categories/gcid:dentist", displayName: "Dentist", serviceTypes: [{ serviceTypeId: "x" }] },
+        },
+      },
+      { categories: [{ name: "categories/gcid:cosmetic", displayName: "Cosmetic dentist" }] },
+      { categories: [{ name: "categories/gcid:dentist", displayName: "Dentist" }] },
+      {},
+    );
+    await adapterFor("google_business")!.call(
+      "profile.manage",
+      { op: "update", location: "accounts/1/locations/2", change: { additionalCategories: ["Cosmetic dentist", "Dentist"] } },
+      liveCtx("google_business", {}),
+    );
+    const patch = seen.find((x) => x.init.method === "PATCH")!;
+    expect(JSON.parse(patch.init.body as string)).toEqual({
+      categories: {
+        primaryCategory: { name: "categories/gcid:dentist" },
+        additionalCategories: [{ name: "categories/gcid:cosmetic" }],
+      },
+    });
+  });
+
+  test("live: a category with several words is looked up by its first word, reading on until the full name appears", async () => {
+    fakeFetch(
+      { categories: { primaryCategory: { name: "categories/gcid:restaurant" } } },
+      { categories: [{ name: "categories/gcid:halal_deli", displayName: "Halal deli" }], nextPageToken: "p2" },
+      { categories: [{ name: "categories/gcid:halal_restaurant", displayName: "Halal restaurant" }] },
+      {},
+    );
+    await adapterFor("google_business")!.call(
+      "profile.manage",
+      { op: "update", location: "accounts/1/locations/2", change: { additionalCategories: ["Halal restaurant"] } },
+      liveCtx("google_business", {}),
+    );
+    expect(seen[1]!.url).toContain(`filter=${encodeURIComponent("displayName=Halal")}`);
+    expect(seen[2]!.url).toContain("pageToken=p2");
+    expect(JSON.parse(seen.find((x) => x.init.method === "PATCH")!.init.body as string).categories.additionalCategories).toEqual([
+      { name: "categories/gcid:halal_restaurant" },
+    ]);
+  });
+
+  test("live: a main category change keeps the more categories and the extra phone numbers, and sends the website", async () => {
+    fakeFetch(
+      {
+        categories: {
+          primaryCategory: { name: "categories/gcid:dentist" },
+          additionalCategories: [{ name: "categories/gcid:cosmetic", displayName: "Cosmetic dentist" }],
+        },
+      },
+      { categories: [{ name: "categories/gcid:orthodontist", displayName: "Orthodontist" }] },
+      { phoneNumbers: { primaryPhone: "(512) 555-0100", additionalPhones: ["(512) 555-0111"] } },
+      {},
+    );
+    await adapterFor("google_business")!.call(
+      "profile.manage",
+      {
+        op: "update",
+        location: "accounts/1/locations/2",
+        change: { primaryCategory: "Orthodontist", website: "https://maple.test/", phone: "(512) 555-0199" },
+      },
+      liveCtx("google_business", {}),
+    );
+    const patch = seen.find((x) => x.init.method === "PATCH")!;
+    expect(patch.url).toContain("updateMask=categories,websiteUri,phoneNumbers");
+    expect(JSON.parse(patch.init.body as string)).toEqual({
+      categories: {
+        primaryCategory: { name: "categories/gcid:orthodontist" },
+        additionalCategories: [{ name: "categories/gcid:cosmetic" }],
+      },
+      websiteUri: "https://maple.test/",
+      phoneNumbers: { primaryPhone: "(512) 555-0199", additionalPhones: ["(512) 555-0111"] },
+    });
+  });
+
+  test("live: a change Google is holding for review is read as pending", async () => {
+    fakeFetch({ title: "A", metadata: { hasPendingEdits: true } });
+    const out = await adapterFor("google_business")!.call(
+      "profile.manage",
+      { op: "read", location: "accounts/1/locations/2" },
+      liveCtx("google_business", {}),
+    );
+    expect((out.output as { profile: { pendingEdits: boolean } }).profile.pendingEdits).toBe(true);
+    expect(seen[0]!.url).toContain("metadata");
+  });
+});
+
+describe("Google Business Profile errors and pages", () => {
+  const answers = (...rs: { status: number; body: unknown }[]) => {
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      seen.push({ url: String(url), init });
+      const r = rs.shift() ?? { status: 200, body: {} };
+      return Response.json(r.body, { status: r.status });
+    }) as typeof fetch;
+  };
+  const read = () =>
+    adapterFor("google_business")!.call(
+      "profile.manage",
+      { op: "read", location: "accounts/1/locations/2" },
+      liveCtx("google_business", {}),
+    );
+
+  test("reviews: a page at a time with the next page's token, stars, replies and Google's totals; a reply is put and taken down", async () => {
+    answers(
+      {
+        status: 200,
+        body: {
+          averageRating: 4.6,
+          totalReviewCount: 312,
+          nextPageToken: "p2",
+          reviews: [
+            {
+              name: "accounts/1/locations/2/reviews/r1",
+              reviewer: { displayName: "Priya N." },
+              starRating: "FIVE",
+              comment: " Great! ",
+              createTime: "2026-11-30T10:00:00Z",
+              updateTime: "2026-12-01T09:00:00Z",
+              reviewReply: { comment: "Thanks", updateTime: "2026-12-01T10:00:00Z" },
+            },
+            { name: "accounts/1/locations/2/reviews/r3", starRating: "STAR_RATING_UNSPECIFIED", createTime: "2026-11-28T10:00:00Z" },
+          ],
+        },
+      },
+      {
+        status: 200,
+        body: {
+          reviews: [
+            {
+              name: "accounts/1/locations/2/reviews/r2",
+              reviewer: { isAnonymous: true },
+              starRating: "ONE",
+              createTime: "2026-11-29T10:00:00Z",
+            },
+          ],
+        },
+      },
+      { status: 200, body: {} },
+      { status: 200, body: {} },
+    );
+    const call = (input: object) => adapterFor("google_business")!.call("profile.manage", input, liveCtx("google_business", {}));
+    expect((await call({ op: "reviews", location: "accounts/1/locations/2" })).output).toEqual({
+      average: 4.6,
+      total: 312,
+      next: "p2",
+      reviews: [
+        {
+          name: "accounts/1/locations/2/reviews/r1",
+          reviewer: "Priya N.",
+          anonymous: false,
+          stars: 5,
+          comment: "Great!",
+          createdAt: "2026-11-30T10:00:00Z",
+          updatedAt: "2026-12-01T09:00:00Z",
+          reply: { comment: "Thanks", updatedAt: "2026-12-01T10:00:00Z" },
+        },
+      ],
+    });
+    expect(seen[0]!.url).toContain("mybusiness.googleapis.com/v4/accounts/1/locations/2/reviews?");
+    expect(seen[0]!.url).toContain("pageSize=50");
+    const next = (await call({ op: "reviews", location: "accounts/1/locations/2", pageToken: "p2" })).output as {
+      next: string | null;
+      reviews: { reviewer: string; anonymous: boolean; comment: string | null; updatedAt: string }[];
+    };
+    expect(seen[1]!.url).toContain("pageToken=p2");
+    expect(next.next).toBeNull();
+    expect(next.reviews).toEqual([
+      expect.objectContaining({ reviewer: "A Google user", anonymous: true, comment: null, updatedAt: "2026-11-29T10:00:00Z" }),
+    ]);
+    await call({ op: "reply", review: "accounts/1/locations/2/reviews/r2", comment: "Sorry." });
+    await call({ op: "deleteReply", review: "accounts/1/locations/2/reviews/r2" });
+    expect(seen[2]!.init.method).toBe("PUT");
+    expect(seen[2]!.url).toBe("https://mybusiness.googleapis.com/v4/accounts/1/locations/2/reviews/r2/reply");
+    expect(JSON.parse(seen[2]!.init.body as string)).toEqual({ comment: "Sorry." });
+    expect(seen[3]!.init.method).toBe("DELETE");
+  });
+
+  test("a 400 says which field Google objected to", async () => {
+    answers({
+      status: 400,
+      body: {
+        error: {
+          message: "Request contains an invalid argument.",
+          details: [{ fieldViolations: [{ field: "categories.additional_categories[0]", description: "not allowed for this business" }] }],
+        },
+      },
+    });
+    await expect(read()).rejects.toThrow(/categories.additional_categories\[0\]: not allowed for this business/);
+  });
+
+  test("a rate limit is retried after a pause, then succeeds", async () => {
+    retryDelay.ms = 1;
+    answers({ status: 429, body: { error: { message: "Quota exceeded" } } }, { status: 200, body: { title: "A" } });
+    const out = await read();
+    expect((out.output as { profile: { title: string } }).profile.title).toBe("A");
+    expect(seen).toHaveLength(2);
+  });
+
+  test("a project without approved access (quota of zero) fails at once and says so", async () => {
+    retryDelay.ms = 1;
+    answers({ status: 429, body: { error: { message: "Quota exceeded for quota metric 'Requests' ... limit: 0" } } });
+    await expect(read()).rejects.toMatchObject({ code: "provider_failed", message: expect.stringContaining("access yet") });
+    expect(seen).toHaveLength(1);
+  });
+
+  test("an API that isn't switched on is told apart from an account that can't touch the profile", async () => {
+    answers({ status: 403, body: { error: { details: [{ reason: "SERVICE_DISABLED" }] } } });
+    await expect(read()).rejects.toMatchObject({ code: "provider_failed", message: expect.stringContaining("switched on") });
+    answers({ status: 403, body: { error: { message: "The caller does not have permission" } } });
+    await expect(read()).rejects.toMatchObject({ code: "needs_connection" });
+    answers({ status: 401, body: {} });
+    await expect(read()).rejects.toMatchObject({ code: "needs_connection" });
+  });
+
+  test("locations follow every page, in every account", async () => {
+    answers(
+      { status: 200, body: { accounts: [{ name: "accounts/1" }] } },
+      { status: 200, body: { locations: [{ name: "locations/10", title: "One" }], nextPageToken: "p2" } },
+      { status: 200, body: { locations: [{ name: "locations/11", title: "Two" }] } },
+    );
+    const out = await adapterFor("google_business")!.call("profile.manage", { op: "locations" }, liveCtx("google_business", {}));
+    expect((out.output as { locations: { name: string }[] }).locations.map((l) => l.name)).toEqual([
+      "accounts/1/locations/10",
+      "accounts/1/locations/11",
+    ]);
+    expect(seen[2]!.url).toContain("pageToken=p2");
   });
 });
 
@@ -666,12 +1076,87 @@ describe("connecting with OAuth", () => {
     expect(live?.mode).toBe("live");
   });
 
+  test("Search Console comes back to the address Google already lists, and is stored as Search Console", async () => {
+    const ctx = { ...t.ctx, cfg: { ...t.ctx.cfg, google: { clientId: "cid", clientSecret: "secret" } } };
+    const { url } = await startOAuth(ctx, {
+      organizationId: owner.orgId,
+      userId: owner.userId,
+      providerId: "google_search_console",
+      returnTo: "/seo/settings",
+    });
+    const consent = new URL(url);
+    expect(consent.searchParams.get("redirect_uri")).toBe(`${t.cfg.appUrl}/api/v1/oauth/google_business/callback`);
+    expect(consent.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/webmasters.readonly");
+
+    fakeFetch({ access_token: "a", refresh_token: "r", expires_in: 3600 });
+    const back = await finishOAuth(ctx, "google_business", { code: "c", state: consent.searchParams.get("state")! });
+    expect(back).toBe("/seo/settings?connected=google_search_console");
+    expect(new URLSearchParams(seen[0]!.init.body as string).get("redirect_uri")).toBe(
+      `${t.cfg.appUrl}/api/v1/oauth/google_business/callback`,
+    );
+    const conns = await listConnections(t.ctx, owner.orgId);
+    expect(conns.find((c) => c.providerId === "google_search_console")).toMatchObject({ mode: "live", capabilities: ["site.searches"] });
+    // A Google state can't come back to another provider's address.
+    const other = signState(t.ctx, { o: owner.orgId, u: owner.userId, p: "google_search_console", r: "/seo" });
+    await expect(finishOAuth(ctx, "resend", { code: "c", state: other })).rejects.toThrow();
+  });
+
   test("a state can't be forged, reused for another provider, or used late", async () => {
     const s = signState(t.ctx, { o: owner.orgId, u: owner.userId, p: "google_business", r: "/seo" });
     expect(readState(t.ctx, s).o).toBe(owner.orgId);
     expect(() => readState(t.ctx, `${s.split(".")[0]}.bad`)).toThrow();
     expect(() => readState(t.ctx, s, Date.now() + 11 * 60_000)).toThrow();
-    await expect(finishOAuth(t.ctx, "slack", { code: "c", state: s })).rejects.toThrow();
+    await expect(finishOAuth(t.ctx, "resend", { code: "c", state: s })).rejects.toThrow();
+  });
+
+  describe("disconnecting", () => {
+    const liveGoogle = () =>
+      connect(t.ctx, {
+        organizationId: owner.orgId,
+        providerId: "google_business",
+        target: { type: "organization", id: owner.orgId },
+        label: "Google",
+        secrets: { refreshToken: "r-1" },
+        mode: "live",
+      });
+
+    test("a live sign-in is withdrawn at Google before its secret is deleted", async () => {
+      const id = await liveGoogle();
+      fakeFetch({});
+      await disconnect(t.ctx, owner.orgId, id, owner.userId);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]!.url).toBe("https://oauth2.googleapis.com/revoke");
+      expect(String(seen[0]!.init.body)).toBe("token=r-1");
+      expect((await listConnections(t.ctx, owner.orgId)).some((c) => c.id === id)).toBe(false);
+    });
+
+    test("it still disconnects when Google can't be reached", async () => {
+      const id = await liveGoogle();
+      globalThis.fetch = (async () => {
+        throw new Error("offline");
+      }) as unknown as typeof fetch;
+      const warn = console.warn;
+      console.warn = () => undefined;
+      try {
+        await disconnect(t.ctx, owner.orgId, id, owner.userId);
+      } finally {
+        console.warn = warn;
+      }
+      expect((await listConnections(t.ctx, owner.orgId)).some((c) => c.id === id)).toBe(false);
+    });
+
+    test("a stub has nothing to withdraw, so Google isn't called", async () => {
+      const id = await connect(t.ctx, {
+        organizationId: owner.orgId,
+        providerId: "google_business",
+        target: { type: "organization", id: owner.orgId },
+        label: "Google",
+        mode: "stub",
+      });
+      fakeFetch({});
+      await disconnect(t.ctx, owner.orgId, id, owner.userId);
+      expect(seen).toHaveLength(0);
+    });
   });
 
   test("a return address outside the app is ignored", async () => {

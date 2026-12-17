@@ -45,14 +45,14 @@ _Avoid_: quota, allowance
 A unit of metered use a Plan sells (`llm.tokens`, `email.sent`): how many are included per month and what happens past that (block, charge, or only with the Organization's own key).
 
 **Integration**:
-An outside service connected so the app can act on someone's behalf: an email provider, a model vendor, Slack. In code, the catalog entry is a `Provider` and one connected instance is a `Connection`.
+The app's own account with an outside service (the email provider, a default model key), set by a platform admin in Platform admin → Integrations and used by every Organization without its own. In code it is a `Connection` with `target_type = 'app'`; the catalog entry is a `Provider`.
 _Avoid_: plugin, tool
 
 **Capability**:
-Something the app needs done that an Integration can provide (`email.send`, `llm.complete`). Features depend on Capabilities, never on one Provider.
+Something the app needs done that a Provider can supply (`email.send`, `llm.complete`). Features depend on Capabilities, never on one Provider.
 
 **Connection**:
-One connected Provider, with its encrypted credentials. An Organization's own, or the app's (used by every Organization without its own).
+One connected Provider, with its encrypted credentials. In the product the word means an Organization's own (Settings → Connections: a model key, Google Business Profile); the app's own are Integrations. Email is the app's alone ([ADR 0040](decisions/0040-email-is-the-apps-own.md)). In code both are a `Connection`.
 
 **Assistant**:
 A model, instructions and the knowledge bases it answers from, owned by an Organization. Its chat widget can answer on websites it allows.
@@ -73,7 +73,15 @@ The widget the chat button inside the app answers as. The nearest choice wins: t
 An Organization's documents, chunked and embedded, searched by meaning and by words.
 
 **Task**:
-A change the app or a person proposes, applied with one click and undone with another. Autopilot applies it on its own when the Organization allows that Action.
+A change the app or a person proposes, applied with one click and undone with another. Auto-apply applies it on its own when the Organization allows that Action. People see Tasks as **Changes** on the Automation page; the word Task is for the code and these docs.
+
+**Auto-apply**:
+Per Action, what the assistant may do on its own: **On** (applied at once), **Ask me first** (`ask`, the default: the Task waits for Apply) or **Off**. Set per Organization. The stored setting and Role resource keep the id `autopilot`.
+_Avoid_: Autopilot, automation level
+
+**Dashboard**:
+The app's first page (`/`): where the business stands and what was done this week. With SEO, one Location's map standing (the share of its area in Google Maps' top 3, a month ago and today, with what was done in the month), its other figures and Google profile results, then what needs someone and what was done this week. There is no separate SEO overview.
+_Avoid_: home, overview
 
 **Run**:
 One execution of a job for an Organization, shown with its cost.
@@ -97,6 +105,9 @@ A Partner's name, logo, colour and assistant name in place of ours, on everythin
 A business an Organization tracks in SEO: a place customers visit, with at most one Google Business Profile. An Organization can have several. A draft until it's launched.
 _Avoid_: business (in code), store, branch
 
+**Emergency work**:
+Whether a Location takes emergency or same-day work, as its owner said at Setup or in Settings (yes, no, or not answered). Only a yes lets the emergency play, and any emergency search, service or category, be suggested ([ADR 0046](decisions/0046-emergency-work-is-the-owners-to-say.md)).
+
 **Website**:
 A domain one or more Locations use. Google search positions are read for it.
 
@@ -105,23 +116,23 @@ One look at where a Location shows: Google Maps (a grid of searches around it), 
 _Avoid_: scan (except for one keyword's map grid)
 
 **Site audit**:
-A crawl of a Location's Website and the issues found in it, each with its severity, the checks it holds back and how to fix it. Its errors and warnings become Suggestions. Health (0 to 100) sums it up.
+A crawl of a Location's Website and the issues found in it, each with its severity, the checks it holds back and how to fix it. Its errors and warnings become To-dos. Health (0 to 100) sums it up.
 _Avoid_: site scan, SEO audit (for the whole SEO section)
 
 **Key page**:
-A page of a Location's Website it most wants customers to land on, chosen by a Member for some tracked keywords. Pages of the site about those keywords should link to it; the links to add (a Suggestion, done by hand) come from the Site audit's crawl.
+A page of a Location's Website it most wants customers to land on, chosen by a Member for some tracked keywords. Pages of the site about those keywords should link to it; the links to add (a To-do, done by hand) come from the Site audit's crawl.
 _Avoid_: money page, landing page (an ad's), link building (that's links from other sites: backlinks)
 
 **Backlink**:
-A link to a Location's Website from another website. Yours are read monthly (a `backlinks` check), with the totals of the competitors picked on the Backlinks page; a picked competitor's are read when someone asks. The websites linking to competitors and not to you are the **link gap**, and the best of them become Suggestions to get a link (done by hand).
+A link to a Location's Website from another website. Yours are read monthly (a `backlinks` check), with the totals of the competitors picked on the Backlinks page; a picked competitor's are read when someone asks. The websites linking to competitors and not to you are the **link gap**, and the best of them become To-dos to get a link (done by hand).
 _Avoid_: inbound link, referring domain (the provider's word for a website that links), citation (a listing of the business's details, linked or not)
 
 **Rankings**:
-The half of SEO that says where a Location stands and who beats it: Google Maps, Google search, AI answers, Competitors.
+The pages of SEO that say where a Location stands and who beats it: Google Maps, Google search, AI answers, Competitors. A group in the sidebar, beside **Presence** (Google profile, Website).
 _Avoid_: monitoring
 
-**Action plan**:
-A Location's open Suggestions from every source (the Site audit, Key pages, the Google profile, what to track, where to get listed), most useful first. The half of SEO it heads, with the Site audit, is **Actions** in the sidebar.
+**To-do list**:
+A Location's open To-dos from every source (the Site audit, Key pages, the Google Business Profile, what to track, where to get listed), grouped by the Play that made it. It is **To-do** in the sidebar, with how many are open beside it.
 
 **Grid**:
 The spots around a Location that Google Maps is searched from, 5, 7 or 9 a side. "Top 3 in 31 of 49 spots" counts them.
@@ -133,6 +144,10 @@ A business or site that shows up for a Location's keywords or questions. Found, 
 What a Location asks the AI assistants, the way a customer would ask it.
 _Avoid_: prompt (in what people read)
 
-**Suggestion**:
-Something to do next for a Location, made from what the checks found, saying what it was based on. Applying one is a Task, so it can be undone. People see it as "an action" in the Action plan; that's not a Role's Action.
-_Avoid_: recommendation, insight, action item
+**Play**:
+A known way to rank a business better on Google, run over a Location's data: it makes To-dos. One file each in `modules/seo/src/plays/` and [docs/features/seo/plays.md](features/seo/plays.md).
+_Avoid_: playbook, recipe, formula
+
+**To-do**:
+Something to do next for a Location, made from what the checks found, saying what it was based on. Applying one is a Task, so it can be undone. People see it as a to-do in the To-do list. In code it is `Todo`, in the table `todos`. Not a Role's Action.
+_Avoid_: suggestion, recommendation, insight, action item

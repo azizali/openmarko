@@ -1,4 +1,4 @@
-// The newest results for a Location, and the ones from about a month before: what every page and the suggestions
+// The newest results for a Location, and the ones from about a month before: what every page and the to-dos
 // read. Only active keywords and questions count. All reads are by Location id, which callers have already checked
 // belongs to the Organization.
 

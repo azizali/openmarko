@@ -1,5 +1,5 @@
 // A member's chat gets the tools the enabled modules offer, less what their Role doesn't allow (ADR 0036). A `read`
-// tool answers from the Organization's data; a `propose` tool proposes a Task, which waits for Apply unless Autopilot is on.
+// tool answers from the Organization's data; a `propose` tool proposes a Task, which waits for Apply unless Auto-apply is on.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { callerFor } from "@app/access";
 import { listTasks } from "@app/automation";

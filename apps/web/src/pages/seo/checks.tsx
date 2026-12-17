@@ -16,9 +16,9 @@ import { everyLabel, type Every } from "./fields";
 import { useSeo, type SeoTab } from "./Seo";
 
 export type CheckKind = "maps" | "organic" | "ai" | "audit" | "backlinks";
-/** The rankings: what the overview and Competitors show, and what "Check now" means there. */
+/** The rankings: what the dashboard and Competitors show, and what "Check now" means there. */
 const rankingKinds: CheckKind[] = ["maps", "organic", "ai"];
-/** Every kind, for a page that changes after any of them (the Action plan). */
+/** Every kind, for a page that changes after any of them (the To-do list). */
 export const everyKind: CheckKind[] = [...rankingKinds, "audit", "backlinks"];
 export const kindNames: Record<CheckKind, string> = {
   maps: "Google Maps",
@@ -36,16 +36,23 @@ const shortNames: Record<CheckKind, string> = {
   backlinks: "Backlinks",
 };
 
-/** What each page shows, so what its Check now checks. The Action plan and Settings show no results of their own. */
-export const kindsOf: Record<SeoTab, CheckKind[]> = {
-  overview: rankingKinds,
+/** A page with a Check now: Search's pages, and the dashboard. */
+export type ChecksView = SeoTab | "dashboard";
+/**
+ * What each page shows, so what its Check now checks. The To-do list shows what every check finds (each cycle ends
+ * by running the plays), so its checks everything. Settings, the profile and reviews have none.
+ */
+export const kindsOf: Record<ChecksView, CheckKind[]> = {
+  dashboard: rankingKinds,
   competitors: rankingKinds,
   maps: ["maps"],
   keywords: ["organic"],
   ai: ["ai"],
   "site-audit": ["audit"],
   backlinks: ["backlinks"],
-  plan: [],
+  plan: everyKind,
+  profile: [],
+  reviews: [],
   settings: [],
 };
 
@@ -84,11 +91,13 @@ export function ChecksProvider({ children }: { children: ReactNode }) {
     if (mine.some((k) => k.running || stamp(k.lastCheckedAt) !== queued.lastCheckedAt[k.kind]) || Date.now() - queued.at > STARTING_FOR_MS)
       setQueued(null);
   }, [queued, status]);
+  // The first check is watched closely (the dashboard shows its progress); later ones are only a line in the header.
+  const first = !!status && status.kinds.every((k) => !k.lastCheckedAt);
   useEffect(() => {
     if (!busy && !queued) return;
-    const t = setInterval(() => void reload(), queued ? 3_000 : 10_000);
+    const t = setInterval(() => void reload(), queued || first ? 3_000 : 10_000);
     return () => clearInterval(t);
-  }, [busy, queued, reload]);
+  }, [busy, queued, first, reload]);
   const started = (kinds: CheckKind[]) =>
     setQueued({
       locationId: location.id,
@@ -116,9 +125,12 @@ export function useChecks() {
 }
 
 /**
- * Calls `reload` when one of these kinds of check finishes, and once more when the whole cycle has (its suggestions
+ * Calls `reload` when one of these kinds of check finishes, and once more when the whole cycle has (its to-dos
  * are written last). Not on first load, and not when the Location changes: the page loads that itself.
  */
+/** Where each kind of check stands for the Location, as the provider last read it (null until it has). */
+export const useCheckStatus = () => use(ChecksContext).status;
+
 export function useAfterCheck(kinds: CheckKind[], reload: () => unknown) {
   const { status } = use(ChecksContext);
   const { location } = useSeo();
@@ -172,7 +184,7 @@ const clock = (d: string | Date) =>
 const list = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 /** Under Check now: when the page's data was last checked, and what's checking now. Quiet unless something's running. */
-export function CheckLine({ tab, className }: { tab: SeoTab; className?: string }) {
+function CheckLine({ tab, className }: { tab: ChecksView; className?: string }) {
   const { status, starting } = use(ChecksContext);
   const [open, setOpen] = useState(false);
   const kinds = kindsOf[tab];
@@ -205,7 +217,7 @@ export function CheckLine({ tab, className }: { tab: SeoTab; className?: string 
               ? `Checking ${list(running.map((k) => kindNames[k.kind]))}, started ${fmtTime(since!)}. See status.`
               : starting.length
                 ? `Starting ${list(starting.map((k) => kindNames[k]))}. See status.`
-                : "Every result is in. Writing suggestions. See status."
+                : "Every result is in. Writing to-dos. See status."
           }
           className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-info-soft py-0.5 pl-2.5 pr-1.5 font-medium text-info transition-opacity hover:opacity-80"
         >
@@ -221,7 +233,7 @@ export function CheckLine({ tab, className }: { tab: SeoTab; className?: string 
           ) : starting.length ? (
             `Starting ${list(starting.map((k) => shortNames[k]))}…`
           ) : (
-            "Writing suggestions"
+            "Writing to-dos"
           )}
           <ChevronRight size={13} aria-hidden className="-ml-0.5 opacity-70" />
         </button>
@@ -237,7 +249,26 @@ export function CheckLine({ tab, className }: { tab: SeoTab; className?: string 
 }
 
 /** Check now: checks this page's kinds, offering the others. Disabled while all of this page's kinds are running. */
-export function CheckNowButton({ tab }: { tab: SeoTab }) {
+/**
+ * A page's check controls, always together: Check now (for what the page shows, `kindsOf`), with when it was last
+ * checked, or what is checking now, right under it. `before` sits on the button's row (the Location switcher, a page's
+ * own buttons). Every page header uses this, so no page gets the button without the line, or the line out of place;
+ * on a page with nothing to check only `before` shows.
+ */
+export function CheckNow({ view, before }: { view: ChecksView; before?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2 sm:items-end">
+      <div className="flex flex-wrap items-center gap-2">
+        {before}
+        <CheckNowButton tab={view} />
+      </div>
+      <CheckLine tab={view} className="sm:justify-end" />
+    </div>
+  );
+}
+
+/** Check now on its own, for a prompt inside a page (Key pages' "audit again"). A page header uses CheckNow. */
+export function CheckNowButton({ tab }: { tab: ChecksView }) {
   const { status, starting } = use(ChecksContext);
   const { can } = useSeo();
   const [open, setOpen] = useState(false);
@@ -384,7 +415,7 @@ function ChecksDrawer({ open, onClose, preselect }: { open: boolean; onClose: ()
           );
         })}
       </ul>
-      {status.finishing && <p className="mt-2 text-[12.5px] text-info">Every result is in. Writing suggestions…</p>}
+      {status.finishing && <p className="mt-2 text-[12.5px] text-info">Every result is in. Writing to-dos…</p>}
       <p className="mt-4 text-[12.5px] text-subtle">
         Results usually take a few minutes, Google search a little longer. You can keep working: each page updates when its results are in.
         {manage &&

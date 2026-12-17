@@ -22,9 +22,9 @@ export const appConfig = {
     ai: true,
     /** Knowledge bases, documents and hybrid search (pgvector). Assistants answer from them; needs `ai`. */
     knowledge: true,
-    /** Runs, schedules, Tasks with Apply and Undo, Autopilot and the Activity log. */
+    /** Runs, schedules, Tasks with Apply and Undo, Auto-apply and the Activity log. */
     automation: true,
-    /** Local SEO: Google Maps rankings, Google search, AI answers, competitors and suggestions; needs `automation`. */
+    /** Local SEO: Google Maps rankings, Google search, AI answers, competitors and to-dos; needs `automation`. */
     seo: true,
   },
 
@@ -48,11 +48,11 @@ export const appConfig = {
   features: [
     { id: "assistant", label: "AI assistant", description: "Chat with the app's assistants.", module: "ai" },
     { id: "knowledge", label: "Knowledge bases", description: "Documents the assistant answers from.", module: "knowledge" },
-    { id: "automation", label: "Automation", description: "Scheduled runs, tasks and autopilot.", module: "automation" },
+    { id: "automation", label: "Automation", description: "Scheduled runs, tasks and auto-apply.", module: "automation" },
     {
       id: "seo",
       label: "SEO",
-      description: "Where you show on Google Maps, Google search and AI answers, with suggestions each week.",
+      description: "Where you show on Google Maps, Google search and AI answers, with to-dos each week.",
       module: "seo",
     },
   ],

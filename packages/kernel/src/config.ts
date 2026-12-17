@@ -57,6 +57,11 @@ const Env = z.object({
   ADMIN_EMAILS: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_PUBSUB_TOPIC: z
+    .string()
+    .regex(/^projects\/[^/]+\/topics\/[^/]+$/, "must be projects/<project>/topics/<topic>")
+    .optional(),
+  GOOGLE_PUBSUB_TOKEN: z.string().min(24, "must be at least 24 characters").optional(),
   STRIPE_SECRET_KEY: z.string().startsWith("sk_", "must be a Stripe secret key (sk_…)").optional(),
   STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_", "must be a Stripe webhook signing secret (whsec_…)").optional(),
   TURNSTILE_SITE_KEY: z.string().optional(),
@@ -93,6 +98,11 @@ export type Config = {
   adminEmails: string[];
   /** Google sign-in, on when both values are set. */
   google: { clientId: string; clientSecret: string } | null;
+  /**
+   * Google's notices of new reviews, through a Cloud Pub/Sub topic whose push subscription calls
+   * `/api/v1/seo/google/notices?token=<token>`. On when both are set (and Google sign-in is).
+   */
+  googleNotices: { topic: string; token: string } | null;
   /** Stripe, on when the secret key is set. The webhook secret is needed to receive webhooks. */
   stripe: { secretKey: string; webhookSecret: string | null } | null;
   /** Cloudflare Turnstile for the chat widget, on when both keys are set. */
@@ -149,6 +159,9 @@ export function loadConfig(rawEnv: Record<string, string | undefined> = process.
 
   // Pairs: both or neither.
   if (!!env.GOOGLE_CLIENT_ID !== !!env.GOOGLE_CLIENT_SECRET) problems.push("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together");
+  if (!!env.GOOGLE_PUBSUB_TOPIC !== !!env.GOOGLE_PUBSUB_TOKEN) problems.push("GOOGLE_PUBSUB_TOPIC and GOOGLE_PUBSUB_TOKEN go together");
+  if (env.GOOGLE_PUBSUB_TOPIC && !env.GOOGLE_CLIENT_ID)
+    problems.push("GOOGLE_PUBSUB_TOPIC needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET");
   if (!!env.TURNSTILE_SITE_KEY !== !!env.TURNSTILE_SECRET_KEY) problems.push("TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY go together");
   if (env.STRIPE_WEBHOOK_SECRET && !env.STRIPE_SECRET_KEY) problems.push("STRIPE_WEBHOOK_SECRET needs STRIPE_SECRET_KEY");
   const s3Keys = ["FILES_S3_BUCKET", "FILES_S3_ACCESS_KEY_ID", "FILES_S3_SECRET_ACCESS_KEY"] as const;
@@ -187,6 +200,7 @@ export function loadConfig(rawEnv: Record<string, string | undefined> = process.
     trustedOrigins,
     adminEmails: csv(e.ADMIN_EMAILS).map((s) => s.toLowerCase()),
     google: e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : null,
+    googleNotices: e.GOOGLE_PUBSUB_TOPIC && e.GOOGLE_PUBSUB_TOKEN ? { topic: e.GOOGLE_PUBSUB_TOPIC, token: e.GOOGLE_PUBSUB_TOKEN } : null,
     stripe: e.STRIPE_SECRET_KEY ? { secretKey: e.STRIPE_SECRET_KEY, webhookSecret: e.STRIPE_WEBHOOK_SECRET ?? null } : null,
     turnstile: e.TURNSTILE_SITE_KEY && e.TURNSTILE_SECRET_KEY ? { siteKey: e.TURNSTILE_SITE_KEY, secretKey: e.TURNSTILE_SECRET_KEY } : null,
     masterKeyCurrent: e.MASTER_KEY_CURRENT,

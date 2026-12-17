@@ -601,7 +601,7 @@ class ChatView implements ChatHandle {
     return el;
   }
 
-  /** A change a tool proposed: applied by Autopilot, or waiting, with Apply when the backend can apply it. */
+  /** A change a tool proposed: applied by Auto-apply, or waiting, with Apply when the backend can apply it. */
   private taskCard(task: NonNullable<ToolUse["task"]>) {
     const el = document.createElement("div");
     el.className = "task";

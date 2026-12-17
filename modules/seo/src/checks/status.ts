@@ -25,7 +25,7 @@ export type KindStatus = {
 
 export type CheckStatus = {
   kinds: KindStatus[];
-  /** Every check is in but the cycle is still writing its suggestions. */
+  /** Every check is in but the cycle is still writing its to-dos. */
   finishing: boolean;
   /** What Check now would ask about. */
   keywords: number;

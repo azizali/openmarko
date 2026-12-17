@@ -105,7 +105,7 @@ const trust = [
   {
     icon: <Eye size={19} />,
     title: "You see it before Google does",
-    body: "Every suggestion waits for you, with the reason it matters.",
+    body: "Every to-do waits for you, with the reason it matters.",
   },
   {
     icon: <Undo2 size={19} />,
@@ -114,7 +114,7 @@ const trust = [
   },
   {
     icon: <Lock size={19} />,
-    title: "Autopilot only where you say",
+    title: "Auto-apply only where you say",
     body: "Off until you turn it on, one kind of change at a time.",
   },
 ];
