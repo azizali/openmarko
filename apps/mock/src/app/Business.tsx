@@ -1,27 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import {
-  Camera,
-  Check,
-  ChevronDown,
-  Clock,
-  Globe,
-  ImagePlus,
-  MapPin,
-  Phone,
-  Plus,
-  Star,
-  X,
-} from "lucide-react";
-import {
-  Field,
-  Input,
-  Select,
-  Textarea,
-  Toggle,
-  cn,
-  fieldClass,
-} from "../components/ui";
+import { Camera, Check, ChevronDown, Clock, Globe, ImagePlus, MapPin, Phone, Plus, Star, X } from "lucide-react";
+import { Field, Input, Select, Textarea, Toggle, cn, fieldClass } from "../components/ui";
 import { facts } from "./data";
 import {
   categoryChoices,
@@ -41,10 +21,8 @@ import {
 import { Pick } from "./uploads";
 import { Button, Card, CardTitle } from "./ui";
 
-const link =
-  "underline decoration-line-strong underline-offset-4 hover:text-fg";
-const urlOf = (files: FileList | null) =>
-  files?.length ? URL.createObjectURL(files[0]) : null;
+const link = "underline decoration-line-strong underline-offset-4 hover:text-fg";
+const urlOf = (files: FileList | null) => (files?.length ? URL.createObjectURL(files[0]) : null);
 
 /**
  * Settings → Business profile: the Google Business Profile, designed here. Edits change a draft, the preview shows
@@ -64,11 +42,7 @@ export default function BusinessProfile() {
             className="flex h-10 w-full items-center justify-between rounded-lg border border-line bg-surface px-4 text-[13.5px] font-medium shadow-card xl:hidden"
           >
             See how it looks on Google
-            <ChevronDown
-              size={16}
-              className={cn("text-muted", peek && "rotate-180")}
-              aria-hidden
-            />
+            <ChevronDown size={16} className={cn("text-muted", peek && "rotate-180")} aria-hidden />
           </button>
           {peek && (
             <div className="xl:hidden">
@@ -99,18 +73,11 @@ function Changes() {
   const { changed, sent } = useProfile();
   if (!changed.length)
     return (
-      <p
-        role="status"
-        className={cn(
-          "flex gap-2 text-[13px]",
-          sent ? "text-good" : "text-muted",
-        )}
-      >
+      <p role="status" className={cn("flex gap-2 text-[13px]", sent ? "text-good" : "text-muted")}>
         <Check size={15} className="mt-0.5 shrink-0" aria-hidden />
         {sent ? (
           <span>
-            Sent to Google: {sent.labels.join(", ")}. Google checks a change
-            before it shows.{" "}
+            Sent to Google: {sent.labels.join(", ")}. Google checks a change before it shows.{" "}
             {sent.slow
               ? "A new name, address or category can take up to 3 days, and Google may ask you to verify the business again."
               : "Most show within minutes."}
@@ -126,12 +93,7 @@ function Changes() {
       className="sticky top-14 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-accent bg-surface px-4 py-3 shadow-float lg:top-3"
     >
       <p className="min-w-0 flex-1 basis-56">
-        <span className="font-medium">
-          {changed.length === 1
-            ? "1 change is"
-            : `${changed.length} changes are`}{" "}
-          not on Google yet.
-        </span>{" "}
+        <span className="font-medium">{changed.length === 1 ? "1 change is" : `${changed.length} changes are`} not on Google yet.</span>{" "}
         <span className="text-[13px] text-muted">{changed.join(", ")}</span>
       </p>
       <div className="flex gap-2">
@@ -153,26 +115,20 @@ function Preview({ p }: { p: Profile }) {
   const shots = p.photos.slice(-3);
   return (
     <div>
-      <p className="mb-2 text-[12.5px] font-medium text-muted">
-        How it looks on Google
-      </p>
+      <p className="mb-2 text-[12.5px] font-medium text-muted">How it looks on Google</p>
       <Card>
         <div className="paper relative aspect-video border-b border-line bg-bg">
           {p.cover ? (
             <img src={p.cover} alt="" className="size-full object-cover" />
           ) : (
-            <p className="absolute inset-0 grid place-items-center text-[12.5px] text-subtle">
-              No cover photo
-            </p>
+            <p className="absolute inset-0 grid place-items-center text-[12.5px] text-subtle">No cover photo</p>
           )}
         </div>
         <div className="space-y-3 p-4 text-[13px]">
           <div className="flex items-center gap-3">
             <Logo p={p} className="size-11 rounded-full text-[18px]" />
             <div className="min-w-0">
-              <p className="text-[15px] leading-tight font-medium text-balance">
-                {p.name || "No name"}
-              </p>
+              <p className="text-[15px] leading-tight font-medium text-balance">{p.name || "No name"}</p>
               <p className="mt-0.5 flex items-center gap-1 text-muted">
                 <Star size={12} className="fill-warn text-warn" aria-hidden />
                 <span className="num">4.8 (212)</span> · {p.category}
@@ -180,27 +136,16 @@ function Preview({ p }: { p: Profile }) {
             </div>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {["Call", "Directions", "Website", ...(p.booking ? ["Book"] : [])].map(
-              (x) => (
-                <span
-                  key={x}
-                  className="rounded-full border border-line px-2.5 py-1 text-[12px] font-medium"
-                >
-                  {x}
-                </span>
-              ),
-            )}
+            {["Call", "Directions", "Website", ...(p.booking ? ["Book"] : [])].map((x) => (
+              <span key={x} className="rounded-full border border-line px-2.5 py-1 text-[12px] font-medium">
+                {x}
+              </span>
+            ))}
           </div>
-          {p.description && (
-            <p className="line-clamp-3 text-muted">{p.description}</p>
-          )}
+          {p.description && <p className="line-clamp-3 text-muted">{p.description}</p>}
           <ul className="space-y-1.5">
             <Line icon={MapPin}>{p.address}</Line>
-            <Line icon={Clock}>
-              {today.open
-                ? `Open today ${clock(today.from)} to ${clock(today.to)}`
-                : "Closed today"}
-            </Line>
+            <Line icon={Clock}>{today.open ? `Open today ${clock(today.from)} to ${clock(today.to)}` : "Closed today"}</Line>
             <Line icon={Phone}>{p.phone}</Line>
             <Line icon={Globe}>{p.website}</Line>
           </ul>
@@ -230,10 +175,7 @@ function Preview({ p }: { p: Profile }) {
           {shots.length > 0 && (
             <ul className="grid grid-cols-3 gap-1.5">
               {shots.map((s) => (
-                <li
-                  key={s.url}
-                  className="aspect-square overflow-hidden rounded-md border border-line"
-                >
+                <li key={s.url} className="aspect-square overflow-hidden rounded-md border border-line">
                   <img src={s.url} alt="" className="size-full object-cover" />
                 </li>
               ))}
@@ -242,8 +184,7 @@ function Preview({ p }: { p: Profile }) {
         </div>
       </Card>
       <p className="mt-2 text-[12px] text-subtle">
-        A drawing of your profile, not Google's own page. Google lays it out its
-        own way on phones, computers and Maps.
+        A drawing of your profile, not Google's own page. Google lays it out its own way on phones, computers and Maps.
       </p>
     </div>
   );
@@ -260,17 +201,8 @@ function Line({ icon: Icon, children }: { icon: typeof MapPin; children: ReactNo
 
 function Logo({ p, className }: { p: Profile; className?: string }) {
   return (
-    <span
-      className={cn(
-        "grid shrink-0 place-items-center overflow-hidden border border-line bg-surface font-serif",
-        className,
-      )}
-    >
-      {p.logo ? (
-        <img src={p.logo} alt="" className="size-full object-cover" />
-      ) : (
-        p.name[0]
-      )}
+    <span className={cn("grid shrink-0 place-items-center overflow-hidden border border-line bg-surface font-serif", className)}>
+      {p.logo ? <img src={p.logo} alt="" className="size-full object-cover" /> : p.name[0]}
     </span>
   );
 }
@@ -281,8 +213,7 @@ function Photos({ p }: { p: Profile }) {
   const [kind, setKind] = useState<PhotoKind>("work");
   const now = photoKinds.find((k) => k.id === kind)!;
   const mine = p.photos.filter((x) => x.kind === kind);
-  const total =
-    photoKinds.reduce((n, k) => n + k.onGoogle, 0) + p.photos.length;
+  const total = photoKinds.reduce((n, k) => n + k.onGoogle, 0) + p.photos.length;
   return (
     <Card>
       <div className="paper relative aspect-[3/1] max-h-64 w-full border-b border-line bg-bg">
@@ -306,20 +237,12 @@ function Photos({ p }: { p: Profile }) {
         </div>
       </div>
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3 px-5 pb-5">
-        <Logo
-          p={p}
-          className="-mt-9 size-20 rounded-2xl text-[30px] shadow-card"
-        />
+        <Logo p={p} className="-mt-9 size-20 rounded-2xl text-[30px] shadow-card" />
         <div className="min-w-0 flex-1 basis-48 pt-3">
           <p className="truncate text-[17px] font-medium">{p.name}</p>
-          <p className="text-[13px] text-muted">
-            The logo sits beside your name on Google, and beside your replies to
-            reviews.
-          </p>
+          <p className="text-[13px] text-muted">The logo sits beside your name on Google, and beside your replies to reviews.</p>
         </div>
-        <Pick onPick={(f) => f?.length && edit({ logo: urlOf(f) })}>
-          {p.logo ? "Change logo" : "Upload logo"}
-        </Pick>
+        <Pick onPick={(f) => f?.length && edit({ logo: urlOf(f) })}>{p.logo ? "Change logo" : "Upload logo"}</Pick>
       </div>
 
       <div className="border-t border-line p-5">
@@ -332,14 +255,9 @@ function Photos({ p }: { p: Profile }) {
             </Link>
           </span>
         </p>
-        <div
-          role="radiogroup"
-          aria-label="Kind of photo"
-          className="mt-3 flex flex-wrap gap-1.5"
-        >
+        <div role="radiogroup" aria-label="Kind of photo" className="mt-3 flex flex-wrap gap-1.5">
           {photoKinds.map((k) => {
-            const n =
-              k.onGoogle + p.photos.filter((x) => x.kind === k.id).length;
+            const n = k.onGoogle + p.photos.filter((x) => x.kind === k.id).length;
             return (
               <button
                 key={k.id}
@@ -348,9 +266,7 @@ function Photos({ p }: { p: Profile }) {
                 onClick={() => setKind(k.id)}
                 className={cn(
                   "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors duration-150",
-                  k.id === kind
-                    ? "border-ink bg-ink text-on-ink"
-                    : "border-line text-muted hover:border-line-strong hover:text-fg",
+                  k.id === kind ? "border-ink bg-ink text-on-ink" : "border-line text-muted hover:border-line-strong hover:text-fg",
                 )}
               >
                 {k.label} <span className="num opacity-70">{n}</span>
@@ -360,15 +276,10 @@ function Photos({ p }: { p: Profile }) {
         </div>
         <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
           {mine.map((x) => (
-            <li
-              key={x.url}
-              className="group relative aspect-square overflow-hidden rounded-lg border border-line"
-            >
+            <li key={x.url} className="group relative aspect-square overflow-hidden rounded-lg border border-line">
               <img src={x.url} alt="" className="size-full object-cover" />
               <button
-                onClick={() =>
-                  edit({ photos: p.photos.filter((y) => y.url !== x.url) })
-                }
+                onClick={() => edit({ photos: p.photos.filter((y) => y.url !== x.url) })}
                 aria-label="Remove photo"
                 className="absolute top-1 right-1 grid size-6 place-items-center rounded-md bg-ink text-on-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
               >
@@ -399,8 +310,7 @@ function Photos({ p }: { p: Profile }) {
           </li>
         </ul>
         <p className="mt-3 text-[13px] text-muted">
-          <span className="num">{now.onGoogle}</span> {now.label.toLowerCase()}{" "}
-          photos are on Google already. New ones are added to them.
+          <span className="num">{now.onGoogle}</span> {now.label.toLowerCase()} photos are on Google already. New ones are added to them.
         </p>
       </div>
     </Card>
@@ -417,15 +327,9 @@ function Basics({ p }: { p: Profile }) {
       <CardTitle>Name, category and contact</CardTitle>
       <div className="grid gap-4 p-5 sm:grid-cols-2">
         <Field label="Name" hint={`Your real name, as on your sign. ${slow}`}>
-          <Input
-            value={p.name}
-            onChange={(e) => edit({ name: e.target.value })}
-          />
+          <Input value={p.name} onChange={(e) => edit({ name: e.target.value })} />
         </Field>
-        <Field
-          label="Main category"
-          hint="Decides which searches you show for."
-        >
+        <Field label="Main category" hint="Decides which searches you show for.">
           <Select
             value={p.category}
             onChange={(e) =>
@@ -441,53 +345,29 @@ function Basics({ p }: { p: Profile }) {
           </Select>
         </Field>
         <Field label="Phone">
-          <Input
-            type="tel"
-            value={p.phone}
-            onChange={(e) => edit({ phone: e.target.value })}
-          />
+          <Input type="tel" value={p.phone} onChange={(e) => edit({ phone: e.target.value })} />
         </Field>
         <Field label="Website">
-          <Input
-            value={p.website}
-            onChange={(e) => edit({ website: e.target.value })}
-          />
+          <Input value={p.website} onChange={(e) => edit({ website: e.target.value })} />
         </Field>
         <Field label="Address" hint={slow}>
-          <Input
-            value={p.address}
-            onChange={(e) => edit({ address: e.target.value })}
-          />
+          <Input value={p.address} onChange={(e) => edit({ address: e.target.value })} />
         </Field>
         <Field label="Opened">
-          <Input
-            type="month"
-            value={p.opened}
-            onChange={(e) => edit({ opened: e.target.value })}
-          />
+          <Input type="month" value={p.opened} onChange={(e) => edit({ opened: e.target.value })} />
         </Field>
       </div>
       <div className="border-t border-line p-5">
         <p className="mb-2 text-[12.5px] font-medium text-muted">
-          More categories{" "}
-          <span className="num font-normal">({p.categories.length} of 9)</span>
+          More categories <span className="num font-normal">({p.categories.length} of 9)</span>
         </p>
-        <Chips
-          items={p.categories}
-          removable={p.categories}
-          onRemove={(x) =>
-            edit({ categories: p.categories.filter((y) => y !== x) })
-          }
-        >
+        <Chips items={p.categories} removable={p.categories} onRemove={(x) => edit({ categories: p.categories.filter((y) => y !== x) })}>
           {p.categories.length < 9 && (
             <Select
               size="sm"
               aria-label="Add a category"
               value=""
-              onChange={(e) =>
-                e.target.value &&
-                edit({ categories: [...p.categories, e.target.value] })
-              }
+              onChange={(e) => e.target.value && edit({ categories: [...p.categories, e.target.value] })}
               className="w-auto rounded-full border-dashed text-muted"
             >
               <option value="">Add a category</option>
@@ -500,8 +380,7 @@ function Basics({ p }: { p: Profile }) {
           )}
         </Chips>
         <p className="mt-3 text-[13px] text-muted">
-          The same name, address and phone are on 14 of the 16 sites that list
-          you.{" "}
+          The same name, address and phone are on 14 of the 16 sites that list you.{" "}
           <Link to="/playbooks/nap" className={link}>
             The other 2
           </Link>
@@ -528,20 +407,9 @@ function Description({ p }: { p: Profile }) {
         <label htmlFor="about" className="sr-only">
           Description
         </label>
-        <Textarea
-          id="about"
-          rows={5}
-          value={p.description}
-          onChange={(e) => edit({ description: e.target.value })}
-        />
-        <p
-          className={cn(
-            "num mt-1.5 text-[12.5px]",
-            over ? "text-bad" : "text-muted",
-          )}
-        >
-          {p.description.length} of 750 characters. Google shows about the first
-          250 before “More”.
+        <Textarea id="about" rows={5} value={p.description} onChange={(e) => edit({ description: e.target.value })} />
+        <p className={cn("num mt-1.5 text-[12.5px]", over ? "text-bad" : "text-muted")}>
+          {p.description.length} of 750 characters. Google shows about the first 250 before “More”.
         </p>
       </div>
     </Card>
@@ -561,16 +429,9 @@ function Hours({ p }: { p: Profile }) {
         {days.map((d, i) => {
           const h = p.hours[i];
           return (
-            <li
-              key={d}
-              className="flex min-h-13 flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2"
-            >
+            <li key={d} className="flex min-h-13 flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2">
               <span className="w-24 font-medium">{d}</span>
-              <Toggle
-                checked={h.open}
-                onChange={(open) => setDay(i, { open })}
-                label={`Open on ${d}`}
-              />
+              <Toggle checked={h.open} onChange={(open) => setDay(i, { open })} label={`Open on ${d}`} />
               {h.open ? (
                 <span className="flex items-center gap-2">
                   <input
@@ -597,15 +458,11 @@ function Hours({ p }: { p: Profile }) {
         })}
       </ul>
       <div className="border-t border-line p-5">
-        <p className="mb-2 text-[12.5px] font-medium text-muted">
-          Days off (holidays and other days you're closed)
-        </p>
+        <p className="mb-2 text-[12.5px] font-medium text-muted">Days off (holidays and other days you're closed)</p>
         <Chips
           items={p.daysOff.map(dayName)}
           removable={p.daysOff.map(dayName)}
-          onRemove={(x) =>
-            edit({ daysOff: p.daysOff.filter((y) => dayName(y) !== x) })
-          }
+          onRemove={(x) => edit({ daysOff: p.daysOff.filter((y) => dayName(y) !== x) })}
         >
           <form
             className="flex gap-2"
@@ -641,29 +498,14 @@ function Offer({ p }: { p: Profile }) {
       <CardTitle>Services and towns</CardTitle>
       <div className="p-5">
         <p className="mb-2 text-[12.5px] font-medium text-muted">Services</p>
-        <ChipEdit
-          items={p.services}
-          onChange={(services) => edit({ services })}
-          add="Add a service"
-          placeholder="Water heater repair"
-        />
-        <p className="mt-3 text-[13px] text-muted">
-          A new service is also checked for a page on your website and searches
-          to track.
-        </p>
+        <ChipEdit items={p.services} onChange={(services) => edit({ services })} add="Add a service" placeholder="Water heater repair" />
+        <p className="mt-3 text-[13px] text-muted">A new service is also checked for a page on your website and searches to track.</p>
       </div>
       <div className="border-t border-line p-5">
         <p className="mb-2 text-[12.5px] font-medium text-muted">
-          Towns you serve{" "}
-          <span className="num font-normal">({p.areas.length} of 20)</span>
+          Towns you serve <span className="num font-normal">({p.areas.length} of 20)</span>
         </p>
-        <ChipEdit
-          items={p.areas}
-          onChange={(areas) => edit({ areas })}
-          add="Add a town"
-          placeholder="Gig Harbor"
-          max={20}
-        />
+        <ChipEdit items={p.areas} onChange={(areas) => edit({ areas })} add="Add a town" placeholder="Gig Harbor" max={20} />
       </div>
     </Card>
   );
@@ -684,11 +526,7 @@ function Details({ p }: { p: Profile }) {
                   checked={on}
                   onChange={() =>
                     edit({
-                      details: on
-                        ? p.details.filter((x) => x !== d)
-                        : details.filter(
-                            (x) => x === d || p.details.includes(x),
-                          ),
+                      details: on ? p.details.filter((x) => x !== d) : details.filter((x) => x === d || p.details.includes(x)),
                     })
                   }
                   className="size-4 accent-(--ink)"
@@ -700,8 +538,7 @@ function Details({ p }: { p: Profile }) {
         })}
       </ul>
       <p className="border-t border-line px-5 py-3 text-[13px] text-muted">
-        Google offers a different list to each kind of business. These go with
-        your main category, {p.category}.
+        Google offers a different list to each kind of business. These go with your main category, {p.category}.
       </p>
     </Card>
   );
@@ -712,25 +549,15 @@ function Links({ p }: { p: Profile }) {
     <Card>
       <CardTitle>Links</CardTitle>
       <div className="grid gap-4 p-5 sm:grid-cols-2">
-        <Field
-          label="Booking link"
-          hint="Adds a Book button to your profile."
-          className="sm:col-span-2"
-        >
-          <Input
-            value={p.booking}
-            placeholder="harborheating.com/book"
-            onChange={(e) => edit({ booking: e.target.value })}
-          />
+        <Field label="Booking link" hint="Adds a Book button to your profile." className="sm:col-span-2">
+          <Input value={p.booking} placeholder="harborheating.com/book" onChange={(e) => edit({ booking: e.target.value })} />
         </Field>
         {socials.map((s) => (
           <Field key={s} label={s}>
             <Input
               value={p.social[s]}
               placeholder={`${s.toLowerCase()}.com/…`}
-              onChange={(e) =>
-                edit({ social: { ...p.social, [s]: e.target.value } })
-              }
+              onChange={(e) => edit({ social: { ...p.social, [s]: e.target.value } })}
             />
           </Field>
         ))}
@@ -745,18 +572,10 @@ function Limits() {
     <Card className="p-5">
       <h2 className="text-[14px] font-medium">What Google keeps to itself</h2>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-muted">
-        <li>
-          Which photo leads. Your cover is a request; Google can show another
-          photo first.
-        </li>
+        <li>Which photo leads. Your cover is a request; Google can show another photo first.</li>
         <li>Photos your customers added. You can report one, not remove it.</li>
-        <li>
-          Products and the questions people ask. Those are changed on Google
-          itself.
-        </li>
-        <li>
-          When a change shows. Google checks each one, and can turn one down.
-        </li>
+        <li>Products and the questions people ask. Those are changed on Google itself.</li>
+        <li>When a change shows. Google checks each one, and can turn one down.</li>
       </ul>
     </Card>
   );
@@ -767,18 +586,9 @@ function Watched() {
     <Card>
       <CardTitle>What is watched</CardTitle>
       <dl className="divide-y divide-line">
-        <Row
-          k="Searches on Google"
-          v={`${facts.keywords}, checked every week from 49 spots around you`}
-        />
-        <Row
-          k="Questions to AI assistants"
-          v={`${facts.questions}, asked every week`}
-        />
-        <Row
-          k="Competitors"
-          v={facts.competitors.map((c) => c.name).join(", ")}
-        />
+        <Row k="Searches on Google" v={`${facts.keywords}, checked every week from 49 spots around you`} />
+        <Row k="Questions to AI assistants" v={`${facts.questions}, asked every week`} />
+        <Row k="Competitors" v={facts.competitors.map((c) => c.name).join(", ")} />
       </dl>
     </Card>
   );
@@ -796,7 +606,7 @@ function Row({ k, v }: { k: string; v: string }) {
 // ---------- Chips ----------
 
 /** A list of chips that can be added to and removed from. */
-function ChipEdit({
+export function ChipEdit({
   items,
   onChange,
   add,
@@ -812,11 +622,7 @@ function ChipEdit({
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   return (
-    <Chips
-      items={items}
-      removable={items}
-      onRemove={(x) => onChange(items.filter((y) => y !== x))}
-    >
+    <Chips items={items} removable={items} onRemove={(x) => onChange(items.filter((y) => y !== x))}>
       {items.length >= max ? null : open ? (
         <form
           className="flex gap-2"
@@ -866,10 +672,7 @@ export function Chips({
   return (
     <ul className="flex flex-wrap items-center gap-2">
       {items.map((x) => (
-        <li
-          key={x}
-          className="inline-flex h-8 items-center gap-1 rounded-full border border-line bg-bg px-3 text-[13.5px]"
-        >
+        <li key={x} className="inline-flex h-8 items-center gap-1 rounded-full border border-line bg-bg px-3 text-[13.5px]">
           {x}
           {removable.includes(x) && onRemove && (
             <button

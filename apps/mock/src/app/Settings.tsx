@@ -3,6 +3,7 @@ import { Link, NavLink, Navigate, useParams } from "react-router";
 import {
   Archive,
   Bell,
+  BookOpen,
   Building2,
   Check,
   ChevronLeft,
@@ -11,6 +12,7 @@ import {
   Handshake,
   Lock,
   Paintbrush,
+  PenLine,
   Palette,
   Plug,
   Store,
@@ -20,18 +22,11 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import {
-  Badge,
-  Field,
-  Input,
-  Segmented,
-  Select,
-  Toggle,
-  cn,
-} from "../components/ui";
+import { Badge, Field, Input, Segmented, Select, Toggle, cn } from "../components/ui";
 import { setThemeMode, useThemeMode, type ThemeMode } from "../lib/theme";
 import BusinessProfile from "./Business";
 import { business, connections } from "./data";
+import { ContentSettings, KnowledgeSettings } from "./Knowledge";
 import { PlaybookList } from "./Playbooks";
 import { says } from "./Start";
 import { set, useStore } from "./store";
@@ -62,6 +57,20 @@ const groups: { title: string; sections: Section[] }[] = [
         icon: Store,
         page: BusinessProfile,
         sub: "Design your Google Business Profile here: photos, hours, services and the rest. The work done for you starts from the same facts.",
+      },
+      {
+        id: "knowledge",
+        label: "Knowledge",
+        icon: BookOpen,
+        page: KnowledgeSettings,
+        sub: "What the app knows about your business. Everything written for you starts here, so it sounds like you and gets the facts right.",
+      },
+      {
+        id: "content",
+        label: "Content",
+        icon: PenLine,
+        page: ContentSettings,
+        sub: "How a piece goes out unless you say otherwise when you write it.",
       },
       { id: "playbooks", label: "Playbooks", icon: Workflow, page: PlaybookList },
       {
@@ -130,36 +139,23 @@ const all = groups.flatMap((g) => g.sections);
 /** Every section by name, for search. */
 export const settingsSections = all.map((s) => ({ id: s.id, label: s.label }));
 
-const shell =
-  "mx-auto w-full max-w-[1180px] px-4 pt-6 pb-10 sm:px-8 lg:px-12 lg:pt-10";
-const h1 =
-  "font-serif text-[28px] leading-[1.1] tracking-[-0.02em] lg:text-[34px]";
+const shell = "mx-auto w-full max-w-[1180px] px-4 pt-6 pb-10 sm:px-8 lg:px-12 lg:pt-10";
+const h1 = "font-serif text-[28px] leading-[1.1] tracking-[-0.02em] lg:text-[34px]";
 
 export default function Settings() {
   const { section } = useParams();
   const found = all.find((s) => s.id === section);
   // Wide screens show the rail beside a section; on a phone /settings is the list itself.
   if (!found) {
-    if (section || window.matchMedia("(min-width: 1024px)").matches)
-      return <Navigate replace to="/settings/general" />;
+    if (section || window.matchMedia("(min-width: 1024px)").matches) return <Navigate replace to="/settings/general" />;
     return <Menu />;
   }
   return (
-    <div
-      className={cn(
-        shell,
-        "grid gap-6 lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-12",
-      )}
-    >
-      <nav
-        aria-label="Settings"
-        className="hidden lg:sticky lg:top-10 lg:flex lg:flex-col lg:gap-6 lg:self-start"
-      >
+    <div className={cn(shell, "grid gap-6 lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-12")}>
+      <nav aria-label="Settings" className="hidden lg:sticky lg:top-10 lg:flex lg:flex-col lg:gap-6 lg:self-start">
         {groups.map((g) => (
           <div key={g.title} className="flex flex-col gap-px">
-            <p className="truncate px-2 pb-1 text-[12px] font-medium text-subtle">
-              {g.title}
-            </p>
+            <p className="truncate px-2 pb-1 text-[12px] font-medium text-subtle">{g.title}</p>
             {g.sections.map((s) => (
               <NavLink
                 key={s.id}
@@ -167,9 +163,7 @@ export default function Settings() {
                 className={({ isActive }) =>
                   cn(
                     "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13.5px] transition-colors duration-150",
-                    isActive
-                      ? "bg-active font-medium text-fg"
-                      : "text-muted hover:bg-hover hover:text-fg",
+                    isActive ? "bg-active font-medium text-fg" : "text-muted hover:bg-hover hover:text-fg",
                   )
                 }
               >
@@ -181,17 +175,12 @@ export default function Settings() {
         ))}
       </nav>
       <div className="min-w-0">
-        <Link
-          to="/settings"
-          className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg lg:hidden"
-        >
+        <Link to="/settings" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg lg:hidden">
           <ChevronLeft size={15} aria-hidden />
           Settings
         </Link>
         <h1 className={h1}>{found.label}</h1>
-        {found.sub && (
-          <p className="mt-1.5 max-w-[42rem] text-muted">{found.sub}</p>
-        )}
+        {found.sub && <p className="mt-1.5 max-w-[42rem] text-muted">{found.sub}</p>}
         <div className="mt-6 space-y-4">
           <found.page />
         </div>
@@ -207,24 +196,15 @@ function Menu() {
       <nav aria-label="Settings" className="space-y-6">
         {groups.map((g) => (
           <section key={g.title}>
-            <h2 className="mb-2 truncate px-1 text-[12.5px] font-medium text-muted">
-              {g.title}
-            </h2>
+            <h2 className="mb-2 truncate px-1 text-[12.5px] font-medium text-muted">{g.title}</h2>
             <Card>
               <ul className="divide-y divide-line">
                 {g.sections.map((s) => (
                   <li key={s.id}>
-                    <Link
-                      to={`/settings/${s.id}`}
-                      className="flex h-12 items-center gap-3 px-4"
-                    >
+                    <Link to={`/settings/${s.id}`} className="flex h-12 items-center gap-3 px-4">
                       <s.icon size={17} className="text-muted" aria-hidden />
                       <span className="flex-1">{s.label}</span>
-                      <ChevronRight
-                        size={16}
-                        className="text-subtle"
-                        aria-hidden
-                      />
+                      <ChevronRight size={16} className="text-subtle" aria-hidden />
                     </Link>
                   </li>
                 ))}
@@ -238,13 +218,7 @@ function Menu() {
 }
 
 /** A small form in a card: fields, then Save with its result beside it. */
-function SaveForm({
-  children,
-  label = "Save",
-}: {
-  children: ReactNode;
-  label?: string;
-}) {
+function SaveForm({ children, label = "Save" }: { children: ReactNode; label?: string }) {
   const [saved, setSaved] = useState(false);
   return (
     <Card className="p-5">
@@ -262,10 +236,7 @@ function SaveForm({
             {label}
           </Button>
           {saved && (
-            <span
-              role="status"
-              className="inline-flex items-center gap-1 text-[13px] text-good"
-            >
+            <span role="status" className="inline-flex items-center gap-1 text-[13px] text-good">
               <Check size={14} aria-hidden /> Saved
             </span>
           )}
@@ -276,9 +247,7 @@ function SaveForm({
 }
 
 const Row = ({ children }: { children: ReactNode }) => (
-  <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-    {children}
-  </li>
+  <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">{children}</li>
 );
 const Two = ({ a, b }: { a: ReactNode; b?: ReactNode }) => (
   <span className="min-w-0 flex-1 basis-48">
@@ -297,9 +266,7 @@ function General() {
       </Field>
       <Field label="Time zone" hint="Reports and emails use it.">
         <Select defaultValue="America/Los_Angeles">
-          <option value="America/Los_Angeles">
-            Pacific Time (Los Angeles)
-          </option>
+          <option value="America/Los_Angeles">Pacific Time (Los Angeles)</option>
           <option value="America/Denver">Mountain Time (Denver)</option>
           <option value="America/Chicago">Central Time (Chicago)</option>
           <option value="America/New_York">Eastern Time (New York)</option>
@@ -332,11 +299,7 @@ function Automation() {
                   <Lock size={13} aria-hidden /> Always asks
                 </span>
               ) : (
-                <Toggle
-                  checked={isOn(x.playbooks)}
-                  onChange={(v) => flip(x.playbooks, v)}
-                  label={x.label}
-                />
+                <Toggle checked={isOn(x.playbooks)} onChange={(v) => flip(x.playbooks, v)} label={x.label} />
               )}
             </Row>
           ))}
@@ -344,10 +307,7 @@ function Automation() {
       </Card>
       <p className="text-[13px] text-muted">
         For finer control,{" "}
-        <Link
-          to="/settings/playbooks"
-          className="underline decoration-line-strong underline-offset-4 hover:text-fg"
-        >
+        <Link to="/settings/playbooks" className="underline decoration-line-strong underline-offset-4 hover:text-fg">
           set each playbook
         </Link>
         .
@@ -362,23 +322,12 @@ function Emails() {
     <Card>
       <ul className="divide-y divide-line">
         <Row>
-          <Two
-            a="When something waits for your yes"
-            b="At most one email a day."
-          />
-          <Toggle
-            checked={s.notify}
-            onChange={(v) => set({ notify: v })}
-            label="Email when something waits for your yes"
-          />
+          <Two a="When something waits for your yes" b="At most one email a day." />
+          <Toggle checked={s.notify} onChange={(v) => set({ notify: v })} label="Email when something waits for your yes" />
         </Row>
         <Row>
           <Two a="Monthly report" b="On the 1st, to everyone on the team." />
-          <Toggle
-            checked={s.monthlyEmail}
-            onChange={(v) => set({ monthlyEmail: v })}
-            label="Monthly report by email"
-          />
+          <Toggle checked={s.monthlyEmail} onChange={(v) => set({ monthlyEmail: v })} label="Monthly report by email" />
         </Row>
       </ul>
     </Card>
@@ -398,23 +347,12 @@ function Connections() {
                 <span className="inline-flex items-center gap-1 text-[13px] text-good">
                   <Check size={14} aria-hidden /> Connected
                 </span>
-                <Button
-                  tone="ghost"
-                  size="sm"
-                  onClick={() =>
-                    set({ connected: { ...s.connected, [c.id]: false } })
-                  }
-                >
+                <Button tone="ghost" size="sm" onClick={() => set({ connected: { ...s.connected, [c.id]: false } })}>
                   Disconnect
                 </Button>
               </>
             ) : (
-              <Button
-                size="sm"
-                onClick={() =>
-                  set({ connected: { ...s.connected, [c.id]: true } })
-                }
-              >
+              <Button size="sm" onClick={() => set({ connected: { ...s.connected, [c.id]: true } })}>
                 Connect
               </Button>
             )}
@@ -453,23 +391,9 @@ const people = [
   },
 ];
 
-function RoleSelect({
-  value,
-  onChange,
-  label,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  label: string;
-}) {
+function RoleSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   return (
-    <Select
-      size="sm"
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="w-28"
-    >
+    <Select size="sm" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="w-28">
       {roles.map((r) => (
         <option key={r.id} value={r.id}>
           {r.name}
@@ -503,10 +427,7 @@ function Team() {
           ))}
           {s.invited.map((i) => (
             <Row key={i.email}>
-              <Two
-                a={i.email}
-                b={`${roles.find((r) => r.id === i.role)!.name} · Invite sent, good for 7 days`}
-              />
+              <Two a={i.email} b={`${roles.find((r) => r.id === i.role)!.name} · Invite sent, good for 7 days`} />
               <Badge tone="warn">Invited</Badge>
               <Button
                 tone="ghost"
@@ -550,8 +471,7 @@ function Team() {
             Send invite
           </Button>
           <p className="basis-full text-[13px] text-muted">
-            {roles.find((r) => r.id === role)!.name}:{" "}
-            {roles.find((r) => r.id === role)!.can}
+            {roles.find((r) => r.id === role)!.name}: {roles.find((r) => r.id === role)!.can}
           </p>
         </form>
       </Card>
@@ -595,9 +515,7 @@ function Billing() {
           <p className="mt-2">
             {current.name}: {current.gives}
           </p>
-          <p className="mt-1 text-[13px] text-muted">
-            Next invoice January 1, to the Visa ending 4242.
-          </p>
+          <p className="mt-1 text-[13px] text-muted">Next invoice January 1, to the Visa ending 4242.</p>
         </div>
       </Card>
       <Card>
@@ -607,15 +525,9 @@ function Billing() {
               <Two a={p.name} b={p.gives} />
               <span className="num text-[13.5px]">${p.price}</span>
               {p.id === plan ? (
-                <span className="w-20 text-right text-[13px] text-muted">
-                  Current
-                </span>
+                <span className="w-20 text-right text-[13px] text-muted">Current</span>
               ) : (
-                <Button
-                  size="sm"
-                  className="w-20"
-                  onClick={() => setPlan(p.id)}
-                >
+                <Button size="sm" className="w-20" onClick={() => setPlan(p.id)}>
                   Choose
                 </Button>
               )}
@@ -636,11 +548,7 @@ function Danger() {
         <Row>
           <Two
             a={archived ? "Archived" : "Archive this organization"}
-            b={
-              archived
-                ? "Hidden from everyone. All work has stopped."
-                : "Hides it from everyone and stops all work. It can be undone."
-            }
+            b={archived ? "Hidden from everyone. All work has stopped." : "Hides it from everyone and stops all work. It can be undone."}
           />
           {archived ? (
             <Button
@@ -668,10 +576,7 @@ function Danger() {
           )}
         </Row>
         <Row>
-          <Two
-            a="Delete"
-            b="Removes everything for good. Only an archived organization can be deleted."
-          />
+          <Two a="Delete" b="Removes everything for good. Only an archived organization can be deleted." />
           <Button size="sm" disabled={!archived} className="text-bad">
             Delete
           </Button>
@@ -699,18 +604,11 @@ function Clients() {
           {clients.map((c) => (
             <Row key={c.name}>
               <Two a={c.name} b={c.where} />
-              <span
-                className={cn(
-                  "text-[13px]",
-                  c.waiting ? "font-medium text-accent" : "text-muted",
-                )}
-              >
+              <span className={cn("text-[13px]", c.waiting ? "font-medium text-accent" : "text-muted")}>
                 {c.waiting ? `${c.waiting} to approve` : "Nothing waiting"}
               </span>
               {c.open ? (
-                <span className="w-16 text-right text-[13px] text-muted">
-                  Open now
-                </span>
+                <span className="w-16 text-right text-[13px] text-muted">Open now</span>
               ) : (
                 <Button size="sm" className="w-16">
                   Open
@@ -773,12 +671,7 @@ function Whitelabel() {
             aria-label="Pick the accent colour"
             className="size-9 shrink-0 cursor-pointer rounded-lg border border-line bg-surface p-1"
           />
-          <Input
-            value={colour}
-            onChange={(e) => setColour(e.target.value)}
-            aria-label="Accent colour as hex"
-            className="num"
-          />
+          <Input value={colour} onChange={(e) => setColour(e.target.value)} aria-label="Accent colour as hex" className="num" />
         </span>
       </Field>
       <LogoField />
@@ -794,19 +687,11 @@ function Profile() {
     <SaveForm>
       <div className="flex items-center gap-4">
         <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-bg font-serif text-[24px]">
-          {photo.one ? (
-            <img src={photo.one} alt="" className="size-full object-cover" />
-          ) : (
-            "D"
-          )}
+          {photo.one ? <img src={photo.one} alt="" className="size-full object-cover" /> : "D"}
         </span>
         <span>
-          <Pick onPick={photo.add}>
-            {photo.one ? "Change photo" : "Upload photo"}
-          </Pick>
-          <span className="mt-1 block text-[12px] text-subtle">
-            Teammates see it beside your name.
-          </span>
+          <Pick onPick={photo.add}>{photo.one ? "Change photo" : "Upload photo"}</Pick>
+          <span className="mt-1 block text-[12px] text-subtle">Teammates see it beside your name.</span>
         </span>
       </div>
       <Field label="Name">
@@ -842,20 +727,12 @@ function LogoField() {
   const logo = useImages("partner-logo");
   return (
     <div>
-      <span className="mb-1.5 block text-[12.5px] font-medium text-muted">
-        Logo
-      </span>
+      <span className="mb-1.5 block text-[12.5px] font-medium text-muted">Logo</span>
       <span className="flex items-center gap-3">
         <span className="grid h-10 w-24 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-bg text-[12px] text-subtle">
-          {logo.one ? (
-            <img src={logo.one} alt="" className="size-full object-contain" />
-          ) : (
-            "None"
-          )}
+          {logo.one ? <img src={logo.one} alt="" className="size-full object-contain" /> : "None"}
         </span>
-        <Pick onPick={logo.add}>
-          {logo.one ? "Change logo" : "Upload logo"}
-        </Pick>
+        <Pick onPick={logo.add}>{logo.one ? "Change logo" : "Upload logo"}</Pick>
       </span>
     </div>
   );
