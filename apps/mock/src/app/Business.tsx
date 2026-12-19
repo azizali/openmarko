@@ -111,7 +111,8 @@ function Changes() {
 // ---------- The preview: the draft as a customer finds it ----------
 
 function Preview({ p }: { p: Profile }) {
-  const today = p.hours[(new Date().getDay() + 6) % 7];
+  const [weekday] = useState(() => (new Date().getDay() + 6) % 7);
+  const today = p.hours[weekday];
   const shots = p.photos.slice(-3);
   return (
     <div>

@@ -14,10 +14,7 @@ function useReplies() {
   return (r: Review) => {
     const a = approvals.find((x) => x.id === r.approval);
     const draft = a?.kind === "reply" ? a.reply : r.draft;
-    const posted =
-      s.replies[r.id] ??
-      r.reply ??
-      (a && stateOf(s, a.id) === "done" ? draft : undefined);
+    const posted = s.replies[r.id] ?? r.reply ?? (a && stateOf(s, a.id) === "done" ? draft : undefined);
     return { posted, draft: posted ? undefined : draft };
   };
 }
@@ -34,13 +31,7 @@ export default function Reviews() {
     { id: "low", label: "3 stars and under" },
   ];
   const shown = reviews.filter((r) =>
-    filter === "todo"
-      ? !of(r).posted
-      : filter === "replied"
-        ? !!of(r).posted
-        : filter === "low"
-          ? r.stars <= 3
-          : true,
+    filter === "todo" ? !of(r).posted : filter === "replied" ? !!of(r).posted : filter === "low" ? r.stars <= 3 : true,
   );
   const replies = playbookById("review-replies");
   const asks = playbookById("ask-reviews");
@@ -52,14 +43,10 @@ export default function Reviews() {
         <div className="space-y-4 lg:sticky lg:top-6">
           <Card className="p-5">
             <p className="flex items-end gap-3">
-              <span className="num font-serif text-[44px] leading-none tracking-[-0.02em]">
-                {reviewTotals.rating}
-              </span>
+              <span className="num font-serif text-[44px] leading-none tracking-[-0.02em]">{reviewTotals.rating}</span>
               <span className="pb-1">
                 <Stars n={5} size={15} />
-                <span className="mt-1 block text-[13px] text-muted">
-                  {reviewTotals.count} reviews on Google
-                </span>
+                <span className="mt-1 block text-[13px] text-muted">{reviewTotals.count} reviews on Google</span>
               </span>
             </p>
             <ul className="mt-5 space-y-1.5">
@@ -69,22 +56,15 @@ export default function Reviews() {
                     {5 - i} {i === 4 ? "star" : "stars"}
                   </span>
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
-                    <span
-                      className="block h-full rounded-full bg-warn"
-                      style={{ width: `${Math.max((n / max) * 100, 1.5)}%` }}
-                    />
+                    <span className="block h-full rounded-full bg-warn" style={{ width: `${Math.max((n / max) * 100, 1.5)}%` }} />
                   </span>
                   <span className="num w-8 text-right">{n}</span>
                 </li>
               ))}
             </ul>
             <p className="mt-5 border-t border-line pt-4 text-[13.5px]">
-              <span className="num font-medium">{reviewTotals.fresh}</span> new
-              this month.{" "}
-              <Link
-                to="/tracking/competitors"
-                className="text-muted underline decoration-line-strong underline-offset-4 hover:text-fg"
-              >
+              <span className="num font-medium">{reviewTotals.fresh}</span> new this month.{" "}
+              <Link to="/tracking/competitors" className="text-muted underline decoration-line-strong underline-offset-4 hover:text-fg">
                 Sound Comfort got 27
               </Link>
             </p>
@@ -96,17 +76,9 @@ export default function Reviews() {
             <ul className="divide-y divide-line">
               {[replies, asks].map((p) => (
                 <li key={p.id}>
-                  <Link
-                    to={`/playbooks/${p.id}`}
-                    className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-hover"
-                  >
+                  <Link to={`/playbooks/${p.id}`} className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-hover">
                     <span className="font-medium">{p.title}</span>
-                    <span
-                      className={cn(
-                        "shrink-0 text-[13px]",
-                        s.modes[p.id] === "off" ? "text-muted" : "text-good",
-                      )}
-                    >
+                    <span className={cn("shrink-0 text-[13px]", s.modes[p.id] === "off" ? "text-muted" : "text-good")}>
                       {modeLabel[s.modes[p.id]]}
                     </span>
                   </Link>
@@ -142,9 +114,7 @@ export default function Reviews() {
           </div>
 
           {shown.length === 0 ? (
-            <Card className="p-8 text-center text-muted">
-              Every review has a reply.
-            </Card>
+            <Card className="p-8 text-center text-muted">Every review has a reply.</Card>
           ) : (
             <Card>
               <ul className="divide-y divide-line">
@@ -160,15 +130,7 @@ export default function Reviews() {
   );
 }
 
-function One({
-  r,
-  posted,
-  draft,
-}: {
-  r: Review;
-  posted?: string;
-  draft?: string;
-}) {
+function One({ r, posted, draft }: { r: Review; posted?: string; draft?: string }) {
   // Editing a posted reply, or writing one where there is none.
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(posted ?? draft ?? "");
@@ -178,9 +140,7 @@ function One({
     if (!text.trim()) return;
     set((s) => ({
       replies: { ...s.replies, [r.id]: text.trim() },
-      approvals: r.approval
-        ? { ...s.approvals, [r.approval]: "done" }
-        : s.approvals,
+      approvals: r.approval ? { ...s.approvals, [r.approval]: "done" } : s.approvals,
     }));
     setEditing(false);
   };
@@ -206,16 +166,8 @@ function One({
 
       {open ? (
         <div className="mt-4 max-w-[65ch]">
-          <label
-            htmlFor={`reply-${r.id}`}
-            className={cn(
-              "mb-1.5 block text-[12.5px] font-medium",
-              posted ? "text-muted" : "text-accent",
-            )}
-          >
-            {posted
-              ? "Your reply on Google"
-              : "A reply is written. Change anything, then post it."}
+          <label htmlFor={`reply-${r.id}`} className={cn("mb-1.5 block text-[12.5px] font-medium", posted ? "text-muted" : "text-accent")}>
+            {posted ? "Your reply on Google" : "A reply is written. Change anything, then post it."}
           </label>
           <textarea
             id={`reply-${r.id}`}
@@ -245,9 +197,7 @@ function One({
       ) : posted ? (
         <div className="mt-4 max-w-[65ch] rounded-lg bg-bg px-4 py-3">
           <p className="flex items-center justify-between gap-3 text-[12.5px] text-muted">
-            <span>
-              Your reply · {posted === r.reply ? r.replied : "Posted by you"}
-            </span>
+            <span>Your reply · {posted === r.reply ? r.replied : "Posted by you"}</span>
             <button
               onClick={() => {
                 setText(posted);
@@ -277,8 +227,7 @@ const reviewUrl = "g.page/r/harbor-heating-air/review";
 // A stand-in for the real code: the same look, drawn from the link so it is always the same.
 function Qr({ size = 112 }: { size?: number }) {
   const n = 25;
-  const corner = (x: number, y: number) =>
-    (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
+  const corner = (x: number, y: number) => (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
   const finder = (x: number, y: number) => {
     const fx = x > n - 9 ? x - (n - 7) : x;
     const fy = y > n - 9 ? y - (n - 7) : y;
@@ -319,13 +268,9 @@ function AskLink() {
       <div className="p-5">
         <div className="flex items-start gap-4">
           <Qr />
-          <p className="min-w-0 text-[13px] text-muted">
-            A customer scans it and lands on your Google review box.
-          </p>
+          <p className="min-w-0 text-[13px] text-muted">A customer scans it and lands on your Google review box.</p>
         </div>
-        <p className="num mt-4 truncate rounded-lg bg-bg px-3 py-2 text-[13px]">
-          {reviewUrl}
-        </p>
+        <p className="num mt-4 truncate rounded-lg bg-bg px-3 py-2 text-[13px]">{reviewUrl}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button
             size="sm"

@@ -14,9 +14,7 @@ export function useImages(slot: string) {
   return {
     list,
     one: list[list.length - 1],
-    add: (files: FileList | null) =>
-      files?.length &&
-      write([...list, ...[...files].map((f) => URL.createObjectURL(f))]),
+    add: (files: FileList | null) => files?.length && write([...list, ...[...files].map((f) => URL.createObjectURL(f))]),
     remove: (url: string) => write(list.filter((x) => x !== url)),
   };
 }

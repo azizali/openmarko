@@ -10,14 +10,7 @@ export const business = {
 };
 
 export const facts = {
-  services: [
-    "Furnace repair",
-    "Furnace installation",
-    "Heat pump installation",
-    "Heat pump repair",
-    "AC repair",
-    "Duct cleaning",
-  ],
+  services: ["Furnace repair", "Furnace installation", "Heat pump installation", "Heat pump repair", "AC repair", "Duct cleaning"],
   areas: ["Tacoma", "Lakewood", "University Place", "Fircrest", "Puyallup"],
   keywords: 42,
   questions: 10,
@@ -33,12 +26,10 @@ export const facts = {
 // A playbook is a recipe: steps stored as data. `verb` is what kind of step it is; a step with `branch` runs only when
 // the check before it found something.
 
-export type Verb =
-  "look" | "check" | "compare" | "write" | "ask" | "publish" | "measure";
+export type Verb = "look" | "check" | "compare" | "write" | "ask" | "publish" | "measure";
 export type Step = { verb: Verb; text: string; branch?: boolean };
 export type Mode = "auto" | "ask" | "off";
-export type Group =
-  "Website" | "Google profile" | "Reviews" | "Listings" | "Watching";
+export type Group = "Website" | "Google profile" | "Reviews" | "Listings" | "Watching";
 
 export type Playbook = {
   id: string;
@@ -81,11 +72,7 @@ export const playbooks: Playbook[] = [
       s("look", "Read your services and the searches people make for each"),
       s("check", "Is there a page on your website for each service?"),
       s("compare", "Read the pages of the 3 businesses ranked above you", true),
-      s(
-        "write",
-        "Write the missing page from your services, prices and reviews",
-        true,
-      ),
+      s("write", "Write the missing page from your services, prices and reviews", true),
       s("ask", "Wait for your yes", true),
       s("publish", "Publish to your website and link it from the menu", true),
       s("measure", "Check its position and calls after 14 days"),
@@ -104,11 +91,7 @@ export const playbooks: Playbook[] = [
     steps: [
       s("look", "Read your service areas and what people search in each town"),
       s("check", "Is there a page for each town and your main services?"),
-      s(
-        "write",
-        "Write the missing page with jobs and reviews from that town",
-        true,
-      ),
+      s("write", "Write the missing page with jobs and reviews from that town", true),
       s("ask", "Wait for your yes", true),
       s("publish", "Publish to your website", true),
       s("measure", "Check its position in that town after 14 days"),
@@ -125,21 +108,10 @@ export const playbooks: Playbook[] = [
     next: "Wed, Dec 9",
     made: 6,
     steps: [
-      s(
-        "look",
-        "Collect questions from Google's “People also ask” and AI answers",
-      ),
+      s("look", "Collect questions from Google's “People also ask” and AI answers"),
       s("check", "Does your website answer each question already?"),
-      s(
-        "compare",
-        "See which sites Google and AI assistants quote today",
-        true,
-      ),
-      s(
-        "write",
-        "Write an article that answers it, with your prices and area",
-        true,
-      ),
+      s("compare", "See which sites Google and AI assistants quote today", true),
+      s("write", "Write an article that answers it, with your prices and area", true),
       s("ask", "Wait for your yes", true),
       s("publish", "Publish to your website's blog", true),
       s("measure", "Check whether Google or an AI answer quotes it"),
@@ -156,10 +128,7 @@ export const playbooks: Playbook[] = [
     next: "Dec 15",
     made: 3,
     steps: [
-      s(
-        "look",
-        "Read each service page and the questions asked about that service",
-      ),
+      s("look", "Read each service page and the questions asked about that service"),
       s("check", "Which questions does the page leave unanswered?"),
       s("write", "Write a short answer to each", true),
       s("ask", "Wait for your yes", true),
@@ -178,10 +147,7 @@ export const playbooks: Playbook[] = [
     made: 17,
     steps: [
       s("look", "Open every page of your website, the way Google does"),
-      s(
-        "check",
-        "Broken links, missing titles, slow pages, wrong phone number",
-      ),
+      s("check", "Broken links, missing titles, slow pages, wrong phone number"),
       s("publish", "Fix what can be fixed safely", true),
       s("ask", "Ask you about anything that changes what a page says", true),
     ],
@@ -250,16 +216,9 @@ export const playbooks: Playbook[] = [
     next: "When details change",
     made: 1,
     steps: [
-      s(
-        "look",
-        "Read your services, areas and what customers praise in reviews",
-      ),
+      s("look", "Read your services, areas and what customers praise in reviews"),
       s("check", "Does the description mention them?"),
-      s(
-        "write",
-        "Write a new description within Google's 750 characters",
-        true,
-      ),
+      s("write", "Write a new description within Google's 750 characters", true),
       s("ask", "Wait for your yes", true),
       s("publish", "Update your Google profile", true),
     ],
@@ -275,10 +234,7 @@ export const playbooks: Playbook[] = [
     next: "Thu, Dec 10",
     made: 11,
     steps: [
-      s(
-        "look",
-        "Pick this week's topic from the season, your offers and your newest page",
-      ),
+      s("look", "Pick this week's topic from the season, your offers and your newest page"),
       s("write", "Write the post and pick a photo from your profile"),
       s("publish", "Post it to your Google profile"),
       s("measure", "Count views and calls from the post"),
@@ -296,10 +252,7 @@ export const playbooks: Playbook[] = [
     next: "Jan 1",
     made: 1,
     steps: [
-      s(
-        "look",
-        "Count your photos and your competitors', and how recent they are",
-      ),
+      s("look", "Count your photos and your competitors', and how recent they are"),
       s("ask", "Tell you which 5 photos to take"),
       s("publish", "Post the photos you send to your Google profile"),
     ],
@@ -371,11 +324,7 @@ export const playbooks: Playbook[] = [
       s("look", "Read which sites AI answers quote for your services"),
       s("check", "Are you listed on each?"),
       s("write", "Fill in the listing with your details", true),
-      s(
-        "ask",
-        "Hand it to you to claim: the site asks the owner to confirm",
-        true,
-      ),
+      s("ask", "Hand it to you to claim: the site asks the owner to confirm", true),
     ],
   },
   {
@@ -424,11 +373,7 @@ export const playbooks: Playbook[] = [
     steps: [
       s("look", "Ask each assistant your customers' questions"),
       s("check", "Do they name you? Which sites do they quote?"),
-      s(
-        "look",
-        "Pass the sites they quote to “Get listed where AI looks”",
-        true,
-      ),
+      s("look", "Pass the sites they quote to “Get listed where AI looks”", true),
     ],
   },
   {
@@ -460,23 +405,13 @@ export const playbooks: Playbook[] = [
     made: 2,
     steps: [
       s("check", "Did any search fall 3 places or more?"),
-      s(
-        "compare",
-        "What changed: your page, a competitor's, or Google's results?",
-        true,
-      ),
+      s("compare", "What changed: your page, a competitor's, or Google's results?", true),
       s("look", "Start the playbook that fixes it", true),
     ],
   },
 ];
 
-export const groups: Group[] = [
-  "Website",
-  "Google profile",
-  "Reviews",
-  "Listings",
-  "Watching",
-];
+export const groups: Group[] = ["Website", "Google profile", "Reviews", "Listings", "Watching"];
 export const playbookById = (id: string) => playbooks.find((p) => p.id === id)!;
 
 /** The recipe as it is stored. */
@@ -488,6 +423,7 @@ export function recipe(p: Playbook) {
     if (st.branch) {
       if (!branch) {
         branch = [];
+        // oxlint-disable-next-line unicorn/no-thenable -- "then" is the stored recipe's key, never awaited.
         steps.push({ if: "found", then: branch });
       }
       branch.push(step);
@@ -654,10 +590,7 @@ export const approvals: Approval[] = [
         p: "Puget Sound Energy and Tacoma Power both offer rebates on high-efficiency furnaces and heat pumps. We fill in the forms as part of every installation.",
       },
     ],
-    faq: [
-      "How long does a furnace last in the Northwest?",
-      "Is a heat pump cheaper to run than a gas furnace?",
-    ],
+    faq: ["How long does a furnace last in the Northwest?", "Is a heat pump cheaper to run than a gas furnace?"],
   },
   {
     id: "lakewood",
@@ -721,8 +654,7 @@ export const approvals: Approval[] = [
     made: "4 days ago",
     action: "Update Google profile",
     done: "Updated on your Google profile",
-    before:
-      "Family owned heating and air conditioning company serving Tacoma since 2009. Call us today!",
+    before: "Family owned heating and air conditioning company serving Tacoma since 2009. Call us today!",
     after:
       "Family-owned heating and cooling in Tacoma since 2009. We repair and install furnaces and heat pumps, fix air conditioning and clean ducts, usually the same day, across Tacoma, Lakewood, University Place, Fircrest and Puyallup. Diagnosis is $89, taken off any repair.",
   },
@@ -768,12 +700,7 @@ export const runs: Run[] = [
     time: "8:15 am",
     result: "Replied to 2 new 5 star reviews.",
     outcome: "changed",
-    found: [
-      "2 new reviews, both 5 stars",
-      "Replies name the furnace install and the duct cleaning",
-      "Both 5 stars",
-      "Posted on Google",
-    ],
+    found: ["2 new reviews, both 5 stars", "Replies name the furnace install and the duct cleaning", "Both 5 stars", "Posted on Google"],
   },
   {
     id: "r3",
@@ -798,19 +725,14 @@ export const runs: Run[] = [
     result: "Found 2 categories to add. They wait for you.",
     outcome: "waiting",
     approval: "categories",
-    found: [
-      "3 profiles ahead of you on the map",
-      "They list 9 categories you don't",
-      "2 match services you offer",
-    ],
+    found: ["3 profiles ahead of you on the map", "They list 9 categories you don't", "2 match services you offer"],
   },
   {
     id: "r4",
     playbook: "competitor-watch",
     day: "Today",
     time: "6:02 am",
-    result:
-      "Sound Comfort HVAC added a heat pump repair page. Started “A page for every service”.",
+    result: "Sound Comfort HVAC added a heat pump repair page. Started “A page for every service”.",
     outcome: "checked",
     found: [
       "4 profiles and 4 websites read",
@@ -823,8 +745,7 @@ export const runs: Run[] = [
     playbook: "answer-articles",
     day: "Yesterday",
     time: "6:20 am",
-    result:
-      "Wrote “How much does a new furnace cost in Tacoma?”. It waits for you.",
+    result: "Wrote “How much does a new furnace cost in Tacoma?”. It waits for you.",
     outcome: "waiting",
     approval: "furnace-cost",
     found: [
@@ -853,10 +774,7 @@ export const runs: Run[] = [
     time: "5:30 am",
     result: "Checked 42 searches. 5 moved up, 1 moved down.",
     outcome: "checked",
-    found: [
-      "49 spots, 42 searches",
-      "“furnace repair tacoma” up from 6 to 4; “ac repair tacoma” down from 8 to 9",
-    ],
+    found: ["49 spots, 42 searches", "“furnace repair tacoma” up from 6 to 4; “ac repair tacoma” down from 8 to 9"],
   },
   {
     id: "r9",
@@ -866,11 +784,7 @@ export const runs: Run[] = [
     result: "Posted “Furnace tune-up, $89 through December”.",
     outcome: "changed",
     mark: 5,
-    found: [
-      "Topic: your December offer",
-      "Post written; photo of the van from your profile",
-      "Posted on Google",
-    ],
+    found: ["Topic: your December offer", "Post written; photo of the van from your profile", "Posted on Google"],
   },
   {
     id: "r11",
@@ -879,11 +793,7 @@ export const runs: Run[] = [
     time: "8:05 am",
     result: "Added 4 links to the new duct cleaning page.",
     outcome: "changed",
-    found: [
-      "Duct cleaning is a page you want found",
-      "4 pages mention duct cleaning without a link",
-      "Links added in those sentences",
-    ],
+    found: ["Duct cleaning is a page you want found", "4 pages mention duct cleaning without a link", "Links added in those sentences"],
   },
   {
     id: "r10",
@@ -909,27 +819,17 @@ export const runs: Run[] = [
     time: "3:00 am",
     result: "Fixed 3 page titles and 1 broken link.",
     outcome: "changed",
-    found: [
-      "38 pages opened",
-      "3 pages share one title; 1 link goes to a page that's gone",
-      "Titles rewritten, link repointed",
-    ],
+    found: ["38 pages opened", "3 pages share one title; 1 link goes to a page that's gone", "Titles rewritten, link repointed"],
   },
   {
     id: "r13",
     playbook: "profile-services",
     day: "Sun, Nov 29",
     time: "6:00 am",
-    result:
-      "Added “Heat pump repair” and “Duct cleaning” to your Google profile.",
+    result: "Added “Heat pump repair” and “Duct cleaning” to your Google profile.",
     outcome: "changed",
     mark: 4,
-    found: [
-      "6 services",
-      "2 missing from the profile",
-      "Descriptions written",
-      "Added on Google",
-    ],
+    found: ["6 services", "2 missing from the profile", "Descriptions written", "Added on Google"],
   },
 ];
 
@@ -990,28 +890,19 @@ export const metrics: {
     id: "calls",
     label: "Calls",
     noun: "calls",
-    data: [
-      9, 8, 10, 9, 9, 11, 10, 9, 10, 11, 10, 12, 11, 11, 12, 11, 13, 12, 13, 12,
-      13, 15, 17, 19,
-    ],
+    data: [9, 8, 10, 9, 9, 11, 10, 9, 10, 11, 10, 12, 11, 11, 12, 11, 13, 12, 13, 12, 13, 15, 17, 19],
   },
   {
     id: "directions",
     label: "Directions",
     noun: "direction requests",
-    data: [
-      14, 13, 15, 14, 16, 15, 15, 17, 16, 16, 18, 17, 17, 19, 18, 20, 19, 21,
-      20, 22, 23, 25, 26, 29,
-    ],
+    data: [14, 13, 15, 14, 16, 15, 15, 17, 16, 16, 18, 17, 17, 19, 18, 20, 19, 21, 20, 22, 23, 25, 26, 29],
   },
   {
     id: "visits",
     label: "Website visits",
     noun: "website visits",
-    data: [
-      61, 58, 63, 60, 64, 66, 62, 65, 67, 64, 69, 70, 68, 72, 71, 74, 78, 77,
-      83, 86, 92, 99, 108, 121,
-    ],
+    data: [61, 58, 63, 60, 64, 66, 62, 65, 67, 64, 69, 70, 68, 72, 71, 74, 78, 77, 83, 86, 92, 99, 108, 121],
   },
 ];
 

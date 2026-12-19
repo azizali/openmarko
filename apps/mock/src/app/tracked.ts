@@ -101,8 +101,7 @@ export const SIZE = 7;
 export function gridOf(k: MapsKeyword): (number | null)[] {
   const out: (number | null)[] = [];
   let seed = [...k.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7);
-  const rnd = () =>
-    (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const mid = (SIZE - 1) / 2;
   // How many spots out from the door the business still shows in the top 3.
   const radius = 0.6 + k.reach * 4.2;
@@ -110,24 +109,16 @@ export function gridOf(k: MapsKeyword): (number | null)[] {
     for (let x = 0; x < SIZE; x++) {
       // Stronger to the south-west, where the business is better known.
       const d = Math.hypot(x - mid + 0.5, y - mid - 0.3);
-      const rank = Math.round(
-        1 +
-          (d / radius) * 2.4 +
-          rnd() * 1.6 -
-          0.8 +
-          Math.max(0, d - radius) * 2.5,
-      );
+      const rank = Math.round(1 + (d / radius) * 2.4 + rnd() * 1.6 - 0.8 + Math.max(0, d - radius) * 2.5);
       out.push(rank > 20 ? null : Math.max(1, rank));
     }
   // At the door itself, the grid agrees with the map pack.
   const at = k.pack.findIndex((p) => p.you);
-  out[Math.floor(out.length / 2)] =
-    at === -1 ? Math.max(4, out[Math.floor(out.length / 2)] ?? 4) : at + 1;
+  out[Math.floor(out.length / 2)] = at === -1 ? Math.max(4, out[Math.floor(out.length / 2)] ?? 4) : at + 1;
   return out;
 }
 
-export const shareOf = (g: (number | null)[]) =>
-  Math.round((g.filter((r) => r !== null && r <= 3).length / g.length) * 100);
+export const shareOf = (g: (number | null)[]) => Math.round((g.filter((r) => r !== null && r <= 3).length / g.length) * 100);
 export const centerOf = (g: (number | null)[]) => g[Math.floor(g.length / 2)];
 
 export function band(rank: number | null): "top" | "mid" | "low" | "none" {

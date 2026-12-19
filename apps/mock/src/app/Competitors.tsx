@@ -14,16 +14,12 @@ const cols: { id: keyof Rival; label: string; short: string }[] = [
   { id: "pages", label: "Service pages", short: "Pages" },
 ];
 
-const watch = (name: string) =>
-  set((s) =>
-    s.watched.includes(name) ? {} : { watched: [...s.watched, name] },
-  );
+const watch = (name: string) => set((s) => (s.watched.includes(name) ? {} : { watched: [...s.watched, name] }));
 
 export default function Competitors() {
   const s = useStore();
   const [name, setName] = useState("");
-  const best = (id: keyof Rival) =>
-    Math.max(...rivals.map((r) => r[id] as number));
+  const best = (id: keyof Rival) => Math.max(...rivals.map((r) => r[id] as number));
   const suggested = !s.watched.includes(rivalSuggestion.name);
 
   return (
@@ -41,9 +37,7 @@ export default function Competitors() {
                     {c.label}
                   </th>
                 ))}
-                <th className="w-[22%] py-3 pr-5 pl-6 font-normal">
-                  Top 3 on the map
-                </th>
+                <th className="w-[22%] py-3 pr-5 pl-6 font-normal">Top 3 on the map</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -60,23 +54,13 @@ export default function Competitors() {
                         {r.name}
                       </Link>
                     )}
-                    {r.you && (
-                      <span className="ml-2 text-[12.5px] font-normal text-muted">
-                        You
-                      </span>
-                    )}
+                    {r.you && <span className="ml-2 text-[12.5px] font-normal text-muted">You</span>}
                   </td>
                   <td className="px-3 py-3.5">
                     <Rating n={r.rating} />
                   </td>
                   {cols.map((c) => (
-                    <td
-                      key={c.id}
-                      className={cn(
-                        "num px-3 py-3.5 text-right",
-                        r[c.id] === best(c.id) && "font-medium",
-                      )}
-                    >
+                    <td key={c.id} className={cn("num px-3 py-3.5 text-right", r[c.id] === best(c.id) && "font-medium")}>
                       {r[c.id]}
                     </td>
                   ))}
@@ -88,10 +72,7 @@ export default function Competitors() {
               {s.watched.map((w) => (
                 <tr key={w}>
                   <td className="px-5 py-3.5 font-medium">{w}</td>
-                  <td
-                    colSpan={5}
-                    className="px-3 py-3.5 text-[13px] text-muted"
-                  >
+                  <td colSpan={5} className="px-3 py-3.5 text-[13px] text-muted">
                     First check tonight
                   </td>
                   <td className="py-2 pr-3 text-right">
@@ -110,40 +91,24 @@ export default function Competitors() {
                     {r.you ? (
                       r.name
                     ) : (
-                      <Link
-                        to={`/tracking/competitors/${r.id}`}
-                        className="underline decoration-line-strong underline-offset-4"
-                      >
+                      <Link to={`/tracking/competitors/${r.id}`} className="underline decoration-line-strong underline-offset-4">
                         {r.name}
                       </Link>
                     )}
-                    {r.you && (
-                      <span className="ml-2 text-[12.5px] font-normal text-muted">
-                        You
-                      </span>
-                    )}
+                    {r.you && <span className="ml-2 text-[12.5px] font-normal text-muted">You</span>}
                   </span>
                   <Rating n={r.rating} />
                 </p>
                 <dl className="mt-3 grid grid-cols-4 gap-2">
                   {cols.map((c) => (
                     <div key={c.id}>
-                      <dd
-                        className={cn(
-                          "num text-[15px]",
-                          r[c.id] === best(c.id) && "font-medium",
-                        )}
-                      >
-                        {r[c.id]}
-                      </dd>
+                      <dd className={cn("num text-[15px]", r[c.id] === best(c.id) && "font-medium")}>{r[c.id]}</dd>
                       <dt className="text-[12px] text-muted">{c.short}</dt>
                     </div>
                   ))}
                 </dl>
                 <div className="mt-3">
-                  <p className="mb-1 text-[12px] text-muted">
-                    Top 3 on the map
-                  </p>
+                  <p className="mb-1 text-[12px] text-muted">Top 3 on the map</p>
                   <Share n={r.share} you={r.you} />
                 </div>
               </li>
@@ -151,9 +116,7 @@ export default function Competitors() {
             {s.watched.map((w) => (
               <li key={w} className="flex items-center gap-3 py-2 pr-2 pl-4">
                 <span className="min-w-0 flex-1 truncate font-medium">{w}</span>
-                <span className="text-[13px] text-muted">
-                  First check tonight
-                </span>
+                <span className="text-[13px] text-muted">First check tonight</span>
                 <Unwatch name={w} />
               </li>
             ))}
@@ -206,31 +169,15 @@ export default function Competitors() {
               const to = a ? `/approve/${a.id}` : g.to!;
               return (
                 <li key={g.id}>
-                  <Link
-                    to={to}
-                    className="group flex items-center gap-4 px-5 py-3.5 transition-colors duration-150 hover:bg-hover"
-                  >
+                  <Link to={to} className="group flex items-center gap-4 px-5 py-3.5 transition-colors duration-150 hover:bg-hover">
                     <span className="min-w-0 flex-1">
-                      <span
-                        className={cn(
-                          "block font-medium",
-                          closed && "text-muted line-through",
-                        )}
-                      >
-                        {g.what}
-                      </span>
-                      <span className="mt-0.5 block text-[13px] text-muted">
-                        {g.who}
-                      </span>
+                      <span className={cn("block font-medium", closed && "text-muted line-through")}>{g.what}</span>
+                      <span className="mt-0.5 block text-[13px] text-muted">{g.who}</span>
                     </span>
                     <span
                       className={cn(
                         "max-w-[45%] text-right text-[13px]",
-                        closed
-                          ? "text-good"
-                          : state === "waiting"
-                            ? "font-medium text-accent"
-                            : "text-muted",
+                        closed ? "text-good" : state === "waiting" ? "font-medium text-accent" : "text-muted",
                       )}
                     >
                       {closed
@@ -241,11 +188,7 @@ export default function Competitors() {
                             ? "You skipped it"
                             : g.say}
                     </span>
-                    <ChevronRight
-                      size={16}
-                      className="shrink-0 text-subtle group-hover:text-fg"
-                      aria-hidden
-                    />
+                    <ChevronRight size={16} className="shrink-0 text-subtle group-hover:text-fg" aria-hidden />
                   </Link>
                 </li>
               );
@@ -256,10 +199,7 @@ export default function Competitors() {
         <Card>
           <CardTitle
             right={
-              <Link
-                to="/playbooks/competitor-watch"
-                className="text-[13px] text-muted hover:text-fg"
-              >
+              <Link to="/playbooks/competitor-watch" className="text-[13px] text-muted hover:text-fg">
                 Checked every day
               </Link>
             }
@@ -273,9 +213,7 @@ export default function Competitors() {
                 <p className="mt-0.5">
                   <span className="font-medium">{n.who}</span> {n.what}
                 </p>
-                {n.answer && (
-                  <p className="mt-0.5 text-[13px] text-muted">{n.answer}</p>
-                )}
+                {n.answer && <p className="mt-0.5 text-[13px] text-muted">{n.answer}</p>}
               </li>
             ))}
           </ul>
@@ -315,9 +253,7 @@ export function Share({ n, you }: { n: number; you?: true }) {
 function Unwatch({ name }: { name: string }) {
   return (
     <button
-      onClick={() =>
-        set((s) => ({ watched: s.watched.filter((w) => w !== name) }))
-      }
+      onClick={() => set((s) => ({ watched: s.watched.filter((w) => w !== name) }))}
       aria-label={`Stop watching ${name}`}
       title="Stop watching"
       className="grid size-8 shrink-0 place-items-center rounded-lg text-subtle hover:bg-hover hover:text-fg"

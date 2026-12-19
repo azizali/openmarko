@@ -51,11 +51,7 @@ export default function Find({ onClose }: { onClose: () => void }) {
   const [at, setAt] = useState(0);
   const hits = useMemo(() => {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-    return everything
-      .filter((h) =>
-        words.every((w) => `${h.label} ${h.kind}`.toLowerCase().includes(w)),
-      )
-      .slice(0, text ? 9 : 6);
+    return everything.filter((h) => words.every((w) => `${h.label} ${h.kind}`.toLowerCase().includes(w))).slice(0, text ? 9 : 6);
   }, [text]);
   const open = (h?: Hit) => {
     if (!h) return;
@@ -65,11 +61,7 @@ export default function Find({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]">
-      <button
-        aria-label="Close search"
-        className="absolute inset-0 bg-black/25"
-        onClick={onClose}
-      />
+      <button aria-label="Close search" className="absolute inset-0 bg-black/25" onClick={onClose} />
       <div
         role="dialog"
         aria-label="Search"
@@ -105,23 +97,16 @@ export default function Find({ onClose }: { onClose: () => void }) {
                 <button
                   onClick={() => open(h)}
                   onPointerMove={() => setAt(i)}
-                  className={cn(
-                    "flex h-10 w-full items-center gap-3 rounded-md px-2.5 text-left",
-                    i === at && "bg-hover",
-                  )}
+                  className={cn("flex h-10 w-full items-center gap-3 rounded-md px-2.5 text-left", i === at && "bg-hover")}
                 >
                   <span className="min-w-0 flex-1 truncate">{h.label}</span>
-                  <span className="shrink-0 text-[12.5px] text-muted">
-                    {h.kind}
-                  </span>
+                  <span className="shrink-0 text-[12.5px] text-muted">{h.kind}</span>
                 </button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="px-4 py-5 text-[13px] text-muted">
-            Nothing by that name. Try a service, a town or a competitor.
-          </p>
+          <p className="px-4 py-5 text-[13px] text-muted">Nothing by that name. Try a service, a town or a competitor.</p>
         )}
       </div>
     </div>

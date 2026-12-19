@@ -114,8 +114,7 @@
   --color-info-soft: var(--info-soft);
   --font-sans: "Roboto Flex", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Frank Ruhl Libre", ui-serif, Georgia, serif;
-  --shadow-float:
-    0 24px 64px -16px rgb(0 0 0 / 0.14), 0 4px 12px rgb(0 0 0 / 0.04);
+  --shadow-float: 0 24px 64px -16px rgb(0 0 0 / 0.14), 0 4px 12px rgb(0 0 0 / 0.04);
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.03);
 }
 
@@ -156,8 +155,7 @@ h3,
 /* The page: faint graph paper that fades out down the page. */
 .paper {
   background-image:
-    linear-gradient(to bottom, transparent, var(--bg) 420px),
-    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, transparent, var(--bg) 420px), linear-gradient(var(--grid-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
   background-size:
     100% 100%,

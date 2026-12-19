@@ -17,15 +17,7 @@ export const photoKinds = [
 ] as const;
 export type PhotoKind = (typeof photoKinds)[number]["id"];
 
-export const days = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-] as const;
+export const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 
 export type DayHours = { open: boolean; from: string; to: string };
 
@@ -139,8 +131,7 @@ type Snap = {
 };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const diff = (live: Profile, draft: Profile) =>
-  parts.filter((p) => p.keys.some((k) => !same(live[k], draft[k])));
+const diff = (live: Profile, draft: Profile) => parts.filter((p) => p.keys.some((k) => !same(live[k], draft[k])));
 
 let snap: Snap = { live: start, draft: start, changed: [], sent: null };
 const listeners = new Set<() => void>();
@@ -149,11 +140,9 @@ const write = (next: Omit<Snap, "changed">) => {
   listeners.forEach((l) => l());
 };
 
-export const edit = (patch: Partial<Profile>) =>
-  write({ live: snap.live, draft: { ...snap.draft, ...patch }, sent: null });
+export const edit = (patch: Partial<Profile>) => write({ live: snap.live, draft: { ...snap.draft, ...patch }, sent: null });
 
-export const discard = () =>
-  write({ live: snap.live, draft: snap.live, sent: null });
+export const discard = () => write({ live: snap.live, draft: snap.live, sent: null });
 
 export function send() {
   const changed = diff(snap.live, snap.draft);

@@ -196,8 +196,7 @@ export const reviews: Review[] = [
     stars: 5,
     when: "Yesterday",
     text: "Fast and honest. They told me the furnace only needed a new igniter when another company quoted a full replacement.",
-    reply:
-      "Thank you, Priya. An igniter was all it needed, and we're glad it's running. Call us any time.",
+    reply: "Thank you, Priya. An igniter was all it needed, and we're glad it's running. Call us any time.",
     by: "auto",
     replied: "Sent for you 40 minutes later",
   },
@@ -207,8 +206,7 @@ export const reviews: Review[] = [
     stars: 5,
     when: "2 days ago",
     text: "Heat pump installed in one day, and they handled the Tacoma Power rebate forms for us.",
-    reply:
-      "Thanks, Tom. Enjoy the new heat pump, and the rebate should arrive within six weeks.",
+    reply: "Thanks, Tom. Enjoy the new heat pump, and the rebate should arrive within six weeks.",
     by: "auto",
     replied: "Sent for you 25 minutes later",
   },
@@ -218,8 +216,7 @@ export const reviews: Review[] = [
     stars: 4,
     when: "4 days ago",
     text: "Good work on the duct cleaning. Scheduling took a couple of calls.",
-    reply:
-      "Thank you, Elena. Sorry the scheduling took two calls. We've added online booking so next time is easier.",
+    reply: "Thank you, Elena. Sorry the scheduling took two calls. We've added online booking so next time is easier.",
     by: "auto",
     replied: "Sent for you 1 hour later",
   },
@@ -260,8 +257,7 @@ export const reviews: Review[] = [
     stars: 5,
     when: "3 months ago",
     text: "Have used Harbor for years. Always on time, always fair.",
-    draft:
-      "Carol, thank you for sticking with us all these years. It means a lot. See you at the next tune-up.",
+    draft: "Carol, thank you for sticking with us all these years. It means a lot. See you at the next tune-up.",
   },
   {
     id: "v9",
@@ -323,14 +319,7 @@ export const rivalDetails: Record<string, RivalDetail> = {
     posts: 9,
     replies: 96,
     trend: [18, 21, 19, 24, 22, 27],
-    categories: [
-      hvac,
-      heating,
-      furnaceCat,
-      heatPumpCat,
-      cat("Air conditioning contractor"),
-      cat("Air duct cleaning service"),
-    ],
+    categories: [hvac, heating, furnaceCat, heatPumpCat, cat("Air conditioning contractor"), cat("Air duct cleaning service")],
     pages: [
       furnacePg,
       heatPumpRepairPg,
@@ -349,13 +338,7 @@ export const rivalDetails: Record<string, RivalDetail> = {
     posts: 5,
     replies: 88,
     trend: [11, 12, 14, 13, 16, 19],
-    categories: [
-      hvac,
-      heating,
-      furnaceCat,
-      cat("Air conditioning contractor"),
-      cat("Air conditioning repair service"),
-    ],
+    categories: [hvac, heating, furnaceCat, cat("Air conditioning contractor"), cat("Air conditioning repair service")],
     pages: [
       furnacePg,
       heatPumpRepairPg,
@@ -373,19 +356,8 @@ export const rivalDetails: Record<string, RivalDetail> = {
     posts: 3,
     replies: 74,
     trend: [8, 9, 9, 10, 11, 12],
-    categories: [
-      hvac,
-      furnaceCat,
-      heatPumpCat,
-      cat("Air conditioning contractor"),
-    ],
-    pages: [
-      furnacePg,
-      lakewoodPg,
-      pg("Heat pump installation", "have"),
-      pg("AC installation"),
-      pg("Mini split installation"),
-    ],
+    categories: [hvac, furnaceCat, heatPumpCat, cat("Air conditioning contractor")],
+    pages: [furnacePg, lakewoodPg, pg("Heat pump installation", "have"), pg("AC installation"), pg("Mini split installation")],
   },
   southsound: {
     site: "southsoundfurnace.com",
@@ -396,14 +368,8 @@ export const rivalDetails: Record<string, RivalDetail> = {
     replies: 35,
     trend: [4, 3, 5, 4, 6, 5],
     categories: [hvac, heating, cat("Furnace parts supplier")],
-    pages: [
-      furnacePg,
-      pg("Furnace installation", "have"),
-      pg("Furnace repair in Puyallup"),
-      pg("Furnace tune-up"),
-    ],
+    pages: [furnacePg, pg("Furnace installation", "have"), pg("Furnace repair in Puyallup"), pg("Furnace tune-up")],
   },
 };
 
-export const rivalByName = (name: string) =>
-  rivals.find((r) => !r.you && r.name === name);
+export const rivalByName = (name: string) => rivals.find((r) => !r.you && r.name === name);

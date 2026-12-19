@@ -2,15 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { Segmented, Toggle } from "../components/ui";
-import {
-  marks,
-  metrics,
-  standing,
-  weeks,
-  whatIs,
-  workDone,
-  type MetricId,
-} from "./data";
+import { marks, metrics, standing, weeks, whatIs, workDone, type MetricId } from "./data";
 import { useWaiting } from "./Shell";
 import { set, useStore } from "./store";
 import { Card, CardTitle, MarkList, MetricTabs, Page, WorkChart } from "./ui";
@@ -31,9 +23,7 @@ export default function Dashboard() {
   const n = Number(span);
   const from = weeks.length - n;
   const m = metrics.find((x) => x.id === metric)!;
-  const shownMarks = marks
-    .filter((k) => k.week >= from)
-    .map((k) => ({ ...k, week: k.week - from }));
+  const shownMarks = marks.filter((k) => k.week >= from).map((k) => ({ ...k, week: k.week - from }));
 
   return (
     <Page
@@ -56,19 +46,11 @@ export default function Dashboard() {
         <Card className="lg:col-span-2">
           <MetricTabs value={metric} onChange={setMetric} weeks={n} />
           <div className="grid gap-6 p-5 pt-8 xl:grid-cols-[1fr_210px]">
-            <WorkChart
-              data={m.data.slice(from)}
-              labels={weeks.slice(from)}
-              marks={shownMarks}
-              noun={m.noun}
-              height={220}
-            />
+            <WorkChart data={m.data.slice(from)} labels={weeks.slice(from)} marks={shownMarks} noun={m.noun} height={220} />
             {shownMarks.length ? (
               <MarkList marks={shownMarks} />
             ) : (
-              <p className="text-[13px] text-muted">
-                Nothing went out in these weeks.
-              </p>
+              <p className="text-[13px] text-muted">Nothing went out in these weeks.</p>
             )}
           </div>
         </Card>
@@ -96,27 +78,16 @@ export default function Dashboard() {
                     className="group flex items-center gap-3 px-5 py-3 transition-colors duration-150 hover:bg-hover"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">
-                        {a.title}
-                      </span>
-                      <span className="block truncate text-[12.5px] text-muted">
-                        {whatIs(a).kind}
-                      </span>
+                      <span className="block truncate font-medium">{a.title}</span>
+                      <span className="block truncate text-[12.5px] text-muted">{whatIs(a).kind}</span>
                     </span>
-                    <ChevronRight
-                      size={16}
-                      className="shrink-0 text-subtle group-hover:text-fg"
-                      aria-hidden
-                    />
+                    <ChevronRight size={16} className="shrink-0 text-subtle group-hover:text-fg" aria-hidden />
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-          <Link
-            to="/activity/todo"
-            className="mt-auto border-t border-line px-5 py-3 text-[13px] text-muted hover:text-fg"
-          >
+          <Link to="/activity/todo" className="mt-auto border-t border-line px-5 py-3 text-[13px] text-muted hover:text-fg">
             Open the list
           </Link>
         </Card>
@@ -129,15 +100,9 @@ export default function Dashboard() {
           >
             <h2 className="flex items-center justify-between text-[14px] font-medium">
               {st.label}
-              <ChevronRight
-                size={15}
-                className="text-subtle group-hover:text-fg"
-                aria-hidden
-              />
+              <ChevronRight size={15} className="text-subtle group-hover:text-fg" aria-hidden />
             </h2>
-            <p className="num mt-3 font-serif text-[30px] leading-none tracking-[-0.015em]">
-              {st.value}
-            </p>
+            <p className="num mt-3 font-serif text-[30px] leading-none tracking-[-0.015em]">{st.value}</p>
             <p className="mt-1.5 text-[13px] text-muted">{st.of}</p>
             <div
               className="mt-5 flex h-12 items-end gap-1"
@@ -162,10 +127,7 @@ export default function Dashboard() {
         <Card className="lg:col-span-2">
           <CardTitle
             right={
-              <Link
-                to="/activity/done"
-                className="text-[13px] text-muted hover:text-fg"
-              >
+              <Link to="/activity/done" className="text-[13px] text-muted hover:text-fg">
                 See what was done
               </Link>
             }
@@ -174,17 +136,8 @@ export default function Dashboard() {
           </CardTitle>
           <dl className="grid grid-cols-3 divide-x divide-line sm:grid-cols-6">
             {workDone.map((w, i) => (
-              <div
-                key={w.what}
-                className={
-                  i >= 3
-                    ? "border-t border-line px-4 py-4 sm:border-t-0"
-                    : "px-4 py-4"
-                }
-              >
-                <dd className="num font-serif text-[24px] leading-none">
-                  {w.n}
-                </dd>
+              <div key={w.what} className={i >= 3 ? "border-t border-line px-4 py-4 sm:border-t-0" : "px-4 py-4"}>
+                <dd className="num font-serif text-[24px] leading-none">{w.n}</dd>
                 <dt className="mt-1 text-[12.5px] text-muted">{w.what}</dt>
               </div>
             ))}
@@ -198,11 +151,7 @@ export default function Dashboard() {
               {monthlyEmail ? "Next one January 1" : "Off"}
             </p>
           </div>
-          <Toggle
-            checked={monthlyEmail}
-            onChange={(v) => set({ monthlyEmail: v })}
-            label="Monthly report by email"
-          />
+          <Toggle checked={monthlyEmail} onChange={(v) => set({ monthlyEmail: v })} label="Monthly report by email" />
         </Card>
       </div>
     </Page>

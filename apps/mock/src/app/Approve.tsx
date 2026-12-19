@@ -2,18 +2,11 @@ import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { Check, ChevronRight, Globe, Phone, Star } from "lucide-react";
 import { cn } from "../components/ui";
-import {
-  approvals,
-  business,
-  playbookById,
-  whatIs,
-  type Approval,
-} from "./data";
+import { approvals, business, playbookById, whatIs, type Approval } from "./data";
 import { set, stateOf, useStore, type ApprovalState } from "./store";
 import { Button, Card, CardTitle, KindTag, Page, StepList } from "./ui";
 
-const mark = (id: string, v: ApprovalState) =>
-  set((s) => ({ approvals: { ...s.approvals, [id]: v } }));
+const mark = (id: string, v: ApprovalState) => set((s) => ({ approvals: { ...s.approvals, [id]: v } }));
 
 export function ApproveList() {
   const s = useStore();
@@ -26,29 +19,20 @@ export function ApproveList() {
         <Card className="p-8 text-center">
           <p className="font-medium">You're all caught up</p>
           <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted">
-            New drafts are written most mornings. You'll get an email when one
-            is ready, and it will show up here.
+            New drafts are written most mornings. You'll get an email when one is ready, and it will show up here.
           </p>
         </Card>
       ) : (
         <Card>
           <ul className="divide-y divide-line">
             {waiting.map((a) => (
-              <li
-                key={a.id}
-                className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-5"
-              >
+              <li key={a.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-5">
                 <div className="min-w-0 flex-1">
                   <KindTag kind={whatIs(a).kind} />
-                  <Link
-                    to={`/approve/${a.id}`}
-                    className="mt-1.5 block text-[15px] font-medium hover:underline hover:underline-offset-4"
-                  >
+                  <Link to={`/approve/${a.id}`} className="mt-1.5 block text-[15px] font-medium hover:underline hover:underline-offset-4">
                     {a.title}
                   </Link>
-                  <p className="mt-0.5 text-[13px] break-words text-muted">
-                    {whatIs(a).where}
-                  </p>
+                  <p className="mt-0.5 text-[13px] break-words text-muted">{whatIs(a).where}</p>
                   <p className="mt-2 max-w-[42rem] text-[13.5px]">
                     <span className="text-muted">Why: </span>
                     {a.why}
@@ -64,11 +48,7 @@ export function ApproveList() {
                   >
                     Read it
                   </Link>
-                  <Button
-                    tone="ink"
-                    size="sm"
-                    onClick={() => mark(a.id, "done")}
-                  >
+                  <Button tone="ink" size="sm" onClick={() => mark(a.id, "done")}>
                     {a.action}
                   </Button>
                 </div>
@@ -86,31 +66,16 @@ export function ApproveList() {
               {rest.map((a) => {
                 const done = stateOf(s, a.id) === "done";
                 return (
-                  <li
-                    key={a.id}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3"
-                  >
+                  <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
                     <span className="min-w-0 flex-1 basis-56">
-                      <Link
-                        to={`/approve/${a.id}`}
-                        className="font-medium hover:underline hover:underline-offset-4"
-                      >
+                      <Link to={`/approve/${a.id}`} className="font-medium hover:underline hover:underline-offset-4">
                         {a.title}
                       </Link>
-                      <span
-                        className={cn(
-                          "block text-[13px]",
-                          done ? "text-good" : "text-muted",
-                        )}
-                      >
+                      <span className={cn("block text-[13px]", done ? "text-good" : "text-muted")}>
                         {done ? a.done : "Skipped. Nothing was changed."}
                       </span>
                     </span>
-                    <Button
-                      tone="ghost"
-                      size="sm"
-                      onClick={() => mark(a.id, "waiting")}
-                    >
+                    <Button tone="ghost" size="sm" onClick={() => mark(a.id, "waiting")}>
                       Undo
                     </Button>
                   </li>
@@ -136,13 +101,9 @@ export function ApproveOne() {
   const state = stateOf(s, a.id);
   const playbook = playbookById(a.playbook);
   const askAt = playbook.steps.findIndex((st) => st.verb === "ask");
-  const next = approvals.find(
-    (x) => x.id !== a.id && stateOf(s, x.id) === "waiting",
-  );
+  const next = approvals.find((x) => x.id !== a.id && stateOf(s, x.id) === "waiting");
   // Steps up to the yes are done; after a yes, the publish step is too.
-  const found = playbook.steps
-    .slice(0, state === "done" ? askAt + 2 : askAt)
-    .map(() => "");
+  const found = playbook.steps.slice(0, state === "done" ? askAt + 2 : askAt).map(() => "");
 
   return (
     <Page
@@ -164,19 +125,14 @@ export function ApproveOne() {
             {state === "waiting" ? (
               <>
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    tone="ink"
-                    className="flex-1"
-                    onClick={() => mark(a.id, "done")}
-                  >
+                  <Button tone="ink" className="flex-1" onClick={() => mark(a.id, "done")}>
                     {a.action}
                   </Button>
                   <Button onClick={() => mark(a.id, "skipped")}>Skip</Button>
                 </div>
                 {sent ? (
                   <p className="mt-3 text-[13px] text-good" role="status">
-                    Rewriting it now. The new draft will be here in about a
-                    minute.
+                    Rewriting it now. The new draft will be here in about a minute.
                   </p>
                 ) : asking ? (
                   <form
@@ -186,10 +142,7 @@ export function ApproveOne() {
                       if (note.trim()) setSent(true);
                     }}
                   >
-                    <label
-                      htmlFor="note"
-                      className="mb-1.5 block text-[12.5px] font-medium text-muted"
-                    >
+                    <label htmlFor="note" className="mb-1.5 block text-[12.5px] font-medium text-muted">
                       What should change?
                     </label>
                     <textarea
@@ -216,16 +169,8 @@ export function ApproveOne() {
               </>
             ) : (
               <>
-                <p
-                  className={cn(
-                    "flex items-start gap-2 font-medium",
-                    state === "done" && "text-good",
-                  )}
-                  role="status"
-                >
-                  {state === "done" && (
-                    <Check size={16} className="mt-0.5 shrink-0" aria-hidden />
-                  )}
+                <p className={cn("flex items-start gap-2 font-medium", state === "done" && "text-good")} role="status">
+                  {state === "done" && <Check size={16} className="mt-0.5 shrink-0" aria-hidden />}
                   {state === "done" ? a.done : "Skipped. Nothing was changed."}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -234,16 +179,10 @@ export function ApproveOne() {
                       to={`/approve/${next.id}`}
                       className="inline-flex h-8 items-center gap-1 rounded-lg bg-ink px-3 text-[13px] font-medium text-on-ink hover:opacity-85"
                     >
-                      Next:{" "}
-                      {next.title.length > 24 ? "the next one" : next.title}{" "}
-                      <ChevronRight size={14} aria-hidden />
+                      Next: {next.title.length > 24 ? "the next one" : next.title} <ChevronRight size={14} aria-hidden />
                     </Link>
                   )}
-                  <Button
-                    tone="ghost"
-                    size="sm"
-                    onClick={() => mark(a.id, "waiting")}
-                  >
+                  <Button tone="ghost" size="sm" onClick={() => mark(a.id, "waiting")}>
                     Undo
                   </Button>
                 </div>
@@ -257,10 +196,7 @@ export function ApproveOne() {
               <p>{a.why}</p>
               <dl className="mt-4 divide-y divide-line border-y border-line text-[13.5px]">
                 {a.evidence.map((e) => (
-                  <div
-                    key={e.label}
-                    className="flex justify-between gap-4 py-2"
-                  >
+                  <div key={e.label} className="flex justify-between gap-4 py-2">
                     <dt className="text-muted">{e.label}</dt>
                     <dd className="num text-right font-medium">{e.value}</dd>
                   </div>
@@ -272,19 +208,10 @@ export function ApproveOne() {
           <details className="group rounded-xl border border-line bg-surface shadow-card">
             <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3.5 text-[14px] font-medium [&::-webkit-details-marker]:hidden">
               How it got here
-              <ChevronRight
-                size={15}
-                className="text-subtle transition-transform duration-200 group-open:rotate-90"
-                aria-hidden
-              />
+              <ChevronRight size={15} className="text-subtle transition-transform duration-200 group-open:rotate-90" aria-hidden />
             </summary>
             <div className="border-t border-line px-5 pt-5 pb-1">
-              <StepList
-                when={playbook.when}
-                steps={playbook.steps}
-                found={found}
-                waiting={state === "waiting"}
-              />
+              <StepList when={playbook.when} steps={playbook.steps} found={found} waiting={state === "waiting"} />
               <Link
                 to={`/playbooks/${playbook.id}`}
                 className="mb-4 inline-block text-[13px] text-muted underline decoration-line-strong underline-offset-4 hover:text-fg"
@@ -317,11 +244,7 @@ function Draft({ a }: { a: Extract<Approval, { kind: "page" | "article" }> }) {
           <Globe size={14} className="shrink-0" aria-hidden />
           <span className="min-w-0 truncate">{a.url}</span>
           <span className="ml-auto hidden shrink-0 sm:block" role="status">
-            {editing
-              ? "Click any text to change it"
-              : edited
-                ? "Your changes are saved"
-                : `Draft · ${a.minutes} min read`}
+            {editing ? "Click any text to change it" : edited ? "Your changes are saved" : `Draft · ${a.minutes} min read`}
           </span>
           <Button
             size="sm"
@@ -338,31 +261,17 @@ function Draft({ a }: { a: Extract<Approval, { kind: "page" | "article" }> }) {
         <article
           contentEditable={editing}
           suppressContentEditableWarning
-          className={cn(
-            "px-5 py-7 outline-none sm:px-10 sm:py-10",
-            editing && "bg-bg",
-          )}
+          className={cn("px-5 py-7 outline-none sm:px-10 sm:py-10", editing && "bg-bg")}
         >
           <div className="mx-auto max-w-[62ch]">
             {a.body.map((b, i) => (
               <section key={b.h} className={cn(i > 0 && "mt-8")}>
                 {i === 0 ? (
-                  <h2 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.02em] text-balance sm:text-[30px]">
-                    {b.h}
-                  </h2>
+                  <h2 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.02em] text-balance sm:text-[30px]">{b.h}</h2>
                 ) : (
-                  <h3 className="text-[18px] font-semibold tracking-[-0.01em]">
-                    {b.h}
-                  </h3>
+                  <h3 className="text-[18px] font-semibold tracking-[-0.01em]">{b.h}</h3>
                 )}
-                <p
-                  className={cn(
-                    "text-[15.5px] leading-[1.65]",
-                    i === 0 ? "mt-4" : "mt-2",
-                  )}
-                >
-                  {b.p}
-                </p>
+                <p className={cn("text-[15.5px] leading-[1.65]", i === 0 ? "mt-4" : "mt-2")}>{b.p}</p>
                 {i === 0 && a.kind === "page" && (
                   <p className="mt-5 inline-flex h-11 items-center gap-2 rounded-lg bg-ink px-4 text-[14px] font-medium text-on-ink">
                     <Phone size={15} aria-hidden /> Call {business.phone}
@@ -372,21 +281,12 @@ function Draft({ a }: { a: Extract<Approval, { kind: "page" | "article" }> }) {
             ))}
             {a.faq && (
               <section className="mt-8">
-                <h3 className="text-[18px] font-semibold tracking-[-0.01em]">
-                  Common questions
-                </h3>
+                <h3 className="text-[18px] font-semibold tracking-[-0.01em]">Common questions</h3>
                 <ul className="mt-3 divide-y divide-line border-y border-line">
                   {a.faq.map((q) => (
-                    <li
-                      key={q}
-                      className="flex items-center justify-between gap-3 py-3 text-[15px]"
-                    >
+                    <li key={q} className="flex items-center justify-between gap-3 py-3 text-[15px]">
                       {q}
-                      <ChevronRight
-                        size={15}
-                        className="shrink-0 rotate-90 text-subtle"
-                        aria-hidden
-                      />
+                      <ChevronRight size={15} className="shrink-0 rotate-90 text-subtle" aria-hidden />
                     </li>
                   ))}
                 </ul>
@@ -408,29 +308,15 @@ function Reply({ a }: { a: Extract<Approval, { kind: "reply" }> }) {
             <span className="font-medium">{a.review.name}</span>
             <span className="flex" aria-label={`${a.review.stars} of 5 stars`}>
               {[1, 2, 3, 4, 5].map((n) => (
-                <Star
-                  key={n}
-                  size={14}
-                  className={
-                    n <= a.review.stars
-                      ? "fill-warn text-warn"
-                      : "text-line-strong"
-                  }
-                  aria-hidden
-                />
+                <Star key={n} size={14} className={n <= a.review.stars ? "fill-warn text-warn" : "text-line-strong"} aria-hidden />
               ))}
             </span>
             <span className="text-[13px] text-muted">{a.review.when}</span>
           </p>
-          <p className="mt-2 max-w-[65ch] text-[15px] leading-[1.6]">
-            {a.review.text}
-          </p>
+          <p className="mt-2 max-w-[65ch] text-[15px] leading-[1.6]">{a.review.text}</p>
         </div>
         <div className="border-t border-line p-5">
-          <label
-            htmlFor="reply"
-            className="mb-1.5 block text-[12.5px] font-medium text-muted"
-          >
+          <label htmlFor="reply" className="mb-1.5 block text-[12.5px] font-medium text-muted">
             Your reply, written for you. Change anything.
           </label>
           <textarea
@@ -450,18 +336,11 @@ function Rewrite({ a }: { a: Extract<Approval, { kind: "text" }> }) {
   return (
     <Card>
       <div className="p-5">
-        <p className="text-[12.5px] font-medium text-muted">
-          On your profile now
-        </p>
-        <p className="mt-1.5 max-w-[65ch] text-[15px] leading-[1.6] text-muted">
-          {a.before}
-        </p>
+        <p className="text-[12.5px] font-medium text-muted">On your profile now</p>
+        <p className="mt-1.5 max-w-[65ch] text-[15px] leading-[1.6] text-muted">{a.before}</p>
       </div>
       <div className="border-t border-line p-5">
-        <label
-          htmlFor="after"
-          className="mb-1.5 block text-[12.5px] font-medium text-muted"
-        >
+        <label htmlFor="after" className="mb-1.5 block text-[12.5px] font-medium text-muted">
           New. Change anything.
         </label>
         <textarea
@@ -472,9 +351,7 @@ function Rewrite({ a }: { a: Extract<Approval, { kind: "text" }> }) {
           maxLength={750}
           className="w-full resize-y rounded-lg border border-line bg-surface p-3 text-[15px] leading-[1.6] outline-none focus:border-line-strong"
         />
-        <p className="num mt-2 text-[12.5px] text-muted">
-          {text.length} of 750 characters
-        </p>
+        <p className="num mt-2 text-[12.5px] text-muted">{text.length} of 750 characters</p>
       </div>
     </Card>
   );
@@ -531,8 +408,7 @@ function Categories({ a }: { a: Extract<Approval, { kind: "categories" }> }) {
         </Button>
       </form>
       <p className="border-t border-line px-5 py-3 text-[13px] text-muted">
-        On your profile today: HVAC contractor (main), Air conditioning
-        contractor. Google allows a main category and 9 more.
+        On your profile today: HVAC contractor (main), Air conditioning contractor. Google allows a main category and 9 more.
       </p>
     </Card>
   );

@@ -8,13 +8,7 @@ import { business, connections, facts, playbooks, type Mode } from "./data";
 import { reset, set } from "./store";
 import { Button, Card } from "./ui";
 
-const steps = [
-  "Your business",
-  "What was found",
-  "Connect",
-  "Your say",
-  "Your plan",
-];
+const steps = ["Your business", "What was found", "Connect", "Your say", "Your plan"];
 
 const scan = [
   "Found your Google Business Profile: 4.8 stars, 212 reviews",
@@ -38,12 +32,7 @@ export const says: {
     label: "Keep watch on searches, AI answers and competitors",
     hint: "Nothing changes for customers.",
     on: true,
-    playbooks: [
-      "track-searches",
-      "track-questions",
-      "competitor-watch",
-      "rank-drop",
-    ],
+    playbooks: ["track-searches", "track-questions", "competitor-watch", "rank-drop"],
   },
   {
     id: "replies",
@@ -137,9 +126,7 @@ export default function Start() {
   const [site, setSite] = useState(business.website);
   const [found, setFound] = useState(0);
   const [linked, setLinked] = useState<Record<string, boolean>>({});
-  const [on, setOn] = useState(() =>
-    Object.fromEntries(says.map((x) => [x.id, x.on])),
-  );
+  const [on, setOn] = useState(() => Object.fromEntries(says.map((x) => [x.id, x.on])));
   const scanning = step === 0 && found > 0;
 
   useEffect(() => {
@@ -154,11 +141,8 @@ export default function Start() {
 
   const finish = () => {
     reset();
-    const modes: Record<string, Mode> = Object.fromEntries(
-      playbooks.map((p) => [p.id, p.mode]),
-    );
-    for (const x of says)
-      for (const id of x.playbooks) modes[id] = on[x.id] ? "auto" : "ask";
+    const modes: Record<string, Mode> = Object.fromEntries(playbooks.map((p) => [p.id, p.mode]));
+    for (const x of says) for (const id of x.playbooks) modes[id] = on[x.id] ? "auto" : "ask";
     set({
       modes,
       connected: {
@@ -186,26 +170,15 @@ export default function Start() {
           {steps.map((label, i) => (
             <li
               key={label}
-              className={cn(
-                "flex items-center gap-2.5 py-1.5 text-[13.5px]",
-                i === step ? "font-medium text-fg" : "text-muted",
-              )}
+              className={cn("flex items-center gap-2.5 py-1.5 text-[13.5px]", i === step ? "font-medium text-fg" : "text-muted")}
             >
               <span
                 className={cn(
                   "num grid size-6 place-items-center rounded-full border text-[12px]",
-                  i < step
-                    ? "border-ink bg-ink text-on-ink"
-                    : i === step
-                      ? "border-ink"
-                      : "border-line-strong",
+                  i < step ? "border-ink bg-ink text-on-ink" : i === step ? "border-ink" : "border-line-strong",
                 )}
               >
-                {i < step ? (
-                  <Check size={12} strokeWidth={2.5} aria-hidden />
-                ) : (
-                  i + 1
-                )}
+                {i < step ? <Check size={12} strokeWidth={2.5} aria-hidden /> : i + 1}
               </span>
               {label}
             </li>
@@ -235,11 +208,7 @@ export default function Start() {
                   placeholder="yourbusiness.com, or its name on Google"
                   className="h-11 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-[15px] outline-none placeholder:text-subtle focus:border-line-strong"
                 />
-                <Button
-                  tone="ink"
-                  className="h-11"
-                  disabled={scanning || !site.trim()}
-                >
+                <Button tone="ink" className="h-11" disabled={scanning || !site.trim()}>
                   {scanning ? "Looking…" : "Find my business"}
                 </Button>
               </form>
@@ -247,11 +216,7 @@ export default function Start() {
                 <ul className="mt-6 space-y-2.5" aria-live="polite">
                   {scan.slice(0, found).map((line) => (
                     <li key={line} className="anim-fade flex gap-2.5">
-                      <Check
-                        size={16}
-                        className="mt-0.5 shrink-0 text-good"
-                        aria-hidden
-                      />
+                      <Check size={16} className="mt-0.5 shrink-0 text-good" aria-hidden />
                       {line}
                     </li>
                   ))}
@@ -294,8 +259,7 @@ export default function Start() {
                 </Fact>
                 <Fact label="Watching">
                   <p>
-                    {facts.keywords} searches on Google and {facts.questions}{" "}
-                    questions to AI assistants
+                    {facts.keywords} searches on Google and {facts.questions} questions to AI assistants
                   </p>
                 </Fact>
               </Card>
@@ -307,38 +271,23 @@ export default function Start() {
               title="Connect what should be changed for you"
               sub="Without a connection the work is still written, and handed to you to put in place yourself."
               next={() => setStep(3)}
-              nextLabel={
-                Object.values(linked).some(Boolean)
-                  ? "Continue"
-                  : "Skip for now"
-              }
+              nextLabel={Object.values(linked).some(Boolean) ? "Continue" : "Skip for now"}
               back={() => setStep(1)}
             >
               <Card>
                 <ul className="divide-y divide-line">
                   {connections.map((c) => (
-                    <li
-                      key={c.id}
-                      className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4"
-                    >
+                    <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
                       <span className="min-w-0 flex-1 basis-56">
                         <span className="block font-medium">{c.name}</span>
-                        <span className="text-[13px] text-muted">
-                          {c.gives}
-                        </span>
+                        <span className="text-[13px] text-muted">{c.gives}</span>
                       </span>
                       {linked[c.id] ? (
-                        <span
-                          className="inline-flex items-center gap-1 text-[13px] text-good"
-                          role="status"
-                        >
+                        <span className="inline-flex items-center gap-1 text-[13px] text-good" role="status">
                           <Check size={14} aria-hidden /> Connected
                         </span>
                       ) : (
-                        <Button
-                          size="sm"
-                          onClick={() => setLinked({ ...linked, [c.id]: true })}
-                        >
+                        <Button size="sm" onClick={() => setLinked({ ...linked, [c.id]: true })}>
                           Connect
                         </Button>
                       )}
@@ -360,10 +309,7 @@ export default function Start() {
               <Card>
                 <ul className="divide-y divide-line">
                   {says.map((x) => (
-                    <li
-                      key={x.id}
-                      className="flex items-center gap-4 px-5 py-3.5"
-                    >
+                    <li key={x.id} className="flex items-center gap-4 px-5 py-3.5">
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium">{x.label}</span>
                         <span className="text-[13px] text-muted">{x.hint}</span>
@@ -373,11 +319,7 @@ export default function Start() {
                           <Lock size={13} aria-hidden /> Always asks
                         </span>
                       ) : (
-                        <Toggle
-                          checked={on[x.id]}
-                          onChange={(v) => setOn({ ...on, [x.id]: v })}
-                          label={x.label}
-                        />
+                        <Toggle checked={on[x.id]} onChange={(v) => setOn({ ...on, [x.id]: v })} label={x.label} />
                       )}
                     </li>
                   ))}
@@ -397,13 +339,8 @@ export default function Start() {
               <Card>
                 <ul className="divide-y divide-line">
                   {plan.map((p) => (
-                    <li
-                      key={p.what}
-                      className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-5 py-3.5"
-                    >
-                      <span className="min-w-0 flex-1 basis-64 font-medium">
-                        {p.what}
-                      </span>
+                    <li key={p.what} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-5 py-3.5">
+                      <span className="min-w-0 flex-1 basis-64 font-medium">{p.what}</span>
                       <span className="text-[13px] text-muted">
                         {p.when} · {on[p.say] ? "on its own" : "asks you first"}
                       </span>
@@ -412,8 +349,7 @@ export default function Start() {
                 </ul>
               </Card>
               <p className="mt-4 text-[13px] text-muted">
-                After that, 20 playbooks keep running on their schedule. You'll get
-                an email when something needs your yes.
+                After that, 20 playbooks keep running on their schedule. You'll get an email when something needs your yes.
               </p>
             </Screen>
           )}
@@ -440,9 +376,7 @@ function Screen({
 }) {
   return (
     <div>
-      <h1 className="font-serif text-[28px] leading-[1.1] tracking-[-0.02em] text-balance lg:text-[34px]">
-        {title}
-      </h1>
+      <h1 className="font-serif text-[28px] leading-[1.1] tracking-[-0.02em] text-balance lg:text-[34px]">{title}</h1>
       <p className="mt-2 mb-7 max-w-[36rem] text-muted">{sub}</p>
       {children}
       {next && (

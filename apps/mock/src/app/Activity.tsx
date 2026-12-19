@@ -19,8 +19,7 @@ const filters: { id: Filter; label: string }[] = [
 export default function Activity() {
   const { tab } = useParams();
   const waiting = useWaiting().length;
-  if (tab !== "todo" && tab !== "done")
-    return <Navigate replace to="/activity/todo" />;
+  if (tab !== "todo" && tab !== "done") return <Navigate replace to="/activity/todo" />;
   return (
     <Page title="Activity">
       <PageTabs
@@ -39,13 +38,8 @@ function Done() {
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<string | null>(null);
   // A run that waited is done once its approval gets a yes. Until then it is on the other tab.
-  const outcomeOf = (r: Run): Outcome =>
-    r.approval && stateOf(s, r.approval) === "done" ? "changed" : r.outcome;
-  const shown = runs.filter(
-    (r) =>
-      outcomeOf(r) !== "waiting" &&
-      (filter === "all" || outcomeOf(r) === filter),
-  );
+  const outcomeOf = (r: Run): Outcome => (r.approval && stateOf(s, r.approval) === "done" ? "changed" : r.outcome);
+  const shown = runs.filter((r) => outcomeOf(r) !== "waiting" && (filter === "all" || outcomeOf(r) === filter));
   const days = [...new Set(shown.map((r) => r.day))];
 
   return (
@@ -73,9 +67,7 @@ function Done() {
         ))}
       </div>
 
-      {shown.length === 0 && (
-        <Card className="p-8 text-center text-muted">Nothing here yet.</Card>
-      )}
+      {shown.length === 0 && <Card className="p-8 text-center text-muted">Nothing here yet.</Card>}
 
       {days.map((day) => (
         <section key={day} className="mb-8">
@@ -95,24 +87,17 @@ function Done() {
                         aria-expanded={isOpen}
                         className="flex w-full items-start gap-3 px-5 py-3.5 text-left transition-colors duration-150 hover:bg-hover"
                       >
-                        <span className="num w-16 shrink-0 pt-px text-[13px] text-muted">
-                          {r.time}
-                        </span>
+                        <span className="num w-16 shrink-0 pt-px text-[13px] text-muted">{r.time}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block">{r.result}</span>
-                          <span className="mt-0.5 block text-[13px] text-muted">
-                            {playbook.title}
-                          </span>
+                          <span className="mt-0.5 block text-[13px] text-muted">{playbook.title}</span>
                         </span>
                         <span className="hidden sm:block">
                           <OutcomeTag outcome={outcome} />
                         </span>
                         <ChevronDown
                           size={16}
-                          className={cn(
-                            "mt-0.5 shrink-0 text-subtle transition-transform duration-200",
-                            isOpen && "rotate-180",
-                          )}
+                          className={cn("mt-0.5 shrink-0 text-subtle transition-transform duration-200", isOpen && "rotate-180")}
                           aria-hidden
                         />
                       </button>
@@ -121,12 +106,7 @@ function Done() {
                           <div className="mb-4 sm:hidden">
                             <OutcomeTag outcome={outcome} />
                           </div>
-                          <StepList
-                            when={playbook.when}
-                            steps={playbook.steps}
-                            found={r.found}
-                            waiting={outcome === "waiting"}
-                          />
+                          <StepList when={playbook.when} steps={playbook.steps} found={r.found} waiting={outcome === "waiting"} />
                           <p className="pb-3 text-[13px]">
                             <Link
                               to={`/playbooks/${playbook.id}`}

@@ -38,8 +38,7 @@ const answers: {
     track: "boiler repair tacoma",
   },
 ];
-const fallback =
-  "I can answer that once I'm connected to the real app. In this mock, try one of the questions below.";
+const fallback = "I can answer that once I'm connected to the real app. In this mock, try one of the questions below.";
 
 /** The chat: a button at the corner of every page, opening a panel beside the work. */
 export default function Ask() {
@@ -59,24 +58,15 @@ export default function Ask() {
 
   const send = (q: string) => {
     if (!q.trim()) return;
-    const hit = answers.find(
-      (x) => x.q.toLowerCase() === q.trim().toLowerCase(),
-    );
+    const hit = answers.find((x) => x.q.toLowerCase() === q.trim().toLowerCase());
     if (hit?.track)
       set((s) => ({
         tracked: {
           ...s.tracked,
-          search: [
-            ...s.tracked.search.filter((x) => x !== hit.track),
-            hit.track!,
-          ],
+          search: [...s.tracked.search.filter((x) => x !== hit.track), hit.track!],
         },
       }));
-    setMsgs((m) => [
-      ...m,
-      { from: "you", text: q.trim() },
-      { from: "app", text: hit?.a ?? fallback, link: hit?.link },
-    ]);
+    setMsgs((m) => [...m, { from: "you", text: q.trim() }, { from: "app", text: hit?.a ?? fallback, link: hit?.link }]);
     setText("");
   };
 
@@ -109,17 +99,10 @@ export default function Ask() {
       </header>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5">
-        {msgs.length === 0 && (
-          <p className="font-serif text-[22px] leading-tight">
-            Ask anything about your business on Google.
-          </p>
-        )}
+        {msgs.length === 0 && <p className="font-serif text-[22px] leading-tight">Ask anything about your business on Google.</p>}
         {msgs.map((m, i) =>
           m.from === "you" ? (
-            <p
-              key={i}
-              className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-ink px-3.5 py-2 text-on-ink"
-            >
+            <p key={i} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-ink px-3.5 py-2 text-on-ink">
               {m.text}
             </p>
           ) : (

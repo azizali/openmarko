@@ -47,8 +47,7 @@ const settings: Item = { to: "/settings", label: "Settings", icon: Settings };
 const phone = nav.slice(0, 3).concat(nav[4]);
 const rest = [nav[3], settings];
 
-const icon =
-  "grid size-9 shrink-0 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-hover hover:text-fg";
+const icon = "grid size-9 shrink-0 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-hover hover:text-fg";
 
 export function useWaiting() {
   const s = useStore();
@@ -80,19 +79,10 @@ export default function Shell() {
   return (
     <div className="flex h-dvh overflow-hidden bg-bg">
       <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-sidebar lg:flex">
-        <button
-          className="mx-2.5 mt-3 flex h-11 items-center gap-2.5 rounded-lg px-2.5 text-left hover:bg-hover"
-          title="Switch business"
-        >
+        <button className="mx-2.5 mt-3 flex h-11 items-center gap-2.5 rounded-lg px-2.5 text-left hover:bg-hover" title="Switch business">
           <LogoMark size={22} />
-          <span className="min-w-0 flex-1 truncate font-medium">
-            {business.name}
-          </span>
-          <ChevronsUpDown
-            size={14}
-            className="shrink-0 text-subtle"
-            aria-hidden
-          />
+          <span className="min-w-0 flex-1 truncate font-medium">{business.name}</span>
+          <ChevronsUpDown size={14} className="shrink-0 text-subtle" aria-hidden />
         </button>
         <button
           onClick={() => setFinding(true)}
@@ -141,13 +131,7 @@ export default function Shell() {
             to="/settings"
             aria-label="Settings"
             title="Settings"
-            className={({ isActive }) =>
-              cn(
-                icon,
-                (isActive || pathname.startsWith("/playbooks")) &&
-                  "bg-active text-fg",
-              )
-            }
+            className={({ isActive }) => cn(icon, (isActive || pathname.startsWith("/playbooks")) && "bg-active text-fg")}
           >
             <Settings size={16} aria-hidden />
           </NavLink>
@@ -167,15 +151,10 @@ export default function Shell() {
         </div>
       </aside>
 
-      <main
-        ref={main}
-        className="paper min-w-0 flex-1 overflow-y-auto pb-36 lg:pb-16"
-      >
+      <main ref={main} className="paper min-w-0 flex-1 overflow-y-auto pb-36 lg:pb-16">
         <div className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-line bg-bg/95 px-4 lg:hidden">
           <LogoMark size={20} />
-          <span className="min-w-0 flex-1 truncate font-medium">
-            {business.name}
-          </span>
+          <span className="min-w-0 flex-1 truncate font-medium">{business.name}</span>
           <button
             onClick={() => setFinding(true)}
             aria-label="Search"
@@ -192,22 +171,13 @@ export default function Shell() {
 
       {more && (
         <div className="fixed inset-0 z-30 lg:hidden">
-          <button
-            aria-label="Close"
-            className="absolute inset-0 bg-black/25"
-            onClick={() => setMore(false)}
-          />
+          <button aria-label="Close" className="absolute inset-0 bg-black/25" onClick={() => setMore(false)} />
           <ul className="anim-fade absolute inset-x-0 bottom-16 divide-y divide-line border-t border-line bg-surface pb-1">
             {rest.map((n) => (
               <li key={n.to}>
                 <NavLink
                   to={n.to}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex h-13 items-center gap-3 px-5 text-[15px]",
-                      isActive && "font-medium",
-                    )
-                  }
+                  className={({ isActive }) => cn("flex h-13 items-center gap-3 px-5 text-[15px]", isActive && "font-medium")}
                 >
                   <n.icon size={18} className="text-muted" aria-hidden />
                   {n.label}
@@ -225,10 +195,7 @@ export default function Shell() {
             to={n.to}
             end={n.end}
             className={({ isActive }) =>
-              cn(
-                "relative flex flex-col items-center justify-center gap-1 text-[11.5px] text-muted",
-                isActive && "font-medium text-fg",
-              )
+              cn("relative flex flex-col items-center justify-center gap-1 text-[11.5px] text-muted", isActive && "font-medium text-fg")
             }
           >
             <span className="relative">
@@ -247,8 +214,7 @@ export default function Shell() {
           aria-expanded={more}
           className={cn(
             "flex flex-col items-center justify-center gap-1 text-[11.5px] text-muted",
-            (more || rest.some((n) => pathname.startsWith(n.to))) &&
-              "font-medium text-fg",
+            (more || rest.some((n) => pathname.startsWith(n.to))) && "font-medium text-fg",
           )}
         >
           <Menu size={19} aria-hidden />
