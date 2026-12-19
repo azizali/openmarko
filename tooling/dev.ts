@@ -3,6 +3,7 @@
 // Each dev server has its own fixed port (strictPort in its Vite config), and the banner says what each one is.
 // Output is prefixed with each process's label; Ctrl-C stops them all.
 import { join } from "node:path";
+import { appConfig } from "../app.config";
 
 type Proc = {
   name: string; // the argument `bun dev <name>` takes
@@ -14,10 +15,10 @@ type Proc = {
   role: string;
 };
 
-const APP_URL = "http://localhost:5173";
-const SITE_URL = "http://localhost:5174";
-const MOCK_URL = "http://localhost:5175";
-const API_URL = "http://localhost:3000";
+const APP_URL = `http://localhost:${appConfig.ports.app}`;
+const SITE_URL = `http://localhost:${appConfig.ports.site}`;
+const MOCK_URL = `http://localhost:${appConfig.ports.mock}`;
+const API_URL = `http://localhost:${appConfig.ports.api}`;
 
 const root = join(import.meta.dir, "..");
 const all: Proc[] = [

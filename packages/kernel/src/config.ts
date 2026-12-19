@@ -48,9 +48,9 @@ const Env = z.object({
   DATABASE_URL: postgresUrl,
   BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters (openssl rand -base64 32)"),
   /** This API's own address. */
-  BETTER_AUTH_URL: z.string().url().default("http://localhost:3000"),
+  BETTER_AUTH_URL: z.string().url().default(`http://localhost:${appConfig.ports.api}`),
   /** The web app's address: a trusted origin, and where emails link to. */
-  APP_URL: origin.default("http://localhost:5173"),
+  APP_URL: origin.default(`http://localhost:${appConfig.ports.app}`),
   /** The marketing site's address, if it calls the API (a trusted origin). */
   SITE_URL: origin.optional(),
   TRUSTED_ORIGINS: z.string().optional(),
@@ -67,7 +67,7 @@ const Env = z.object({
   TURNSTILE_SITE_KEY: z.string().optional(),
   TURNSTILE_SECRET_KEY: z.string().optional(),
   MASTER_KEY_CURRENT: z.string().regex(/^\d+$/, "must be a key version number, e.g. 1").default("1"),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  PORT: z.coerce.number().int().min(1).max(65535).default(appConfig.ports.api),
   /** A folder for kept files. Relative paths are from the repository's root. */
   FILES_DIR: z.string().optional(),
   FILES_S3_BUCKET: z.string().optional(),

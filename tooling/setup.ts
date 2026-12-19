@@ -61,20 +61,22 @@ const portFree = async (port: number) => {
 
 /** Starts `bun dev`, and opens the browser once the API answers. */
 async function startApp() {
-  if (!(await portFree(3000)) || !(await portFree(5173)) || !(await portFree(5174)) || !(await portFree(5175))) {
-    p.log.warn("Ports 3000, 5173, 5174 or 5175 are in use, so I didn't start the app. Stop what's using them, then run: bun dev");
+  const { ports } = checkedIn;
+  const taken = [ports.api, ports.app, ports.site, ports.mock];
+  if (!(await Promise.all(taken.map(portFree))).every(Boolean)) {
+    p.log.warn(`Ports ${taken.join(", ")} are in use, so I didn't start the app. Stop what's using them, then run: bun dev`);
     return;
   }
   const dev = Bun.spawn(["bun", "dev"], { cwd: root, stdio: ["inherit", "inherit", "inherit"] });
   void (async () => {
     for (let i = 0; i < 120; i++) {
       if (
-        await fetch("http://localhost:3000/health").then(
+        await fetch(`http://localhost:${checkedIn.ports.api}/health`).then(
           (r) => r.ok,
           () => false,
         )
       ) {
-        Bun.spawn([process.platform === "darwin" ? "open" : "xdg-open", "http://localhost:5173"], {
+        Bun.spawn([process.platform === "darwin" ? "open" : "xdg-open", `http://localhost:${checkedIn.ports.app}`], {
           stdio: ["ignore", "ignore", "ignore"],
         });
         return;
@@ -186,10 +188,10 @@ p.note(
     "  member@example.test    an Editor in Acme",
     ...(modules.partners ? ["  partner@example.test   a Partner that manages Acme"] : []),
     "",
-    "App       http://localhost:5173   (sign-in and the product)",
-    "Site      http://localhost:5174   (its Sign in goes to the App)",
-    "Mock      http://localhost:5175   (clickable prototype, not the product)",
-    "API docs  http://localhost:3000/openapi",
+    `App       http://localhost:${checkedIn.ports.app}   (sign-in and the product)`,
+    `Site      http://localhost:${checkedIn.ports.site}   (its Sign in goes to the App)`,
+    `Mock      http://localhost:${checkedIn.ports.mock}   (clickable prototype, not the product)`,
+    `API docs  http://localhost:${checkedIn.ports.api}/openapi`,
     "Email     http://localhost:8025",
   ].join("\n"),
   "Ready",

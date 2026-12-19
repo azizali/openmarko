@@ -3,7 +3,7 @@ import { appConfig } from "../../../../app.config";
 
 export const APP_NAME = appConfig.name;
 /** Where "Sign in" and every call to action go. */
-export const APP_URL = import.meta.env.VITE_APP_URL ?? "http://localhost:5173";
+export const APP_URL = import.meta.env.VITE_APP_URL ?? `http://localhost:${appConfig.ports.app}`;
 export const CONTACT_EMAIL = "hello@example.com";
 
 /** The hero's words: the result first, then how. */

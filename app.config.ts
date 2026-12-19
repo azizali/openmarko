@@ -29,6 +29,17 @@ export const appConfig = {
   },
 
   /**
+   * Local development ports. Change them here if another project on this machine uses one: `bun dev`, the Vite
+   * servers, the API's default address and the site's default link to the app all read this one place.
+   */
+  ports: {
+    site: 5321,
+    api: 3100,
+    app: 5273,
+    mock: 5275,
+  },
+
+  /**
    * How people sign in. Email and password is always on. Google turns itself on when GOOGLE_CLIENT_ID and
    * GOOGLE_CLIENT_SECRET are set. Magic links need the app to be able to send email (an email Connection and a
    * sender in Admin → Email).

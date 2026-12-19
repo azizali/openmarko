@@ -36,7 +36,7 @@ You need [Bun](https://bun.sh) and Docker.
 bun run setup
 ```
 
-It asks for the app's name, which modules you want, your email and any AI keys, then starts the database, creates your admin account and opens the app. Every provider you don't give a key for runs as a stub, so nothing needs a vendor account. API docs: http://localhost:3000/openapi. Mail the app sends: http://localhost:8025.
+It asks for the app's name, which modules you want, your email and any AI keys, then starts the database, creates your admin account and opens the app. Every provider you don't give a key for runs as a stub, so nothing needs a vendor account. API docs: http://localhost:3100/openapi. Mail the app sends: http://localhost:8025.
 
 ## Deploy
 
@@ -62,7 +62,7 @@ It asks where the app goes, checks that those places work, prepares the database
 | `bun run setup` | From a fresh fork to the app running here. Safe to rerun. |
 | `bun run deploy:setup` | From a working fork to production. Safe to rerun. |
 | `bun run admin:create <email>` | Make an app admin in whichever database `DATABASE_URL` names |
-| `bun dev [api\|worker\|web\|site\|mock]` | Start everything, or only the named processes. Prints which URL is the app (5173), the site (5174), the mock (5175) and the API (3000). |
+| `bun dev [api\|worker\|web\|site\|mock]` | Start everything, or only the named processes. Prints which URL is the app (5273), the site (5321), the mock (5275) and the API (3100). |
 | `bun run check` | Lint, format check, type check, tests. Green before every merge. |
 | `bun test` | The API's tests, each file on its own throwaway database |
 | `bun run db:generate` | A new migration from the modules' schemas, after a schema change |

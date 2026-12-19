@@ -31,7 +31,7 @@ function checkWidget(current: WidgetSettings, w: Partial<WidgetSettings>): Widge
   }
   if (next.enabled && next.allowedOrigins.length === 0)
     throw invalid(
-      "Add at least one website the widget may answer on before turning it on, e.g. https://example.com or http://localhost:5174.",
+      "Add at least one website the widget may answer on before turning it on, e.g. https://example.com or http://localhost:5321.",
     );
   if (next.greeting.length > 200) throw invalid("The greeting is at most 200 characters.");
   if (!/^#[0-9a-fA-F]{6}$/.test(next.accent)) throw invalid("The colour is a hex colour, e.g. #1d4ed8.");

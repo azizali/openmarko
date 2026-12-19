@@ -41,11 +41,11 @@ Everything is checked at boot (`packages/kernel/src/config.ts`): a bad value lis
 | `DATABASE_URL` | yes | Postgres. Local Docker (`bun run db:up`) or Neon. In production, Neon's direct address; the pooled one is refused at boot. |
 | `BETTER_AUTH_SECRET` | yes | Signs sessions and tokens. 32+ characters. |
 | `MASTER_KEY_CURRENT`, `MASTER_KEY_V<n>` | yes | Envelope encryption for provider secrets. Rotate by adding `V2` and pointing `CURRENT` at it. |
-| `BETTER_AUTH_URL` | | The API's own public address (default `http://localhost:3000`). The chat widget's embed code points here. |
-| `APP_URL` | | The web app's address (default `http://localhost:5173`): a trusted origin, and where emails link to. In development the site's Sign in goes to this same address (`bun dev` sets `VITE_APP_URL` for the site). |
+| `BETTER_AUTH_URL` | | The API's own public address (default `http://localhost:3100`). The chat widget's embed code points here. |
+| `APP_URL` | | The web app's address (default `http://localhost:5273`): a trusted origin, and where emails link to. In development the site's Sign in goes to this same address (`bun dev` sets `VITE_APP_URL` for the site). |
 | `SITE_URL` | | The site's address, if it calls the API. |
 | `TRUSTED_ORIGINS` | | Extra browser origins that may call with cookies. |
-| `PORT` | | API port (default 3000). |
+| `PORT` | | API port (default 3100). |
 | `ADMIN_EMAILS` | | People who are app admins at sign-up, and existing accounts promoted at boot. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Google sign-in, and the OAuth client Organizations connect their Google Business Profile with. Both, or neither. Add `APP_URL/api/v1/oauth/google_business/callback` to the client's redirect URIs. Without them, connecting a Google Business Profile makes a stub Connection. Every Google Connection comes back to that one address. For Search Console (ADR 0047), also switch on the Search Console API in the client's Cloud project and add the `webmasters.readonly` scope to its consent screen. |
 | `GOOGLE_PUBSUB_TOPIC`, `GOOGLE_PUBSUB_TOKEN` | | Google's notices of new reviews (ADR 0045). Both, or neither, and they need Google's OAuth client. The topic is `projects/<project>/topics/<topic>` in the OAuth client's Cloud project; grant `mybusiness-api-pubsub@system.gserviceaccount.com` the Pub/Sub Publisher role on it, and give it a push subscription to `APP_URL/api/v1/seo/google/notices?token=<GOOGLE_PUBSUB_TOKEN>` (a long random string). Without them, new reviews are read every hour. |

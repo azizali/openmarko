@@ -44,8 +44,8 @@ describe("config", () => {
     expect(problemsOf({ ...base, TRUSTED_ORIGINS: "https://app.example.com/path" })[0]).toContain("must be an origin");
     const cfg = loadConfig({ ...base, SITE_URL: "https://www.example.com", TRUSTED_ORIGINS: "https://brand.example.com" });
     expect(cfg.trustedOrigins).toEqual([
-      "http://localhost:3000",
-      "http://localhost:5173",
+      "http://localhost:3100",
+      "http://localhost:5273",
       "https://www.example.com",
       "https://brand.example.com",
     ]);

@@ -4,7 +4,7 @@ A clickable proposal for the SEO product as a business owner would use it: the w
 
 ```bash
 bun install
-bun run dev      # http://localhost:5175 (the mock; the product app is on 5173, the site on 5174)
+bun run dev      # http://localhost:5275 (the mock; the product app is on 5321, the site on 5321)
 bun run build
 ```
 
